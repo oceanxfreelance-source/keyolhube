@@ -1,5 +1,6 @@
 // Typed mirror of the SQL migrations in /drizzle (the SQL files are the source of truth;
 // keep this file in step with them). Used for typed queries and by Better Auth.
+import { sql } from "drizzle-orm";
 import { bigint, bigserial, boolean, char, customType, integer, jsonb, pgTable, primaryKey, smallint, text, timestamp, uuid, date } from "drizzle-orm/pg-core";
 
 const ts = (name: string) => timestamp(name, { withTimezone: true, mode: "date" });
@@ -362,4 +363,108 @@ export const budgetLineBalances = pgTable("budget_line_balances", {
   commitment: money("commitment").notNull(),
   expenditure: money("expenditure").notNull(),
   paid: money("paid").notNull(),
+});
+
+// ---------------- Phase 3: purchase requests and approvals ----------------
+const qty = (name: string) => _numeric(name, { precision: 18, scale: 3 });
+export type RequestStatus = "draft" | "submitted" | "under_review" | "awaiting_approval" | "changes_requested" | "approved" | "rejected" | "sent_to_procurement" | "in_procurement" | "completed" | "cancelled";
+export const purchaseRequests = pgTable("purchase_requests", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  orgId: uuid("org_id").notNull(),
+  number: text("number").notNull(),
+  title: text("title").notNull(),
+  description: text("description"),
+  departmentId: uuid("department_id"),
+  requesterMemberId: uuid("requester_member_id").notNull(),
+  requestedBy: text("requested_by").notNull(),
+  activityCodeId: uuid("activity_code_id"),
+  budgetLineId: uuid("budget_line_id"),
+  projectId: uuid("project_id"),
+  category: text("category"),
+  priority: text("priority").$type<"low" | "normal" | "high" | "urgent">().notNull().default("normal"),
+  requiredDate: date("required_date"),
+  justification: text("justification"),
+  notes: text("notes"),
+  currency: char("currency", { length: 3 }).notNull(),
+  estimatedTotal: money("estimated_total").notNull(),
+  status: text("status").$type<RequestStatus>().notNull().default("draft"),
+  budgetException: boolean("budget_exception").notNull().default(false),
+  workflowId: uuid("workflow_id"),
+  submittedAt: ts("submitted_at"),
+  approvedAt: ts("approved_at"),
+  committedAmount: money("committed_amount").notNull(),
+  createdAt: ts("created_at").notNull().defaultNow(),
+  updatedAt: ts("updated_at").notNull().defaultNow(),
+});
+export const purchaseRequestItems = pgTable("purchase_request_items", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  orgId: uuid("org_id").notNull(),
+  requestId: uuid("request_id").notNull(),
+  lineNo: integer("line_no").notNull(),
+  description: text("description").notNull(),
+  quantity: qty("quantity").notNull(),
+  unit: text("unit").notNull(),
+  unitPrice: money("unit_price").notNull(),
+  total: money("total").generatedAlwaysAs(sql`round(quantity * unit_price, 2)`),
+});
+export const requestEvents = pgTable("request_events", {
+  id: bigserial("id", { mode: "number" }).primaryKey(),
+  orgId: uuid("org_id").notNull(),
+  requestId: uuid("request_id").notNull(),
+  fromStatus: text("from_status"),
+  toStatus: text("to_status").notNull(),
+  action: text("action").notNull(),
+  actorUserId: text("actor_user_id"),
+  comment: text("comment"),
+  at: ts("at").notNull().defaultNow(),
+});
+export type WorkflowConditions = { minAmount?: string | null; maxAmount?: string | null; departmentIds?: string[]; activityCodeIds?: string[]; projectIds?: string[]; categories?: string[]; priorities?: string[]; budgetExceptionOnly?: boolean };
+export type StepAssignee = { type: "members"; memberIds: string[] } | { type: "role"; roleId: string } | { type: "department_head" } | { type: "budget_owner" };
+export const approvalWorkflows = pgTable("approval_workflows", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  orgId: uuid("org_id").notNull(),
+  name: text("name").notNull(),
+  description: text("description"),
+  priority: integer("priority").notNull().default(100),
+  active: boolean("active").notNull().default(true),
+  conditions: jsonb("conditions").$type<WorkflowConditions>().notNull(),
+  createdAt: ts("created_at").notNull().defaultNow(),
+  updatedAt: ts("updated_at").notNull().defaultNow(),
+});
+export const approvalSteps = pgTable("approval_steps", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  orgId: uuid("org_id").notNull(),
+  workflowId: uuid("workflow_id").notNull(),
+  stepNo: integer("step_no").notNull(),
+  name: text("name").notNull(),
+  mode: text("mode").$type<"any" | "all">().notNull(),
+  assignee: jsonb("assignee").$type<StepAssignee>().notNull(),
+  escalateAfterHours: integer("escalate_after_hours"),
+});
+export const approvalDelegations = pgTable("approval_delegations", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  orgId: uuid("org_id").notNull(),
+  fromMemberId: uuid("from_member_id").notNull(),
+  toMemberId: uuid("to_member_id").notNull(),
+  startsOn: date("starts_on").notNull(),
+  endsOn: date("ends_on").notNull(),
+  reason: text("reason"),
+  createdBy: text("created_by").notNull(),
+  revokedAt: ts("revoked_at"),
+  createdAt: ts("created_at").notNull().defaultNow(),
+});
+export const approvalTasks = pgTable("approval_tasks", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  orgId: uuid("org_id").notNull(),
+  requestId: uuid("request_id").notNull(),
+  round: integer("round").notNull().default(1),
+  stepNo: integer("step_no").notNull(),
+  stepName: text("step_name").notNull(),
+  mode: text("mode").$type<"any" | "all">().notNull(),
+  memberId: uuid("member_id").notNull(),
+  viaDelegationFrom: uuid("via_delegation_from"),
+  status: text("status").$type<"pending" | "approved" | "rejected" | "changes_requested" | "superseded">().notNull().default("pending"),
+  comment: text("comment"),
+  decidedAt: ts("decided_at"),
+  createdAt: ts("created_at").notNull().defaultNow(),
 });

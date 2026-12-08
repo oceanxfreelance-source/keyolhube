@@ -6,8 +6,8 @@ export type NavItem = { key: string; label: string; path: string; icon: string; 
 
 export const NAV: NavItem[] = [
   { key: "overview", label: "Overview", path: "", icon: "LayoutDashboard", built: true },
-  { key: "requests", label: "Purchase Requests", path: "/requests", icon: "FileText", features: ["purchase_requests"], built: false },
-  { key: "approvals", label: "My Approvals", path: "/approvals", icon: "CheckSquare", features: ["approvals"], permissions: ["approvals.act"], built: false },
+  { key: "requests", label: "Purchase Requests", path: "/requests", icon: "FileText", features: ["purchase_requests"], built: true },
+  { key: "approvals", label: "My Approvals", path: "/approvals", icon: "CheckSquare", features: ["approvals"], permissions: ["approvals.act"], built: true },
   { key: "procurement", label: "Procurement", path: "/procurement", icon: "Workflow", features: ["rfq", "council_procurement_tracking"], permissions: ["procurement.process"], built: false },
   { key: "quotations", label: "Quotations", path: "/quotations", icon: "Scale", features: ["quotations"], permissions: ["procurement.process", "quotations.decide"], built: false },
   { key: "suppliers", label: "Suppliers", path: "/suppliers", icon: "Building2", features: ["suppliers"], permissions: ["suppliers.view"], built: false },

@@ -63,6 +63,7 @@ export function Badge({ tone = "neutral", children, title }: { tone?: Tone; chil
 const STATUS_TONE: Record<string, Tone> = {
   active: "green", approved: "green", paid: "green", trial: "blue", invited: "blue", submitted: "blue",
   suspended: "red", rejected: "red", overdue: "red", cancelled: "neutral", expired: "neutral", draft: "neutral", past_due: "amber", pending: "amber",
+  awaiting_approval: "amber", changes_requested: "amber", in_procurement: "blue", sent_to_procurement: "blue", completed: "green", open: "green", closed: "neutral",
 };
 export function StatusBadge({ status, label }: { status: string; label?: string }) {
   return <Badge tone={STATUS_TONE[status] ?? "neutral"}>{label ?? status.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase())}</Badge>;

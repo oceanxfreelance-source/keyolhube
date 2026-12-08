@@ -1,0 +1,249 @@
+// Typed mirror of the SQL migrations in /drizzle (the SQL files are the source of truth;
+// keep this file in step with them). Used for typed queries and by Better Auth.
+import { bigint, bigserial, boolean, char, customType, integer, jsonb, pgTable, primaryKey, smallint, text, timestamp, uuid, date } from "drizzle-orm/pg-core";
+
+const ts = (name: string) => timestamp(name, { withTimezone: true, mode: "date" });
+const bytea = customType<{ data: Buffer }>({ dataType: () => "bytea" });
+
+export const users = pgTable("users", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  email: text("email").notNull().unique(),
+  emailVerified: boolean("email_verified").notNull().default(false),
+  image: text("image"),
+  status: text("status").notNull().default("active"),
+  createdAt: ts("created_at").notNull().defaultNow(),
+  updatedAt: ts("updated_at").notNull().defaultNow(),
+});
+export const sessions = pgTable("sessions", {
+  id: text("id").primaryKey(),
+  userId: text("user_id").notNull(),
+  token: text("token").notNull().unique(),
+  expiresAt: ts("expires_at").notNull(),
+  ipAddress: text("ip_address"),
+  userAgent: text("user_agent"),
+  createdAt: ts("created_at").notNull().defaultNow(),
+  updatedAt: ts("updated_at").notNull().defaultNow(),
+});
+export const accounts = pgTable("accounts", {
+  id: text("id").primaryKey(),
+  userId: text("user_id").notNull(),
+  accountId: text("account_id").notNull(),
+  providerId: text("provider_id").notNull(),
+  accessToken: text("access_token"),
+  refreshToken: text("refresh_token"),
+  idToken: text("id_token"),
+  accessTokenExpiresAt: ts("access_token_expires_at"),
+  refreshTokenExpiresAt: ts("refresh_token_expires_at"),
+  scope: text("scope"),
+  password: text("password"),
+  createdAt: ts("created_at").notNull().defaultNow(),
+  updatedAt: ts("updated_at").notNull().defaultNow(),
+});
+export const verifications = pgTable("verifications", {
+  id: text("id").primaryKey(),
+  identifier: text("identifier").notNull(),
+  value: text("value").notNull(),
+  expiresAt: ts("expires_at").notNull(),
+  createdAt: ts("created_at").notNull().defaultNow(),
+  updatedAt: ts("updated_at").notNull().defaultNow(),
+});
+export const rateLimits = pgTable("rate_limits", {
+  id: text("id").primaryKey(),
+  key: text("key").notNull().unique(),
+  count: integer("count").notNull(),
+  lastRequest: bigint("last_request", { mode: "number" }).notNull(),
+});
+
+export const platformStaff = pgTable("platform_staff", {
+  userId: text("user_id").primaryKey(),
+  role: text("role").notNull(),
+  createdAt: ts("created_at").notNull().defaultNow(),
+});
+export const permissions = pgTable("permissions", {
+  key: text("key").primaryKey(),
+  module: text("module").notNull(),
+  description: text("description").notNull(),
+});
+export const plans = pgTable("plans", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  key: text("key").notNull(),
+  name: text("name").notNull(),
+  edition: text("edition").notNull(),
+  maxUsers: integer("max_users"),
+  maxStorageMb: integer("max_storage_mb"),
+  active: boolean("active").notNull().default(true),
+  sortOrder: integer("sort_order").notNull().default(0),
+  createdAt: ts("created_at").notNull().defaultNow(),
+  updatedAt: ts("updated_at").notNull().defaultNow(),
+});
+export const planFeatures = pgTable("plan_features", {
+  planId: uuid("plan_id").notNull(),
+  featureKey: text("feature_key").notNull(),
+}, (t) => [primaryKey({ columns: [t.planId, t.featureKey] })]);
+
+export const organisations = pgTable("organisations", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull(),
+  slug: text("slug").notNull(),
+  type: text("type").$type<"council" | "business" | "other">().notNull(),
+  status: text("status").$type<"active" | "suspended">().notNull().default("active"),
+  isDemo: boolean("is_demo").notNull().default(false),
+  baseCurrency: char("base_currency", { length: 3 }).notNull(),
+  timeZone: text("time_zone").notNull(),
+  country: char("country", { length: 2 }).notNull(),
+  registrationNo: text("registration_no"),
+  address: text("address"),
+  phone: text("phone"),
+  email: text("email"),
+  logoFileId: uuid("logo_file_id"),
+  createdBy: text("created_by"),
+  createdAt: ts("created_at").notNull().defaultNow(),
+  updatedAt: ts("updated_at").notNull().defaultNow(),
+});
+export const organisationSettings = pgTable("organisation_settings", {
+  orgId: uuid("org_id").primaryKey(),
+  financialYearStartMonth: smallint("financial_year_start_month").notNull(),
+  financialYearStartDay: smallint("financial_year_start_day").notNull(),
+  allowSelfApproval: boolean("allow_self_approval").notNull(),
+  budgetControlDefault: text("budget_control_default").$type<"warn" | "block">().notNull(),
+  expenditureRecognition: text("expenditure_recognition").$type<"invoice_approval" | "payment">().notNull(),
+  requestNumberFormat: text("request_number_format").notNull(),
+  dateFormat: text("date_format").notNull(),
+  updatedAt: ts("updated_at").notNull().defaultNow(),
+});
+export const departments = pgTable("departments", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  orgId: uuid("org_id").notNull(),
+  code: text("code").notNull(),
+  name: text("name").notNull(),
+  parentId: uuid("parent_id"),
+  headMemberId: uuid("head_member_id"),
+  active: boolean("active").notNull().default(true),
+  createdAt: ts("created_at").notNull().defaultNow(),
+  updatedAt: ts("updated_at").notNull().defaultNow(),
+});
+export const organisationMembers = pgTable("organisation_members", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  orgId: uuid("org_id").notNull(),
+  userId: text("user_id").notNull(),
+  status: text("status").$type<"active" | "suspended">().notNull().default("active"),
+  departmentId: uuid("department_id"),
+  jobTitle: text("job_title"),
+  invitedBy: text("invited_by"),
+  joinedAt: ts("joined_at").notNull().defaultNow(),
+  createdAt: ts("created_at").notNull().defaultNow(),
+  updatedAt: ts("updated_at").notNull().defaultNow(),
+});
+export const roles = pgTable("roles", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  orgId: uuid("org_id").notNull(),
+  key: text("key").notNull(),
+  name: text("name").notNull(),
+  description: text("description"),
+  isSystem: boolean("is_system").notNull().default(false),
+  createdAt: ts("created_at").notNull().defaultNow(),
+  updatedAt: ts("updated_at").notNull().defaultNow(),
+});
+export const rolePermissions = pgTable("role_permissions", {
+  orgId: uuid("org_id").notNull(),
+  roleId: uuid("role_id").notNull(),
+  permissionKey: text("permission_key").notNull(),
+}, (t) => [primaryKey({ columns: [t.roleId, t.permissionKey] })]);
+export const memberRoles = pgTable("member_roles", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  orgId: uuid("org_id").notNull(),
+  memberId: uuid("member_id").notNull(),
+  roleId: uuid("role_id").notNull(),
+  scopeDepartmentId: uuid("scope_department_id"),
+  createdAt: ts("created_at").notNull().defaultNow(),
+});
+export const invitations = pgTable("invitations", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  orgId: uuid("org_id").notNull(),
+  email: text("email").notNull(),
+  roleIds: uuid("role_ids").array().notNull(),
+  departmentId: uuid("department_id"),
+  tokenHash: text("token_hash").notNull(),
+  invitedBy: text("invited_by").notNull(),
+  expiresAt: ts("expires_at").notNull(),
+  acceptedAt: ts("accepted_at"),
+  acceptedBy: text("accepted_by"),
+  revokedAt: ts("revoked_at"),
+  createdAt: ts("created_at").notNull().defaultNow(),
+});
+export const subscriptions = pgTable("subscriptions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  orgId: uuid("org_id").notNull(),
+  planId: uuid("plan_id").notNull(),
+  status: text("status").$type<"trial" | "active" | "past_due" | "cancelled">().notNull(),
+  currentPeriodStart: date("current_period_start"),
+  currentPeriodEnd: date("current_period_end"),
+  notes: text("notes"),
+  updatedAt: ts("updated_at").notNull().defaultNow(),
+});
+export const orgFeatureOverrides = pgTable("org_feature_overrides", {
+  orgId: uuid("org_id").notNull(),
+  featureKey: text("feature_key").notNull(),
+  enabled: boolean("enabled").notNull(),
+  reason: text("reason").notNull(),
+  setBy: text("set_by").notNull(),
+  createdAt: ts("created_at").notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.orgId, t.featureKey] })]);
+export const supportAccessGrants = pgTable("support_access_grants", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  orgId: uuid("org_id").notNull(),
+  staffUserId: text("staff_user_id").notNull(),
+  reason: text("reason").notNull(),
+  grantedBy: text("granted_by").notNull(),
+  startsAt: ts("starts_at").notNull().defaultNow(),
+  expiresAt: ts("expires_at").notNull(),
+  revokedAt: ts("revoked_at"),
+  createdAt: ts("created_at").notNull().defaultNow(),
+});
+export const files = pgTable("files", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  orgId: uuid("org_id").notNull(),
+  storageKey: text("storage_key").notNull(),
+  originalName: text("original_name").notNull(),
+  mimeType: text("mime_type").notNull(),
+  sizeBytes: bigint("size_bytes", { mode: "number" }).notNull(),
+  sha256: text("sha256").notNull(),
+  uploadedBy: text("uploaded_by").notNull(),
+  deletedAt: ts("deleted_at"),
+  createdAt: ts("created_at").notNull().defaultNow(),
+});
+export const fileBlobs = pgTable("file_blobs", {
+  storageKey: text("storage_key").primaryKey(),
+  orgId: uuid("org_id").notNull(),
+  content: bytea("content").notNull(),
+});
+export const notifications = pgTable("notifications", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  orgId: uuid("org_id").notNull(),
+  userId: text("user_id").notNull(),
+  type: text("type").notNull(),
+  title: text("title").notNull(),
+  body: text("body"),
+  link: text("link"),
+  readAt: ts("read_at"),
+  createdAt: ts("created_at").notNull().defaultNow(),
+});
+export const auditLogs = pgTable("audit_logs", {
+  seq: bigserial("seq", { mode: "number" }).primaryKey(),
+  id: uuid("id").notNull().defaultRandom(),
+  orgId: uuid("org_id"),
+  actorUserId: text("actor_user_id"),
+  actorKind: text("actor_kind").$type<"member" | "platform_staff" | "system">().notNull(),
+  action: text("action").notNull(),
+  subjectType: text("subject_type").notNull(),
+  subjectId: text("subject_id"),
+  before: jsonb("before"),
+  after: jsonb("after"),
+  comment: text("comment"),
+  ip: text("ip"),
+  userAgent: text("user_agent"),
+  at: ts("at").notNull().defaultNow(),
+  prevHash: text("prev_hash"),
+  hash: text("hash").notNull(),
+});

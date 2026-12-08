@@ -247,3 +247,119 @@ export const auditLogs = pgTable("audit_logs", {
   prevHash: text("prev_hash"),
   hash: text("hash").notNull(),
 });
+
+// ---------------- Phase 2: budgets ----------------
+import { numeric as _numeric } from "drizzle-orm/pg-core";
+/** Money and quantities are exact decimals, read and written as strings (never JavaScript floats). */
+const money = (name: string) => _numeric(name, { precision: 18, scale: 2 });
+
+export const financialYears = pgTable("financial_years", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  orgId: uuid("org_id").notNull(),
+  label: text("label").notNull(),
+  startDate: date("start_date").notNull(),
+  endDate: date("end_date").notNull(),
+  status: text("status").$type<"planning" | "open" | "closed">().notNull().default("planning"),
+  createdAt: ts("created_at").notNull().defaultNow(),
+  updatedAt: ts("updated_at").notNull().defaultNow(),
+});
+export const budgetCategories = pgTable("budget_categories", {
+  id: uuid("id").primaryKey().defaultRandom(), orgId: uuid("org_id").notNull(), code: text("code").notNull(), name: text("name").notNull(),
+});
+export const projects = pgTable("projects", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  orgId: uuid("org_id").notNull(),
+  code: text("code").notNull(),
+  name: text("name").notNull(),
+  description: text("description"),
+  departmentId: uuid("department_id"),
+  startDate: date("start_date"),
+  endDate: date("end_date"),
+  status: text("status").$type<"active" | "on_hold" | "completed" | "cancelled">().notNull().default("active"),
+  createdAt: ts("created_at").notNull().defaultNow(),
+  updatedAt: ts("updated_at").notNull().defaultNow(),
+});
+export const costCentres = pgTable("cost_centres", {
+  id: uuid("id").primaryKey().defaultRandom(), orgId: uuid("org_id").notNull(), code: text("code").notNull(), name: text("name").notNull(),
+  departmentId: uuid("department_id"), active: boolean("active").notNull().default(true),
+});
+export const activityCodes = pgTable("activity_codes", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  orgId: uuid("org_id").notNull(),
+  code: text("code").notNull(),
+  name: text("name").notNull(),
+  description: text("description"),
+  parentId: uuid("parent_id"),
+  departmentId: uuid("department_id"),
+  categoryId: uuid("category_id"),
+  active: boolean("active").notNull().default(true),
+  createdAt: ts("created_at").notNull().defaultNow(),
+  updatedAt: ts("updated_at").notNull().defaultNow(),
+});
+export const budgetLines = pgTable("budget_lines", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  orgId: uuid("org_id").notNull(),
+  financialYearId: uuid("financial_year_id").notNull(),
+  activityCodeId: uuid("activity_code_id").notNull(),
+  departmentId: uuid("department_id"),
+  projectId: uuid("project_id"),
+  costCentreId: uuid("cost_centre_id"),
+  ownerMemberId: uuid("owner_member_id"),
+  currency: char("currency", { length: 3 }).notNull(),
+  originalAmount: money("original_amount").notNull(),
+  controlMode: text("control_mode").$type<"warn" | "block">().notNull().default("warn"),
+  status: text("status").$type<"open" | "frozen" | "closed">().notNull().default("open"),
+  notes: text("notes"),
+  createdBy: text("created_by"),
+  createdAt: ts("created_at").notNull().defaultNow(),
+  updatedAt: ts("updated_at").notNull().defaultNow(),
+});
+export const budgetAdjustments = pgTable("budget_adjustments", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  orgId: uuid("org_id").notNull(),
+  budgetLineId: uuid("budget_line_id").notNull(),
+  kind: text("kind").$type<"revision" | "supplementary">().notNull(),
+  amount: money("amount").notNull(),
+  reason: text("reason").notNull(),
+  status: text("status").$type<"pending" | "approved" | "rejected">().notNull().default("pending"),
+  requestedBy: text("requested_by").notNull(),
+  decidedBy: text("decided_by"),
+  decidedAt: ts("decided_at"),
+  decisionComment: text("decision_comment"),
+  createdAt: ts("created_at").notNull().defaultNow(),
+});
+export const budgetTransfers = pgTable("budget_transfers", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  orgId: uuid("org_id").notNull(),
+  fromLineId: uuid("from_line_id").notNull(),
+  toLineId: uuid("to_line_id").notNull(),
+  amount: money("amount").notNull(),
+  reason: text("reason").notNull(),
+  status: text("status").$type<"pending" | "approved" | "rejected">().notNull().default("pending"),
+  requestedBy: text("requested_by").notNull(),
+  decidedBy: text("decided_by"),
+  decidedAt: ts("decided_at"),
+  decisionComment: text("decision_comment"),
+  createdAt: ts("created_at").notNull().defaultNow(),
+});
+export type LedgerType = "allocation" | "revision" | "supplementary" | "transfer_in" | "transfer_out" | "commitment" | "commitment_release" | "expenditure" | "payment";
+export const budgetLedger = pgTable("budget_ledger", {
+  seq: bigserial("seq", { mode: "number" }).primaryKey(),
+  orgId: uuid("org_id").notNull(),
+  budgetLineId: uuid("budget_line_id").notNull(),
+  entryType: text("entry_type").$type<LedgerType>().notNull(),
+  amount: money("amount").notNull(),
+  sourceType: text("source_type").notNull(),
+  sourceId: uuid("source_id"),
+  memo: text("memo"),
+  createdBy: text("created_by"),
+  createdAt: ts("created_at").notNull().defaultNow(),
+});
+export const budgetLineBalances = pgTable("budget_line_balances", {
+  budgetLineId: uuid("budget_line_id").notNull(),
+  orgId: uuid("org_id").notNull(),
+  allocation: money("allocation").notNull(),
+  commitment: money("commitment").notNull(),
+  expenditure: money("expenditure").notNull(),
+  paid: money("paid").notNull(),
+});

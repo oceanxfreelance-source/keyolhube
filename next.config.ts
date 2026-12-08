@@ -24,7 +24,7 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
-  serverExternalPackages: ["pg"],
+  serverExternalPackages: ["pg", "ws", "@neondatabase/serverless"],
   async headers() {
     return [{ source: "/(.*)", headers: securityHeaders }];
   },

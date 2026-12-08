@@ -4,6 +4,8 @@
 import { readFileSync, readdirSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import pg from "pg";
+import { neon } from "@neondatabase/serverless";
+import { splitSql } from "./sql-split.ts";
 import { PERMISSIONS, DEFAULT_PLANS } from "../src/modules/access/catalog.ts";
 
 function loadEnv() {
@@ -58,10 +60,37 @@ export async function migrate(ownerUrl: string, appPassword: string, log = conso
   }
 }
 
+/**
+ * Same as migrate(), over Neon's HTTPS query endpoint (for environments that only allow HTTPS out).
+ * Each migration file runs as one transaction of single statements.
+ */
+export async function migrateHttp(ownerUrl: string, appPassword: string, log = console.log) {
+  const sql = neon(ownerUrl);
+  await sql.query("create table if not exists schema_migrations (name text primary key, applied_at timestamptz not null default now())");
+  const done = new Set(((await sql.query("select name from schema_migrations")) as { name: string }[]).map((r) => r.name));
+  const dir = join(process.cwd(), "drizzle");
+  for (const file of readdirSync(dir).filter((f) => f.endsWith(".sql")).sort()) {
+    if (done.has(file)) continue;
+    const stmts = splitSql(readFileSync(join(dir, file), "utf8"));
+    await sql.transaction([...stmts.map((s) => sql.query(s)), sql.query("insert into schema_migrations (name) values ($1)", [file])]);
+    log(`applied ${file} (${stmts.length} statements)`);
+  }
+  const q = [
+    ...PERMISSIONS.map((p) => sql.query("insert into permissions (key, module, description) values ($1, $2, $3) on conflict (key) do update set module = excluded.module, description = excluded.description", [p.key, p.module, p.description])),
+  ];
+  await sql.transaction(q);
+  for (const plan of DEFAULT_PLANS) {
+    const r = (await sql.query("insert into plans (key, name, edition, max_users, sort_order) values ($1, $2, $3, $4, $5) on conflict (key) do nothing returning id", [plan.key, plan.name, plan.edition, plan.maxUsers, plan.sortOrder])) as { id: string }[];
+    if (r[0]) await sql.transaction(plan.features.map((f) => sql.query("insert into plan_features (plan_id, feature_key) values ($1, $2)", [r[0]!.id, f])));
+  }
+  if (appPassword) await sql.query(`alter role procure_app password '${appPassword.replace(/'/g, "''")}'`);
+}
+
 if (import.meta.url === `file://${process.argv[1]}`) {
   loadEnv();
   const url = process.env.DATABASE_OWNER_URL;
   if (!url) throw new Error("DATABASE_OWNER_URL is not set");
-  await migrate(url, process.env.APP_ROLE_PASSWORD ?? "");
+  if (process.argv.includes("--http")) await migrateHttp(url, process.env.APP_ROLE_PASSWORD ?? "");
+  else await migrate(url, process.env.APP_ROLE_PASSWORD ?? "");
   console.log("database is up to date");
 }

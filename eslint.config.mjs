@@ -4,7 +4,7 @@ import { FlatCompat } from "@eslint/eslintrc";
 
 const compat = new FlatCompat({ baseDirectory: dirname(fileURLToPath(import.meta.url)) });
 
-export default [
+const config = [
   { ignores: [".next/**", "node_modules/**", "drizzle/**", "test-results/**", "playwright-report/**", "next-env.d.ts"] },
   ...compat.extends("next/core-web-vitals", "next/typescript"),
   {
@@ -14,5 +14,7 @@ export default [
       "no-restricted-imports": ["error", { patterns: [{ group: ["@/db/pool", "pg"], message: "Use withTenant()/withSystem() from @/db instead." }] }],
     },
   },
-  { files: ["src/db/**", "scripts/**", "tests/**"], rules: { "no-restricted-imports": "off" } },
+  { files: ["src/db/**", "src/lib/auth.ts", "scripts/**", "tests/**"], rules: { "no-restricted-imports": "off" } },
 ];
+
+export default config;

@@ -1,5 +1,13 @@
 # Security
 
+> **Phase 1 implementation notes (December 2026).** Implemented as described below, with these
+> differences, all planned for later phases: email verification and password reset are off until an
+> email service is configured; the platform area uses the normal session plus the `platform_staff`
+> list (the separate cookie and 2FA come in Phase 8); files are stored in the database behind the
+> storage interface; rate limits apply per client IP as reported by the hosting platform. RLS is
+> enabled but not `FORCE`d: the app role is never the table owner, and the trusted `SECURITY DEFINER`
+> functions (registration, invitations, audit hash chain) rely on running as the owner.
+
 Security is part of the design, not a later task. The platform is **not** to be called
 production-ready until the tests listed in section 9 pass and an independent review has been done.
 

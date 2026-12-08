@@ -119,12 +119,11 @@ export async function updateSettings(ctx: OrgContext, input: unknown) {
 export async function overviewStats(ctx: OrgContext) {
   return withTenant(ctx.org.id, ctx.user.id, async (tx) => {
     const one = async (q: Promise<{ n: number }[]>) => Number((await q)[0]?.n ?? 0);
-    const [members, pendingInvites, departments, roles] = await Promise.all([
-      one(tx.select({ n: sql<number>`count(*)` }).from(schema.organisationMembers).where(eq(schema.organisationMembers.status, "active"))),
-      one(tx.select({ n: sql<number>`count(*)` }).from(schema.invitations).where(sql`accepted_at is null and revoked_at is null and expires_at > now()`)),
-      one(tx.select({ n: sql<number>`count(*)` }).from(schema.departments).where(eq(schema.departments.active, true))),
-      one(tx.select({ n: sql<number>`count(*)` }).from(schema.roles)),
-    ]);
+    // One query at a time: a transaction uses a single connection.
+    const members = await one(tx.select({ n: sql<number>`count(*)` }).from(schema.organisationMembers).where(eq(schema.organisationMembers.status, "active")));
+    const pendingInvites = await one(tx.select({ n: sql<number>`count(*)` }).from(schema.invitations).where(sql`accepted_at is null and revoked_at is null and expires_at > now()`));
+    const departments = await one(tx.select({ n: sql<number>`count(*)` }).from(schema.departments).where(eq(schema.departments.active, true)));
+    const roles = await one(tx.select({ n: sql<number>`count(*)` }).from(schema.roles));
     const recent = await tx.select({ action: schema.auditLogs.action, at: schema.auditLogs.at, actor: schema.users.name, subjectType: schema.auditLogs.subjectType })
       .from(schema.auditLogs).leftJoin(schema.users, eq(schema.users.id, schema.auditLogs.actorUserId))
       .orderBy(sql`${schema.auditLogs.seq} desc`).limit(8);

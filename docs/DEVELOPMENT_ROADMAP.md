@@ -15,7 +15,7 @@ documentation updated, and a short report to the founder of what works and what 
 
 No existing procurement code, database or routes exist, so nothing working is overwritten.
 
-## Phase 1 — Foundation (next, after approval)
+## Phase 1 — Foundation ✅ (December 2026; see CHANGELOG for details and known limitations)
 
 Goal: a polished, secure base that every later module plugs into.
 

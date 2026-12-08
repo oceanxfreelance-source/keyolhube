@@ -13,12 +13,13 @@
     "test:e2e": "playwright test",
     "check": "npm run typecheck && npm run lint && npm run test",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "node --experimental-strip-types scripts/migrate.ts",
+    "db:migrate": "tsx scripts/migrate.ts",
     "db:local": "bash scripts/local-db.sh",
-    "platform:grant": "node --experimental-strip-types scripts/platform-grant.ts",
-    "seed:demo": "node --experimental-strip-types scripts/seed-demo.ts"
+    "platform:grant": "tsx scripts/platform-grant.ts",
+    "seed:demo": "tsx --conditions=react-server scripts/seed-demo.ts"
   },
   "dependencies": {
+    "@fontsource-variable/inter": "^5.2.8",
     "@neondatabase/serverless": "1.2.2",
     "better-auth": "1.7.30",
     "big.js": "7.0.1",
@@ -46,6 +47,7 @@
     "eslint": "9.39.2",
     "eslint-config-next": "15.5.29",
     "tailwindcss": "4.3.5",
+    "tsx": "^4.21.0",
     "typescript": "5.9.3",
     "vitest": "5.1.2"
   },

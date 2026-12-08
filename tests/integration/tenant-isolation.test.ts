@@ -127,3 +127,25 @@ describe("organisation type and plans are protected", () => {
     });
   });
 });
+
+describe("users who belong to several organisations", () => {
+  it("inside one organisation, see only that organisation's members and organisation row", async () => {
+    const both = await makeUser("Member Of Both");
+    const ctxA = await ctxFor(a.slug, ua);
+    const ctxB = await ctxFor(b.slug, ub);
+    const { inviteMember, acceptInvitation } = await import("@/modules/members/service");
+    for (const [ctx, slug] of [[ctxA, a.slug], [ctxB, b.slug]] as const) {
+      const { link } = await inviteMember(ctx, { email: both.email, roleIds: [ctx.roles[0]!.id] }, "http://t");
+      expect(await acceptInvitation(both, link.split("/invite/")[1]!)).toBe(slug);
+    }
+    await withTenant(a.id, both.id, async (tx) => {
+      const m = await tx.execute(sql`select distinct org_id from organisation_members`);
+      expect((m.rows as { org_id: string }[]).map((r) => r.org_id)).toEqual([a.id]);
+      const o = await tx.execute(sql`select id from organisations`);
+      expect((o.rows as { id: string }[]).map((r) => r.id)).toEqual([a.id]);
+    });
+    // with no organisation selected, the switcher can list both
+    const mine = await withUser(both.id, (tx) => tx.execute(sql`select id from organisations order by name`));
+    expect(mine.rows.length).toBe(2);
+  });
+});

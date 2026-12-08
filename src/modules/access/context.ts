@@ -3,7 +3,7 @@
 // membership active (or an active, time-limited support grant), the permission, and loads the features
 // the organisation's type and plan allow.
 import "server-only";
-import { and, eq, gt, inArray, isNull } from "drizzle-orm";
+import { and, eq, gt, inArray, isNull, sql } from "drizzle-orm";
 import { headers } from "next/headers";
 import { cache } from "react";
 import { schema, withPlatform, withTenant, withUser, type Tx } from "@/db";
@@ -38,6 +38,7 @@ export type OrgContext = {
   permissions: Set<string>;
   features: Set<FeatureKey>;
   planKey: string;
+  planName: string;
   /** True when a platform staff member is viewing under a support access grant (read-only). */
   support: { grantId: string; expiresAt: Date } | null;
   request: { ip: string | null; userAgent: string | null };
@@ -48,12 +49,12 @@ const SUPPORT_PERMISSIONS = ["members.view", "audit.view", "budgets.view", "requ
 
 async function loadFeatures(tx: Tx, orgId: string, type: OrgType) {
   const sub = (await tx.select({ planId: schema.subscriptions.planId, status: schema.subscriptions.status }).from(schema.subscriptions).where(eq(schema.subscriptions.orgId, orgId)))[0];
-  if (!sub) return { features: new Set<FeatureKey>(), planKey: "none" };
-  const plan = (await tx.select({ key: schema.plans.key }).from(schema.plans).where(eq(schema.plans.id, sub.planId)))[0];
+  if (!sub) return { features: new Set<FeatureKey>(), planKey: "none", planName: "No plan" };
+  const plan = (await tx.select({ key: schema.plans.key, name: schema.plans.name }).from(schema.plans).where(eq(schema.plans.id, sub.planId)))[0];
   const pf = await tx.select({ f: schema.planFeatures.featureKey }).from(schema.planFeatures).where(eq(schema.planFeatures.planId, sub.planId));
   const ov = await tx.select({ feature: schema.orgFeatureOverrides.featureKey, enabled: schema.orgFeatureOverrides.enabled }).from(schema.orgFeatureOverrides).where(eq(schema.orgFeatureOverrides.orgId, orgId));
   const features = sub.status === "cancelled" ? new Set<FeatureKey>() : effectiveFeatures(type, pf.map((r) => r.f), ov);
-  return { features, planKey: plan?.key ?? "none" };
+  return { features, planKey: plan?.key ?? "none", planName: plan?.name ?? "No plan" };
 }
 
 /** Permissions only count when the feature they belong to is enabled for the organisation. */
@@ -88,13 +89,18 @@ export async function resolveOrgContext(slug: string, user: SessionUser, request
       const permRows = roleRows.length
         ? await tx.select({ k: schema.rolePermissions.permissionKey }).from(schema.rolePermissions).where(inArray(schema.rolePermissions.roleId, roleRows.map((r) => r.id)))
         : [];
-      const { features, planKey } = await loadFeatures(tx, org.id, org.type);
+      const { features, planKey, planName } = await loadFeatures(tx, org.id, org.type);
       return {
         user, org: toOrg(org), memberId: member.id, departmentId: member.departmentId, roles: roleRows,
-        permissions: filterByFeatures(permRows.map((r) => r.k), features), features, planKey, support: null, request,
+        permissions: filterByFeatures(permRows.map((r) => r.k), features), features, planKey, planName, support: null, request,
       };
     });
   }
+  // A suspended member cannot see the organisation row; tell them clearly instead of "not found".
+  const suspended = await withUser(user.id, async (tx) => (await tx.execute(sql`
+    select 1 from organisation_members m where m.user_id = ${user.id} and m.status = 'suspended'
+      and m.org_id = (select id from organisations_by_slug(${slug}))`)).rows.length > 0);
+  if (suspended) throw new ForbiddenError("Your access to this organisation is suspended.");
   // 2. Not a member: platform staff may view with an active support access grant (read-only, logged).
   const support = await withPlatform(user.id, async (tx) => {
     const staff = (await tx.select().from(schema.platformStaff).where(eq(schema.platformStaff.userId, user.id)))[0];
@@ -108,10 +114,10 @@ export async function resolveOrgContext(slug: string, user: SessionUser, request
   });
   if (!support) throw new NotFoundError("Organisation not found, or you are not a member.");
   const { org: o, grant } = support;
-  const { features, planKey } = await withTenant(o.id, user.id, (tx) => loadFeatures(tx, o.id, o.type));
+  const { features, planKey, planName } = await withTenant(o.id, user.id, (tx) => loadFeatures(tx, o.id, o.type));
   return {
     user, org: toOrg(o), memberId: null, departmentId: null, roles: [],
-    permissions: filterByFeatures(SUPPORT_PERMISSIONS, features), features, planKey,
+    permissions: filterByFeatures(SUPPORT_PERMISSIONS, features), features, planKey, planName,
     support: { grantId: grant.id, expiresAt: grant.expiresAt }, request,
   };
 }

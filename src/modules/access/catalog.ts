@@ -48,7 +48,10 @@ export function editionAllows(type: OrgType, feature: FeatureKey): boolean {
 /** Effective features = plan features + platform overrides, always filtered by the edition rules. */
 export function effectiveFeatures(type: OrgType, planFeatures: Iterable<string>, overrides: { feature: string; enabled: boolean }[] = []): Set<FeatureKey> {
   const set = new Set<string>(planFeatures);
-  for (const o of overrides) (o.enabled ? set.add(o.feature) : set.delete(o.feature));
+  for (const o of overrides) {
+    if (o.enabled) set.add(o.feature);
+    else set.delete(o.feature);
+  }
   const out = new Set<FeatureKey>();
   for (const f of set) if (f in FEATURES && editionAllows(type, f as FeatureKey)) out.add(f as FeatureKey);
   return out;

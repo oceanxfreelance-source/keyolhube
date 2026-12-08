@@ -28,7 +28,7 @@ export function fmt(amount: string | Big | null | undefined, currency?: string) 
 
 /** A money input: digits with up to 2 decimals (commas allowed), returned normalised to 2 decimals. */
 export const moneyInput = (label = "Amount", opts: { allowNegative?: boolean; allowZero?: boolean } = {}) =>
-  z.string().trim().transform((v) => v.replace(/,/g, "")).refine((v) => (opts.allowNegative ? /^-?\d{1,15}(\.\d{1,2})?$/ : /^\d{1,15}(\.\d{1,2})?$/).test(v), `${label}: enter a number with up to 2 decimals`)
-    .refine((v) => opts.allowZero || !m(v).eq(0), `${label} cannot be zero`).transform((v) => m(v).toFixed(2));
+  z.string().trim().transform((v) => v.replace(/,/g, "")).refine((v) => (opts.allowNegative ? /^-?\d{1,15}(\.\d{1,2})?$/ : /^\d{1,15}(\.\d{1,2})?$/).test(v), { message: `${label}: enter a number with up to 2 decimals`, abort: true })
+    .refine((v) => opts.allowZero || !m(v).eq(0), { message: `${label} cannot be zero`, abort: true }).transform((v) => m(v).toFixed(2));
 export const quantityInput = (label = "Quantity") =>
-  z.string().trim().transform((v) => v.replace(/,/g, "")).refine((v) => /^\d{1,12}(\.\d{1,3})?$/.test(v) && !m(v).eq(0), `${label}: enter a positive number (up to 3 decimals)`).transform((v) => m(v).toFixed(3));
+  z.string().trim().transform((v) => v.replace(/,/g, "")).refine((v) => /^\d{1,12}(\.\d{1,3})?$/.test(v) && !m(v).eq(0), { message: `${label}: enter a positive number (up to 3 decimals)`, abort: true }).transform((v) => m(v).toFixed(3));

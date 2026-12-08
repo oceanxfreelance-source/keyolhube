@@ -121,3 +121,25 @@ export function formatDateTime(d: Date | string, tz: string) {
 export function formatDate(d: Date | string, tz: string) {
   return new Intl.DateTimeFormat("en-GB", { timeZone: tz, day: "2-digit", month: "short", year: "numeric" }).format(new Date(d));
 }
+
+/** Budget usage bar: committed + spent against allocation, amber near the limit, red over it. */
+export function UsageBar({ used, total, committed }: { used: number; total: number; committed?: number }) {
+  const pctUsed = total > 0 ? (used / total) * 100 : used > 0 ? 100 : 0;
+  const pctCommitted = total > 0 && committed ? (committed / total) * 100 : 0;
+  const tone = pctUsed > 100 ? "bg-danger" : pctUsed >= 85 ? "bg-warning" : "bg-accent";
+  return (
+    <div className="w-full" title={`${pctUsed.toFixed(1)}% used`}>
+      <div className="h-1.5 rounded-full bg-surface-2 overflow-hidden flex">
+        <div className={cx("h-full", tone)} style={{ width: `${Math.min(100, pctUsed - pctCommitted)}%` }} />
+        {pctCommitted > 0 && <div className={cx("h-full opacity-45", tone)} style={{ width: `${Math.min(100 - Math.min(100, pctUsed - pctCommitted), pctCommitted)}%` }} />}
+      </div>
+      <div className="text-[11px] text-ink-3 mt-0.5 num">{pctUsed.toFixed(1)}%</div>
+    </div>
+  );
+}
+
+export function Money({ v, c, className }: { v: string | null | undefined; c?: string; className?: string }) {
+  const n = Number(v ?? 0);
+  const s = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Math.abs(n));
+  return <span className={cx("num whitespace-nowrap", n < 0 && "text-danger", className)}>{n < 0 ? "−" : ""}{c ? <span className="text-ink-3 text-[0.85em] mr-1">{c}</span> : null}{s}</span>;
+}

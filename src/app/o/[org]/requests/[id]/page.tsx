@@ -10,6 +10,11 @@ import { Badge, Card, formatDate, formatDateTime, Money, Notice, PageHeader, Sta
 import { GenericForm } from "@/ui/GenericForm";
 import { cancelAction, decideAction, moveAction, submitAction } from "../actions";
 import { DecisionForm } from "./DecisionForm";
+import { attachmentsFor } from "@/modules/attachments/service";
+import { councilTracking, REF_LABEL, rfqsForRequest, selectedQuotationFor, STAGE_LABEL } from "@/modules/procurement/service";
+import { listSuppliers } from "@/modules/suppliers/service";
+import { Attachments } from "@/ui/Attachments";
+import { createRfqAction, referenceAction, removeReferenceAction, stageAction } from "../../procurement/actions";
 
 const ACTION_LABEL: Record<string, string> = { created: "Created", submitted: "Submitted for approval", resubmitted: "Resubmitted", approved: "Fully approved", rejected: "Rejected", changes_requested: "Sent back for changes", cancelled: "Cancelled", in_procurement: "Accepted by procurement", completed: "Completed" };
 
@@ -27,6 +32,16 @@ export default async function RequestPage({ params }: { params: Promise<{ org: s
   const canCancel = !["rejected", "completed", "cancelled"].includes(r.status) && ((mine && ["draft", "awaiting_approval", "changes_requested"].includes(r.status)) || procurement || admin);
   const rounds = [...new Set(tasks.map((t) => t.t.round))];
   const b = budget?.balance;
+  const postApproval = ["approved", "in_procurement", "completed"].includes(r.status);
+  const [files, rfqs, selected, tracking] = await Promise.all([
+    attachmentsFor(ctx, "purchase_request", r.id),
+    postApproval && ctx.features.has("rfq") && (procurement || can(ctx, "requests.view_all")) ? rfqsForRequest(ctx, r.id) : Promise.resolve([]),
+    postApproval ? selectedQuotationFor(ctx, r.id) : Promise.resolve(null),
+    postApproval ? councilTracking(ctx, r.id) : Promise.resolve(null),
+  ]);
+  const activeRfq = rfqs.find((x) => x.status !== "cancelled");
+  const suppliers = procurement && !activeRfq && postApproval && r.status !== "completed" && ctx.features.has("suppliers") && can(ctx, "suppliers.view") ? await listSuppliers(ctx, { status: "active" }) : [];
+  const refsWrite = can(ctx, "council.references") && !ctx.support, finWrite = can(ctx, "council.finance") && !ctx.support;
   return (
     <>
       <PageHeader title={`${r.number} · ${r.title}`} description={`Requested by ${d.requester.name}${d.dept ? ` · ${d.dept.name}` : ""} · ${formatDate(r.createdAt, tz)}`}
@@ -39,6 +54,7 @@ export default async function RequestPage({ params }: { params: Promise<{ org: s
           {procurement && r.status === "in_procurement" && <ActionButton className="btn btn-sm" label="Mark completed" confirm="Mark this request as completed?" action={moveAction.bind(null, ctx.org.slug, r.id, "completed")} />}
         </div>} />
       {r.status === "changes_requested" && mine && <div className="mb-4"><Notice tone="amber" title="Changes requested">{events.findLast((e) => e.e.action === "changes_requested")?.e.comment} Edit the request and resubmit it.</Notice></div>}
+      {(() => { const mineDone = [...tasks].reverse().find((t) => t.t.memberId === ctx.memberId && ["approved", "rejected", "changes_requested"].includes(t.t.status)); return mineDone && !myTask ? <div className="mb-4"><Notice tone={mineDone.t.status === "approved" ? "green" : "amber"} title={`Your decision: ${mineDone.t.status === "approved" ? "approved" : mineDone.t.status === "rejected" ? "rejected" : "sent back for changes"}`}>{mineDone.t.decidedAt ? formatDateTime(mineDone.t.decidedAt, tz) : ""}{mineDone.t.comment ? ` · “${mineDone.t.comment}”` : ""}</Notice></div> : null; })()}
       {r.budgetException && <div className="mb-4"><Notice tone="amber" title="Budget exception">This request exceeds the available budget, or no budget line exists for its activity code in the open financial year. Approvers see this before deciding.</Notice></div>}
       <div className="grid lg:grid-cols-3 gap-6 items-start">
         <div className="lg:col-span-2 space-y-6">
@@ -69,6 +85,41 @@ export default async function RequestPage({ params }: { params: Promise<{ org: s
           </Card>
         </div>
         <div className="space-y-6">
+          {selected && <Card title="Selected supplier"><p className="text-[13.5px]"><b>{selected.supplier.name}</b> · <Money v={selected.q.total} c={selected.q.currency} /></p><p className="text-[12.5px] text-ink-2 mt-1">{selected.rfq.decisionReason}</p></Card>}
+          {(activeRfq || (procurement && postApproval && r.status !== "completed" && ctx.features.has("rfq"))) && (
+            <Card title="Quotations">
+              {activeRfq ? <p className="text-[13.5px]"><Link className="link font-medium" href={`${base}/procurement/rfq/${activeRfq.id}`}>{activeRfq.number}</Link> · {activeRfq.status}</p> : (
+                <GenericForm idPrefix="rfq" cols={1} action={createRfqAction.bind(null, ctx.org.slug, r.id)} submit="Start request for quotation" fields={[
+                  { name: "title", label: "Title", defaultValue: r.title }, { name: "dueDate", label: "Quotes due by", type: "date" },
+                  ...(suppliers.length ? [{ name: "supplierIds", label: "Invite supplier (more can be added later)", type: "select" as const, options: [{ value: "", label: "None yet" }, ...suppliers.map((x) => ({ value: x.id, label: x.name }))] }] : []),
+                  { name: "description", label: "Requirements", type: "textarea" },
+                ]} />
+              )}
+            </Card>
+          )}
+          {tracking && (
+            <Card title="VIYA tracking" description="Official documents are issued in VIYA. Record their numbers here to keep this request in step.">
+              {r.councilStage && <p className="text-[13.5px] mb-3">Current stage: <Badge tone="blue">{STAGE_LABEL[r.councilStage]}</Badge></p>}
+              {tracking.refs.length > 0 && <ul className="space-y-2 mb-3">{tracking.refs.map(({ x, by }) => (
+                <li key={x.id} className="text-[13px]"><div className="flex justify-between gap-2"><span><span className="text-ink-3">{REF_LABEL[x.refType]}</span><br /><b className="num">{x.refNo}</b>{x.amount && <> · <Money v={x.amount} /></>}</span><span className="text-[11.5px] text-ink-3 text-right">{x.refDate ? formatDate(x.refDate, tz) : ""}<br />{by}</span></div>
+                  {refsWrite && x.refType !== "viya_payment" && <details><summary className="cursor-pointer text-[12px] link">Remove</summary><GenericForm idPrefix={`rr${x.id.slice(0, 5)}`} cols={1} danger action={removeReferenceAction.bind(null, ctx.org.slug, x.id)} submit="Remove reference" fields={[{ name: "reason", label: "Reason" }]} /></details>}</li>))}</ul>}
+              {tracking.paid !== "0.00" && <p className="text-[13px] mb-3">Paid in VIYA: <b><Money v={tracking.paid} c={r.currency} /></b></p>}
+              {(refsWrite || finWrite) && <details><summary className="cursor-pointer text-[13px] link">Record a VIYA reference</summary><div className="mt-3">
+                <GenericForm idPrefix="ref" cols={1} resetOnSuccess action={referenceAction.bind(null, ctx.org.slug, r.id)} submit="Record reference" fields={[
+                  { name: "refType", label: "Type", type: "select", options: (Object.keys(REF_LABEL) as (keyof typeof REF_LABEL)[]).filter((k) => (k === "viya_pv" || k === "viya_payment") ? finWrite : refsWrite).map((k) => ({ value: k, label: REF_LABEL[k] })) },
+                  { name: "refNo", label: "Reference number" }, { name: "refDate", label: "Date", type: "date" },
+                  { name: "amount", label: "Amount", type: "money", hint: "Required for a payment made in VIYA; it is recorded as spent and paid in the budget." }, { name: "notes", label: "Notes" },
+                ]} />
+              </div></details>}
+              {(refsWrite || finWrite) && <details className="mt-2"><summary className="cursor-pointer text-[13px] link">Set the stage manually</summary><div className="mt-3">
+                <GenericForm idPrefix="stg" cols={1} action={stageAction.bind(null, ctx.org.slug, r.id)} submit="Update stage" fields={[
+                  { name: "stage", label: "Stage", type: "select", defaultValue: r.councilStage ?? "", options: (Object.keys(STAGE_LABEL) as (keyof typeof STAGE_LABEL)[]).filter((k) => ["sent_for_payment", "paid_in_viya"].includes(k) ? finWrite : refsWrite).map((k) => ({ value: k, label: STAGE_LABEL[k] })) },
+                  { name: "note", label: "Note" },
+                ]} />
+              </div></details>}
+              {tracking.stages.length > 0 && <ol className="mt-3 border-t border-line pt-3 space-y-1 text-[12px] text-ink-2">{tracking.stages.map(({ x, by }) => <li key={x.id}>{formatDateTime(x.at, tz)} · {STAGE_LABEL[x.stage as keyof typeof STAGE_LABEL] ?? x.stage} · {by}{x.note ? ` · ${x.note}` : ""}</li>)}</ol>}
+            </Card>
+          )}
           {myTask && <Card title="Your decision" description="You are an approver for this request."><DecisionForm action={decideAction.bind(null, ctx.org.slug, r.id)} /></Card>}
           {budget && b && (
             <Card title="Budget" description={`${budget.code} · ${budget.financialYear}`}>
@@ -91,6 +142,7 @@ export default async function RequestPage({ params }: { params: Promise<{ org: s
                 </div>))}
             </Card>
           )}
+          <Attachments slug={ctx.org.slug} type="purchase_request" subjectId={r.id} rows={files} canUpload={(mine || procurement) && !ctx.support} kinds={[{ value: "specification", label: "Specification" }, { value: "quotation", label: "Quotation" }, { value: "approval", label: "Approval document" }, { value: "other", label: "Other" }]} />
           {canCancel && (
             <Card title="Cancel request" description={r.committedAmount !== "0.00" ? "The committed budget will be released." : undefined}>
               <GenericForm idPrefix="cx" cols={1} danger action={cancelAction.bind(null, ctx.org.slug, r.id)} submit="Cancel request" fields={[{ name: "reason", label: "Reason" }]} />

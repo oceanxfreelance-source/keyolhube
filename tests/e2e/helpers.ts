@@ -47,3 +47,22 @@ export async function createOrg(page: Page, type: "Council" | "Private company" 
 }
 
 export const sidebar = (page: Page) => page.getByRole("navigation", { name: "Main" });
+
+/** Owner invites someone (employee role by default); they sign up in a separate browser and join. Returns their page. */
+export async function inviteAndJoin(owner: Page, browser: Browser, org: string, name: string, email: string) {
+  await owner.goto(`${org}/settings/members`);
+  await owner.fill("#inv-email", email);
+  await owner.click("button:has-text('Create invitation')");
+  const link = await owner.getByLabel("Invitation link").inputValue();
+  const p = await freshPage(browser);
+  await p.goto(link);
+  await p.click("text=Create an account");
+  await p.waitForSelector("form[data-ready=true]");
+  await p.fill("#name", name);
+  await p.fill("#password", PASSWORD);
+  await p.click("button:has-text('Create account')");
+  await p.waitForURL(/\/invite\//);
+  await p.click("button:has-text('Accept invitation')");
+  await p.waitForURL(new RegExp(`${org}$`));
+  return p;
+}

@@ -9,6 +9,7 @@ import { NotFoundError, ValidationError } from "@/lib/errors";
 import { audit } from "@/modules/audit/audit";
 import type { OrgContext } from "@/modules/access/context";
 import { requireWrite } from "@/modules/access/guards";
+import { canViewSubject } from "@/modules/attachments/service";
 
 const SIGNATURES: { mime: string; test: (b: Buffer) => boolean }[] = [
   { mime: "image/png", test: (b) => b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) },
@@ -51,7 +52,14 @@ export async function readFile(ctx: OrgContext, fileId: string) {
   return withTenant(ctx.org.id, ctx.user.id, async (tx) => {
     const [f] = await tx.select().from(schema.files).where(and(eq(schema.files.id, fileId), isNull(schema.files.deletedAt)));
     if (!f) throw new NotFoundError();
-    // Phase 1: the only files are organisation logos, visible to every member. Later phases check the linked record.
+    // Organisation logos are visible to every member; any other file only to people who can see a record it is attached to.
+    const [org] = await tx.select({ logo: schema.organisations.logoFileId }).from(schema.organisations).where(eq(schema.organisations.id, ctx.org.id));
+    if (org?.logo !== f.id) {
+      const links = await tx.select().from(schema.attachments).where(eq(schema.attachments.fileId, f.id));
+      let ok = false;
+      for (const l of links) if (await canViewSubject(tx, ctx, l.subjectType, l.subjectId)) { ok = true; break; }
+      if (!ok) throw new NotFoundError();
+    }
     const [blob] = await tx.select().from(schema.fileBlobs).where(eq(schema.fileBlobs.storageKey, f.storageKey));
     if (!blob) throw new NotFoundError();
     return { file: f, content: blob.content };

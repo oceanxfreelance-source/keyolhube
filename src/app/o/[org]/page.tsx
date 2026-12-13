@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Boxes, Building, CalendarRange, CheckCircle2, CheckSquare, Circle, ClipboardList, ImageIcon, Network, Receipt, ShieldCheck, Users, Wallet, Workflow, KeyRound, Mail, type LucideIcon } from "lucide-react";
+import { BadgeDollarSign, Boxes, Building, CalendarRange, CheckCircle2, CheckSquare, Circle, ClipboardList, ImageIcon, Network, Receipt, ShieldCheck, Users, Wallet, Workflow, KeyRound, Mail, type LucideIcon } from "lucide-react";
 import { orgPage } from "@/lib/page";
 import { EDITION_LABEL, FEATURES } from "@/modules/access/catalog";
 import { can } from "@/modules/access/context";
@@ -37,6 +37,7 @@ export default async function Overview({ params }: { params: Promise<{ org: stri
     d.orders && { label: "POs awaiting approval", value: d.orders.pendingApproval, hint: `${d.orders.toIssue} to issue · ${d.orders.awaitingDelivery} awaiting delivery`, href: `${base}/purchase-orders`, icon: ClipboardList, tone: "violet" as const },
     d.invoices && { label: "Invoices to approve", value: d.invoices.awaitingApproval, hint: d.invoices.discrepancies ? `${d.invoices.discrepancies} with discrepancies` : "Checked against PO and delivery", href: `${base}/invoices?status=received`, icon: Receipt, tone: (d.invoices.discrepancies ? "amber" : "green") as "amber" | "green" },
     d.payments && { label: "Invoices to pay", value: d.payments.due, hint: `${ctx.org.baseCurrency} ${fmt(d.payments.dueAmount)}${d.payments.overdue ? ` · ${d.payments.overdue} overdue` : ""}`, href: `${base}/payments`, icon: Wallet, tone: (d.payments.overdue ? "red" : "teal") as "red" | "teal" },
+    d.sales && { label: "Owed to you", value: d.sales.overdueCount, hint: `${ctx.org.baseCurrency} ${fmt(d.sales.outstanding)} unpaid${Number(d.sales.overdue) ? ` · ${fmt(d.sales.overdue)} overdue` : ""}`, href: `${base}/sales?tab=invoices&status=open`, icon: BadgeDollarSign, tone: (Number(d.sales.overdue) ? "red" : "green") as "red" | "green" },
     d.stock && { label: "Stock to reorder", value: d.stock.low, hint: d.stock.low ? "At or below reorder level" : `All ${d.stock.items} items above reorder level`, href: `${base}/stock${d.stock.low ? "?filter=low" : ""}`, icon: Boxes, tone: (d.stock.low ? "amber" : "green") as "amber" | "green" },
   ] as (Tile | false | undefined)[]).filter((x): x is Tile => !!x);
   return (

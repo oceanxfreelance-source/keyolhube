@@ -2,6 +2,29 @@
 
 All notable changes to OceanX Procure. Newest first.
 
+## 2026-12-13 — Phase 11: sales and customers (companies and sole proprietors)
+
+- **Customers** with codes, TIN, contact details, payment terms and credit limit; outstanding and
+  overdue balances; a dated **customer statement** on screen and as PDF.
+- **Products & services** price list with a unit, price and default tax rate.
+- **Quotes** (QT-YYYY-NNNN, valid-until date, sent/accepted/declined) convert to invoices in one step.
+- **Sales invoices** (SI-YYYY-NNNN, numbered only when issued) with discounts per line and
+  **Maldives GST/TGST**: GST 8% and TGST 17% seeded for every company and sole proprietorship,
+  plus zero-rated and exempt. Each line keeps the rate it was issued with. GST can only be charged
+  once the organisation is marked GST registered with its TIN (Settings → Tax). PDFs print
+  "TAX INVOICE" when registered, with both TINs and a tax summary per rate.
+- **Credit notes** (CN-YYYY-NNNN) against an issued invoice, limited to its unpaid balance.
+- **Receipts** (RC-YYYY-NNNN) record money received against an invoice; the database keeps the
+  paid amount and status (Unpaid / Part paid / Paid) and refuses over-payment. Voiding a receipt
+  needs a reason and reverses it.
+- Issued documents are frozen by the database; drafts only can be edited or deleted; voiding needs a
+  reason and is blocked once money is received or credited.
+- New reports: sales by customer, aged receivables, GST summary (output tax less credit notes, and
+  input tax from approved supplier invoices) and receipts register. "Owed to you" tile on the
+  overview. Migration 0013; new permissions `sales.view/manage/issue/receipts` granted to owners,
+  finance officers (all) and managers (view). Councils are unchanged and cannot use sales.
+- PDFs now print a proper minus sign instead of "?" for negative amounts.
+
 ## 2026-12-13 — Phase 10: sole proprietorship edition and the approvals switch
 
 - New organisation type **Sole proprietorship** (Sole Proprietorship Edition): the same modules as a private

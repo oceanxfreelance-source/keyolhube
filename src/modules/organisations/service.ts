@@ -2,6 +2,7 @@
 import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { schema, withTenant, withUser, type Tx } from "@/db";
+import { seedTaxRates } from "@/modules/sales/service";
 import { ConflictError, ForbiddenError, ValidationError } from "@/lib/errors";
 import { countryCode, currencyCode, optionalText, parse, text, timeZone } from "@/lib/validation";
 import { audit, diff } from "@/modules/audit/audit";
@@ -51,6 +52,7 @@ export async function createOrganisation(user: SessionUser, input: unknown, opts
         const [member] = await tx.select({ id: schema.organisationMembers.id }).from(schema.organisationMembers)
           .where(and(eq(schema.organisationMembers.orgId, orgId), eq(schema.organisationMembers.userId, user.id)));
         await tx.insert(schema.memberRoles).values({ orgId, memberId: member!.id, roleId: roleIds.owner! });
+        if (data.type !== "council") await seedTaxRates(tx, orgId);
         await audit(tx, { orgId, actorUserId: user.id, action: "organisation.created", subjectType: "organisation", subjectId: orgId,
           after: { name: data.name, type: data.type, baseCurrency: data.baseCurrency, timeZone: data.timeZone, financialYearStartMonth: data.financialYearStartMonth, demo: !!opts.isDemo } });
         return { id: orgId, slug };

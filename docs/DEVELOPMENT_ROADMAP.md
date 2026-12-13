@@ -107,10 +107,10 @@ Sole proprietorship organisation type; the owner can switch approvals off for no
 
 Councils keep exactly the Council Edition; none of these change council workflows.
 
-## Status after Phase 10 (December 2026) — what is built and what is not
+## Status after Phase 11 (December 2026) — what is built and what is not
 
 Built and tested (unit, integration on real PostgreSQL, and browser tests): every module in Phases
-1–10 as described in CHANGELOG.md.
+1–11 as described in CHANGELOG.md.
 
 Not built yet, or simplified (nothing below is shown in the product as if it worked):
 
@@ -123,6 +123,7 @@ Not built yet, or simplified (nothing below is shown in the product as if it wor
 | Supplier performance scoring, returns/disputes workflow, project and activity-code report variants | Not built. Data needed for them is recorded. |
 | Stock: multiple stores/locations with transfers, barcode scanning, automatic reorder requests; assets: other depreciation methods, revaluation, scheduled maintenance reminders | Not built. One store per item; straight-line depreciation only. |
 | Multi-currency | Each organisation works in its base currency; no exchange rates yet. |
+| Sales: recurring invoices, emailing invoices, online card payments, multi-currency invoices; accounting ledger | Not built yet. Recurring invoices are Phase 14; the general ledger is Phase 12. |
 | Billing (taking subscription payments) | Plans and entitlements work; collecting money is not built. |
 | External security review, load test, backup/restore drill | Not done. Required before real customer data. |
 

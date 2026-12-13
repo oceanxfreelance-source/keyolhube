@@ -7,7 +7,7 @@ import { fmt } from "@/lib/money";
 import { getPo, PO_STATUS_LABEL } from "./service";
 
 // The standard PDF fonts only cover Latin-1; other characters are replaced rather than breaking the file.
-const safe = (s: string | null | undefined) => (s ?? "").replace(/[^\x20-\x7E\xA0-\xFF\n]/g, "?");
+const safe = (s: string | null | undefined) => (s ?? "").replace(/[–—−]/g, "-").replace(/[^\x20-\x7E\xA0-\xFF\n]/g, "?");
 
 function wrap(text: string, font: PDFFont, size: number, width: number) {
   const out: string[] = [];

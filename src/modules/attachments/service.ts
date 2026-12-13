@@ -16,6 +16,7 @@ export const SUBJECTS = {
   goods_receipt: { view: ["receiving.record", "po.manage", "invoices.manage", "invoices.verify"], write: ["receiving.record"] },
   invoice: { view: ["invoices.manage", "invoices.verify", "payments.record"], write: ["invoices.manage"] },
   payment: { view: ["payments.record", "invoices.verify"], write: ["payments.record"] },
+  asset: { view: ["assets.view"], write: ["assets.manage"] },
   document: { view: [], write: ["documents.manage"] }, // library documents: every member with the documents feature
 } as const;
 export type SubjectType = keyof typeof SUBJECTS;
@@ -79,7 +80,7 @@ export async function removeAttachment(ctx: OrgContext, id: string) {
   });
 }
 
-const SUBJECT_LABEL: Record<SubjectType, string> = { supplier: "Supplier", purchase_request: "Purchase request", rfq: "RFQ", quotation: "Quotation", purchase_order: "Purchase order", goods_receipt: "Goods receipt", invoice: "Invoice", payment: "Payment", document: "Library" };
+const SUBJECT_LABEL: Record<SubjectType, string> = { supplier: "Supplier", purchase_request: "Purchase request", rfq: "RFQ", quotation: "Quotation", purchase_order: "Purchase order", goods_receipt: "Goods receipt", invoice: "Invoice", payment: "Payment", asset: "Fixed asset", document: "Library" };
 
 /** Documents page: the organisation library plus files on records this user may see. */
 export async function documentsOverview(ctx: OrgContext, q = "") {

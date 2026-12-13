@@ -8,6 +8,7 @@ import type { OrgType } from "@/modules/access/catalog";
 import type { OrgContext } from "@/modules/access/context";
 import { requireFeature } from "@/modules/access/guards";
 import { REF_LABEL, STAGE_LABEL } from "@/modules/procurement/service";
+import { depreciate } from "@/modules/assets/depreciation";
 import type { CouncilStage, OfficialRefType } from "@/db/schema";
 
 export type ColKind = "text" | "money" | "number" | "percent" | "date";
@@ -153,6 +154,60 @@ export const REPORTS: Def[] = [
         rows: out, totals: { number: "Total (excluding voided)", amount: add(...out.filter((r) => r.status === "recorded").map((r) => r.amount)) }, link: { col: "invoice", path: (r) => `/invoices/${r.invoice_id}` } };
     },
   },
+  {
+    key: "asset-register", title: "Fixed asset register", description: "Every asset held today with its cost, depreciation to date and book value, by category.",
+    perms: [["assets.view"]], feature: "fixed_assets", params: [],
+    async run(tx) {
+      const rs = await rows<{ id: string; tag: string; name: string; category: string; dept: string | null; location: string | null; custodian: string | null; acquired_on: string; cost: string; residual_value: string; depreciation_method: "straight_line" | "none"; useful_life_months: number | null; status: string }>(tx, sql`
+        select a.id, a.tag, a.name, a.category, d.name as dept, a.location, a.custodian, a.acquired_on::text, a.cost::text, a.residual_value::text, a.depreciation_method, a.useful_life_months, a.status
+        from assets a left join departments d on d.id = a.department_id where a.status <> 'disposed' order by a.category, a.tag`);
+      const asOf = new Date().toISOString().slice(0, 10);
+      const out = rs.map((r) => { const dep = depreciate({ cost: r.cost, residualValue: r.residual_value, depreciationMethod: r.depreciation_method, usefulLifeMonths: r.useful_life_months, acquiredOn: r.acquired_on }, asOf);
+        return { id: r.id, tag: r.tag, name: r.name, category: r.category, location: [r.dept, r.location, r.custodian].filter(Boolean).join(" · ") || null, acquired: r.acquired_on, status: r.status.replace(/_/g, " "), cost: m(r.cost).toFixed(2), accumulated: dep.accumulated, nbv: dep.netBookValue }; });
+      return { columns: [{ key: "tag", label: "Tag", kind: "text" }, { key: "name", label: "Asset", kind: "text" }, { key: "category", label: "Category", kind: "text" }, { key: "location", label: "Department · location · custodian", kind: "text" }, { key: "acquired", label: "Acquired", kind: "date" }, { key: "status", label: "Status", kind: "text" }, { key: "cost", label: "Cost", kind: "money" }, { key: "accumulated", label: "Depreciated", kind: "money" }, { key: "nbv", label: "Book value", kind: "money" }],
+        rows: out, totals: { tag: `${out.length} assets`, cost: sum(out, "cost"), accumulated: sum(out, "accumulated"), nbv: sum(out, "nbv") }, note: "Straight-line depreciation in whole months to today. Disposed assets are not included.", link: { col: "tag", path: (r) => `/assets/${r.id}` } };
+    },
+  },
+  {
+    key: "asset-disposals", title: "Asset disposals", description: "Assets sold, scrapped, donated or written off in a period, with the gain or loss on each.",
+    perms: [["assets.view"]], feature: "fixed_assets", params: ["range"],
+    async run(tx, _ctx, p) {
+      const rs = await rows<{ id: string; tag: string; name: string; category: string; disposed_on: string; disposal_method: string; cost: string; residual_value: string; depreciation_method: "straight_line" | "none"; useful_life_months: number | null; acquired_on: string; proceeds: string | null; reason: string | null }>(tx, sql`
+        select id, tag, name, category, disposed_on::text, disposal_method, cost::text, residual_value::text, depreciation_method, useful_life_months, acquired_on::text, disposal_proceeds::text as proceeds, disposal_reason as reason
+        from assets where status = 'disposed' and disposed_on between ${p.from} and ${p.to} order by disposed_on, tag`);
+      const out = rs.map((r) => { const nbv = depreciate({ cost: r.cost, residualValue: r.residual_value, depreciationMethod: r.depreciation_method, usefulLifeMonths: r.useful_life_months, acquiredOn: r.acquired_on, disposedOn: r.disposed_on }, r.disposed_on).netBookValue;
+        const proceeds = m(r.proceeds ?? 0).toFixed(2);
+        return { id: r.id, tag: r.tag, name: r.name, category: r.category, disposed: r.disposed_on, method: r.disposal_method.replace(/_/g, " "), reason: r.reason, cost: m(r.cost).toFixed(2), nbv, proceeds, gain: sub(proceeds, nbv) }; });
+      return { columns: [{ key: "tag", label: "Tag", kind: "text" }, { key: "name", label: "Asset", kind: "text" }, { key: "disposed", label: "Disposed", kind: "date" }, { key: "method", label: "How", kind: "text" }, { key: "reason", label: "Reason", kind: "text" }, { key: "cost", label: "Cost", kind: "money" }, { key: "nbv", label: "Book value", kind: "money" }, { key: "proceeds", label: "Proceeds", kind: "money" }, { key: "gain", label: "Gain / (loss)", kind: "money" }],
+        rows: out, totals: { tag: `${out.length} disposals`, cost: sum(out, "cost"), nbv: sum(out, "nbv"), proceeds: sum(out, "proceeds"), gain: sum(out, "gain") }, link: { col: "tag", path: (r) => `/assets/${r.id}` } };
+    },
+  },
+  {
+    key: "stock-valuation", title: "Stock on hand", description: "Every active stock item with the quantity in store, average cost, value and reorder status.",
+    perms: [["stock.view"]], feature: "stock", params: [],
+    async run(tx) {
+      const rs = await rows<{ id: string; code: string; name: string; category: string | null; unit: string; on_hand: string; avg_cost: string; reorder_level: string }>(tx, sql`
+        select id, code, name, category, unit, on_hand::text, avg_cost::text, reorder_level::text from stock_items where active order by category nulls last, name`);
+      const out = rs.map((r) => ({ id: r.id, code: r.code, name: r.name, category: r.category, unit: r.unit, on_hand: Number(r.on_hand), avg_cost: m(r.avg_cost).toFixed(2), value: m(r.on_hand).times(m(r.avg_cost)).toFixed(2),
+        status: m(r.reorder_level).gt(0) && m(r.on_hand).lte(m(r.reorder_level)) ? "Reorder" : "OK" }));
+      return { columns: [{ key: "code", label: "Code", kind: "text" }, { key: "name", label: "Item", kind: "text" }, { key: "category", label: "Category", kind: "text" }, { key: "unit", label: "Unit", kind: "text" }, { key: "on_hand", label: "On hand", kind: "number" }, { key: "avg_cost", label: "Average cost", kind: "money" }, { key: "value", label: "Value", kind: "money" }, { key: "status", label: "Status", kind: "text" }],
+        rows: out, totals: { code: `${out.length} items`, value: sum(out, "value") }, link: { col: "code", path: (r) => `/stock/${r.id}` } };
+    },
+  },
+  {
+    key: "stock-usage", title: "Stock used by department", description: "The value and quantity of stock issued to each department in a period.",
+    perms: [["stock.view"]], feature: "stock", params: ["range"],
+    async run(tx, _ctx, p) {
+      const rs = await rows<{ dept: string; item: string; unit: string; qty: string; value: string }>(tx, sql`
+        select coalesce(d.name, 'Not assigned') as dept, i.name as item, i.unit, sum(mv.quantity)::text as qty, coalesce(sum(mv.value), 0)::text as value
+        from stock_movements mv join stock_items i on i.id = mv.item_id left join departments d on d.id = mv.department_id
+        where mv.movement_type = 'issue' and mv.occurred_on between ${p.from} and ${p.to}
+        group by d.name, i.name, i.unit order by 1, sum(mv.value) desc`);
+      const out = rs.map((r) => ({ department: r.dept, item: r.item, quantity: `${Number(r.qty)} ${r.unit}`, value: m(r.value).toFixed(2) }));
+      return { columns: [{ key: "department", label: "Department", kind: "text" }, { key: "item", label: "Item", kind: "text" }, { key: "quantity", label: "Quantity", kind: "text" }, { key: "value", label: "Value", kind: "money" }],
+        rows: out, totals: { department: "Total", value: sum(out, "value") }, note: "Valued at the average cost when each item was issued." };
+    },
+  },
 ];
 
 export function availableReports(ctx: OrgContext) {
@@ -189,7 +244,7 @@ export async function dashboard(ctx: OrgContext) {
     const out: {
       myRequests?: Record<string, number>; myApprovals?: number; budget?: { label: string; allocation: string; committed: string; spent: string; paid: string; available: string };
       monthly?: { month: string; spent: string }[]; procurement?: { awaiting: number; openRfqs: number }; orders?: { pendingApproval: number; toIssue: number; awaitingDelivery: number };
-      invoices?: { awaitingApproval: number; discrepancies: number }; payments?: { due: number; dueAmount: string; overdue: number }; council?: { stage: string; n: number }[];
+      invoices?: { awaitingApproval: number; discrepancies: number }; payments?: { due: number; dueAmount: string; overdue: number }; stock?: { low: number; items: number }; council?: { stage: string; n: number }[];
     } = {};
     if (f("purchase_requests") && ctx.memberId) {
       const r = await rows<{ status: string; n: string }>(tx, sql`select status, count(*)::text as n from purchase_requests where requester_member_id = ${ctx.memberId} and status not in ('cancelled') group by status`);
@@ -227,6 +282,10 @@ export async function dashboard(ctx: OrgContext) {
       const a = await one(sql`select count(*)::text as n, coalesce(sum(i.total - coalesce((select sum(p.amount) from payments p where p.invoice_id = i.id and p.status = 'recorded'), 0)), 0)::text as amt,
         count(*) filter (where i.due_date < (now() at time zone ${ctx.org.timeZone})::date)::text as overdue from invoices i where i.status in ('approved','partially_paid')`);
       out.payments = { due: Number(a.n ?? 0), dueAmount: m(a.amt ?? "0").toFixed(2), overdue: Number(a.overdue ?? 0) };
+    }
+    if (f("stock") && ["stock.manage", "stock.issue"].some(has)) {
+      const a = await one(sql`select count(*) filter (where reorder_level > 0 and on_hand <= reorder_level)::text as low, count(*)::text as n from stock_items where active`);
+      if (Number(a.n ?? 0) > 0) out.stock = { low: Number(a.low ?? 0), items: Number(a.n ?? 0) };
     }
     if (ctx.org.type === "council" && f("council_procurement_tracking") && ["procurement.process", "council.finance", "council.references", "requests.view_all"].some(has)) {
       const r = await rows<{ stage: CouncilStage; n: string }>(tx, sql`select council_stage as stage, count(*)::text as n from purchase_requests where council_stage is not null and status not in ('cancelled','completed') group by council_stage`);

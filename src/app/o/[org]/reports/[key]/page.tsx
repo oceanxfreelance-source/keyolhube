@@ -12,6 +12,7 @@ function show(c: Column, v: Cell) {
   if (v === null || v === undefined || v === "") return <span className="text-ink-3">—</span>;
   if (c.kind === "money") return <Money v={String(v)} />;
   if (c.kind === "percent") return <span className={Number(v) > 100 ? "text-danger font-medium" : ""}>{v}%</span>;
+  if (c.kind === "date" && /^\d{4}-\d{2}-\d{2}$/.test(String(v))) return new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${v}T00:00:00Z`));
   return String(v);
 }
 
@@ -30,6 +31,7 @@ export default async function ReportPage({ params, searchParams }: { params: Pro
   const exportUrl = (f: string) => `/api/orgs/${ctx.org.slug}/reports/${def.key}?format=${f}${qs ? `&${qs}` : ""}`;
   const chart = CHART[def.key];
   const right = (c: Column) => c.kind === "money" || c.kind === "number" || c.kind === "percent";
+  const cls = (c: Column) => [right(c) ? "text-right num" : "", right(c) || c.kind === "date" || result.link?.col === c.key ? "whitespace-nowrap" : ""].join(" ").trim() || undefined;
   return (
     <>
       <PageHeader title={def.title} description={def.description} crumbs={[{ label: "Reports", href: `${base}/reports` }, { label: def.title }]}
@@ -47,7 +49,7 @@ export default async function ReportPage({ params, searchParams }: { params: Pro
         {result.rows.length === 0 ? <EmptyState title="No data for this selection" /> : (
           <div className="overflow-x-auto"><table className="table">
             <thead><tr>{result.columns.map((c) => <th key={c.key} className={right(c) ? "text-right" : ""}>{c.label}</th>)}</tr></thead>
-            <tbody>{result.rows.map((r, i) => <tr key={i}>{result.columns.map((c) => <td key={c.key} className={right(c) ? "text-right num" : ""}>{result.link?.col === c.key ? <Link className="link font-medium" href={`${base}${result.link.path(r)}`}>{String(r[c.key])}</Link> : show(c, r[c.key] ?? null)}</td>)}</tr>)}</tbody>
+            <tbody>{result.rows.map((r, i) => <tr key={i}>{result.columns.map((c) => <td key={c.key} className={cls(c)}>{result.link?.col === c.key ? <Link className="link font-medium" href={`${base}${result.link.path(r)}`}>{String(r[c.key])}</Link> : show(c, r[c.key] ?? null)}</td>)}</tr>)}</tbody>
             {result.totals && <tfoot><tr className="font-semibold">{result.columns.map((c) => <td key={c.key} className={right(c) ? "text-right num" : ""}>{result.totals![c.key] === undefined ? "" : show(c, result.totals![c.key]!)}</td>)}</tr></tfoot>}
           </table></div>
         )}

@@ -2,6 +2,21 @@
 
 All notable changes to OceanX Procure. Newest first.
 
+## 2026-12-13 — Phase 9: asset inventory and stock; visual refresh
+
+- **Fixed asset register** (migration 0011): tagged assets (AST-YYYY-NNNN) with department,
+  location, custodian, supplier and purchase-request link; straight-line depreciation calculated on
+  demand with a yearly schedule; moves, status changes, maintenance log, attachments; disposal with
+  gain/loss (separate `assets.dispose` permission). Append-only asset history.
+- **Stock (consumables)**: items with units and reorder levels; receipts, issues to departments or
+  people, and count adjustments with a reason. The database applies every movement, keeps the
+  weighted average cost and refuses negative stock; levels cannot be edited directly.
+- Low-stock tile on the overview; four new reports (asset register, disposals, stock on hand, stock
+  used by department). Available in both editions (Professional plan and up, and Council).
+- Visual refresh: brand mark, landing page with product screenshot, grouped sidebar, welcome
+  banner, stat cards with icons, softer cards and badges. Fixed a duplicated "Line n:" prefix on
+  invoice discrepancies and a banner layer that blocked the organisation menu.
+
 ## 2026-12-13 — Phase 8: documentation and release preparation
 
 - README, roadmap, database schema index and this changelog brought up to date.

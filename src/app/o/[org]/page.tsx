@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Building, CalendarRange, CheckCircle2, CheckSquare, Circle, ClipboardList, ImageIcon, Network, Receipt, ShieldCheck, Users, Wallet, Workflow, KeyRound, Mail, type LucideIcon } from "lucide-react";
+import { Boxes, Building, CalendarRange, CheckCircle2, CheckSquare, Circle, ClipboardList, ImageIcon, Network, Receipt, ShieldCheck, Users, Wallet, Workflow, KeyRound, Mail, type LucideIcon } from "lucide-react";
 import { orgPage } from "@/lib/page";
 import { EDITION_LABEL, FEATURES } from "@/modules/access/catalog";
 import { can } from "@/modules/access/context";
@@ -37,6 +37,7 @@ export default async function Overview({ params }: { params: Promise<{ org: stri
     d.orders && { label: "POs awaiting approval", value: d.orders.pendingApproval, hint: `${d.orders.toIssue} to issue · ${d.orders.awaitingDelivery} awaiting delivery`, href: `${base}/purchase-orders`, icon: ClipboardList, tone: "violet" as const },
     d.invoices && { label: "Invoices to approve", value: d.invoices.awaitingApproval, hint: d.invoices.discrepancies ? `${d.invoices.discrepancies} with discrepancies` : "Checked against PO and delivery", href: `${base}/invoices?status=received`, icon: Receipt, tone: (d.invoices.discrepancies ? "amber" : "green") as "amber" | "green" },
     d.payments && { label: "Invoices to pay", value: d.payments.due, hint: `${ctx.org.baseCurrency} ${fmt(d.payments.dueAmount)}${d.payments.overdue ? ` · ${d.payments.overdue} overdue` : ""}`, href: `${base}/payments`, icon: Wallet, tone: (d.payments.overdue ? "red" : "teal") as "red" | "teal" },
+    d.stock && { label: "Stock to reorder", value: d.stock.low, hint: d.stock.low ? "At or below reorder level" : `All ${d.stock.items} items above reorder level`, href: `${base}/stock${d.stock.low ? "?filter=low" : ""}`, icon: Boxes, tone: (d.stock.low ? "amber" : "green") as "amber" | "green" },
   ] as (Tile | false | undefined)[]).filter((x): x is Tile => !!x);
   return (
     <>
@@ -58,7 +59,7 @@ export default async function Overview({ params }: { params: Promise<{ org: stri
         <div className="mb-6"><Notice title="Council Edition: working alongside VIYA">OceanX records are <strong>internal management records</strong>. Official purchase orders and payment vouchers are still made in VIYA; OceanX stores their reference numbers for internal tracking.</Notice></div>
       )}
       {attention.length > 0 && (
-        <div className={`grid grid-cols-2 gap-4 mb-6 ${attention.length === 5 ? "lg:grid-cols-5" : attention.length === 3 ? "lg:grid-cols-3" : "lg:grid-cols-4"}`}>
+        <div className={`grid grid-cols-2 gap-4 mb-6 ${attention.length === 5 ? "lg:grid-cols-5" : attention.length === 3 || attention.length === 6 ? "lg:grid-cols-3" : "lg:grid-cols-4"}`}>
           {attention.map((t) => <StatCard key={t.label} label={t.label} value={t.value} hint={t.hint} href={t.href} icon={t.icon} tone={t.tone} />)}
         </div>
       )}

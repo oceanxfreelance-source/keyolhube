@@ -12,6 +12,8 @@ export const NAV: NavItem[] = [
   { key: "suppliers", label: "Suppliers", path: "/suppliers", icon: "Building2", features: ["suppliers"], permissions: ["suppliers.view"], built: true },
   { key: "purchase-orders", label: "Purchase Orders", path: "/purchase-orders", icon: "ClipboardList", features: ["purchase_orders"], built: true, types: ["business", "other"] },
   { key: "receiving", label: "Goods Receiving", path: "/receiving", icon: "PackageCheck", features: ["receiving"], permissions: ["receiving.record", "po.manage"], built: true },
+  { key: "assets", label: "Asset Inventory", path: "/assets", icon: "Armchair", features: ["fixed_assets"], permissions: ["assets.view"], built: true },
+  { key: "stock", label: "Stock", path: "/stock", icon: "Boxes", features: ["stock"], permissions: ["stock.view"], built: true },
   { key: "invoices", label: "Invoices", path: "/invoices", icon: "Receipt", features: ["invoices"], permissions: ["invoices.manage", "invoices.verify", "payments.record"], built: true, types: ["business", "other"] },
   { key: "payments", label: "Payments", path: "/payments", icon: "Wallet", features: ["payments"], permissions: ["payments.record", "invoices.verify"], built: true, types: ["business", "other"] },
   { key: "budgets", label: "Budgets", path: "/budgets", icon: "PiggyBank", features: ["budgets"], permissions: ["budgets.view"], built: true },

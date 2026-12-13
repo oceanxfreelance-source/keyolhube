@@ -84,10 +84,15 @@ Responsive and accessibility pass, error/empty/loading states everywhere, securi
 (including an external review), load testing, backup and restore drill, deployment and user
 documentation, help centre content.
 
-## Status after Phase 7 (December 2026) — what is built and what is not
+## Phase 9 — Asset inventory and stock ✅
+
+Fixed asset register with depreciation, moves, maintenance and disposal; consumable stock with
+receipts, issues, adjustments, average cost and reorder alerts. Both editions.
+
+## Status after Phase 9 (December 2026) — what is built and what is not
 
 Built and tested (unit, integration on real PostgreSQL, and browser tests): every module in Phases
-1–7 as described in CHANGELOG.md.
+1–9 as described in CHANGELOG.md.
 
 Not built yet, or simplified (nothing below is shown in the product as if it worked):
 
@@ -98,6 +103,7 @@ Not built yet, or simplified (nothing below is shown in the product as if it wor
 | Platform-owner two-factor login | Uses normal sign-in plus a staff list. Planned. |
 | Parallel approval steps, emergency route | Steps run in sequence; "all must approve" covers most parallel needs. |
 | Supplier performance scoring, returns/disputes workflow, project and activity-code report variants | Not built. Data needed for them is recorded. |
+| Stock: multiple stores/locations with transfers, barcode scanning, automatic reorder requests; assets: other depreciation methods, revaluation, scheduled maintenance reminders | Not built. One store per item; straight-line depreciation only. |
 | Multi-currency | Each organisation works in its base currency; no exchange rates yet. |
 | Billing (taking subscription payments) | Plans and entitlements work; collecting money is not built. |
 | External security review, load test, backup/restore drill | Not done. Required before real customer data. |

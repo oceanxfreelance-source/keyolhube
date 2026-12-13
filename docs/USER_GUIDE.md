@@ -120,7 +120,42 @@ The request shows its internal stage, for example "Entered in VIYA" or "PV sent 
    - A wrong payment can be voided with a reason.
    - **OceanX does not move money.** It keeps the record and updates the budget.
 
-## 8. Dashboards, reports and documents
+## 8. Asset inventory and stock (both editions)
+
+**Asset inventory** is the fixed asset register: things the organisation owns and uses for more
+than a year (vehicles, boats, machinery, computers, furniture, buildings).
+
+- **Register an asset** (Asset Inventory → Register asset). It gets a tag such as
+  `AST-2026-0001`; print it on a label and stick it on the item. Record the cost, the date
+  acquired, the department, the location and the person responsible (custodian). You can link the
+  purchase request it was bought through, or a VIYA PO number.
+- **Depreciation** is straight line: cost minus the expected residual value, spread evenly over the
+  useful life you enter (for example 3 years for computers, 8 for vehicles). A month counts once it
+  has fully passed. Choose "None" for land. The asset page shows the book value today and a
+  year-by-year schedule.
+- **Move or reassign** an asset when it changes department, location or custodian. **Change its
+  status** when it goes in for repair, into storage, or goes missing (a note is required).
+  **Log maintenance** with its cost. Attach photos, invoices and warranty documents.
+- **Dispose** of an asset when it is sold, scrapped, donated or written off. This needs the
+  "dispose" permission (finance officer or owner by default), a reason of at least 10 characters
+  and a tick to confirm. The gain or loss against book value is calculated. It cannot be undone.
+- Every step is kept in the asset's **history**, which nobody can edit or delete.
+
+**Stock** is for everyday supplies kept in store: cleaning materials, stationery, guest amenities,
+spare parts.
+
+1. **Add a stock item** with a code, unit (bottle, box, ream…) and a **reorder level**.
+2. **Receive stock** when a delivery arrives: quantity and cost per unit. The system keeps a
+   weighted **average cost**.
+3. **Issue stock** to a department or a named person. It is valued at the average cost.
+4. **Adjust** after a physical count, breakage or expiry, with a reason.
+
+Stock can never go below zero: the database itself refuses it. Items at or below their reorder
+level are flagged as **low stock** on the Stock page and on the overview, with a link to raise a
+purchase request. Reports: fixed asset register, asset disposals, stock on hand and stock used by
+department.
+
+## 9. Dashboards, reports and documents
 
 - **Overview:** shows what needs your attention, the budget for the open year and spending by
   month. It is different for each role.
@@ -131,6 +166,8 @@ The request shows its internal stage, for example "Entered in VIYA" or "PV sent 
   - request cycle times;
   - open commitments;
   - payments register (companies);
+  - fixed asset register and asset disposals;
+  - stock on hand and stock used by department;
   - VIYA status (councils).
 
   Each report can be downloaded as **Excel, CSV or PDF**, and every download is logged.
@@ -138,7 +175,7 @@ The request shows its internal stage, for example "Entered in VIYA" or "PV sent 
   attached to records you are allowed to see.
 - **Audit Log:** a permanent record of who did what and when. Nobody can change or delete it.
 
-## 9. Good to know
+## 10. Good to know
 
 - **Money** is stored exactly, with no rounding errors, in your organisation's currency (MVR by
   default).

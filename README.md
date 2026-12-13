@@ -3,16 +3,16 @@
 **Every Purchase. Under Control.** Enterprise procurement, activity-based budget management and
 financial control SaaS by OCEANX. See [`docs/PROJECT_OVERVIEW.md`](docs/PROJECT_OVERVIEW.md).
 
-**Status:** Phases 1–7 are built and tested: organisations and access control, budgets, purchase
+**Status:** Phases 1–9 are built and tested: organisations and access control, budgets, purchase
 requests and approvals, suppliers and quotations, council VIYA tracking, purchase orders, goods
 receiving, invoices with three-way match, payments, dashboards, reports with Excel/CSV/PDF export,
-and documents. See [`docs/CHANGELOG.md`](docs/CHANGELOG.md) and the plain-language
+documents, a fixed asset register (asset inventory) and consumable stock. See [`docs/CHANGELOG.md`](docs/CHANGELOG.md) and the plain-language
 [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md).
 
 **Not production-ready yet.** Before real customers: connect email, move files to object storage,
 upgrade hosting and database to paid plans (the free Vercel plan is for non-commercial use), set
 up backups, and have an external security review. The full list is in
-[`docs/DEVELOPMENT_ROADMAP.md`](docs/DEVELOPMENT_ROADMAP.md#status-after-phase-7-december-2026--what-is-built-and-what-is-not).
+[`docs/DEVELOPMENT_ROADMAP.md`](docs/DEVELOPMENT_ROADMAP.md#status-after-phase-9-december-2026--what-is-built-and-what-is-not).
 
 ## Run it locally
 

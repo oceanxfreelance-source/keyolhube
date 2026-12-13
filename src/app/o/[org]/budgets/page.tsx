@@ -43,7 +43,7 @@ export default async function Budgets({ params, searchParams }: { params: Promis
       ) : (
         <>
           <div className="grid grid-cols-2 lg:grid-cols-5 gap-4 mb-6">
-            <StatCard label="Allocated" value={<Money v={tot("allocation")} c={cur} />} />
+            <StatCard label="Allocated" value={<Money v={tot("allocation")} />} hint={`Amounts in ${cur}`} />
             <StatCard label="Requested" value={<Money v={tot("requested")} />} hint="Awaiting approval" />
             <StatCard label="Committed" value={<Money v={tot("commitment")} />} hint="Approved, not yet spent" />
             <StatCard label="Spent" value={<Money v={tot("expenditure")} />} />

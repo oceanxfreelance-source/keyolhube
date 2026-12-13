@@ -81,7 +81,7 @@ export function StatCard({ label, value, hint, href, icon: Icon, tone = "blue" }
         <div className="text-[12.5px] font-medium text-ink-2">{label}</div>
         {Icon && <span className={cx("size-9 rounded-[10px] grid place-items-center shrink-0", STAT_TONE[tone])}><Icon size={18} strokeWidth={2} /></span>}
       </div>
-      <div className="text-[28px] leading-none font-semibold tracking-[-0.02em] num mt-2 text-ink">{value}</div>
+      <div className="text-[clamp(20px,1.75vw,28px)] leading-tight font-semibold tracking-[-0.02em] num mt-2 text-ink [overflow-wrap:anywhere]">{value}</div>
       {hint && <div className="text-[12.5px] text-ink-3 mt-2">{hint}</div>}
     </div>
   );

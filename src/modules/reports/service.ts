@@ -68,7 +68,7 @@ export const REPORTS: Def[] = [
   },
   {
     key: "spend-by-supplier", title: "Spend by supplier", description: "How much was ordered from, invoiced by and paid to each supplier in a period.",
-    perms: [["reports.finance"]], types: ["business", "other"], feature: "purchase_orders", params: ["range"],
+    perms: [["reports.finance"]], types: ["business", "sole_trader", "other"], feature: "purchase_orders", params: ["range"],
     async run(tx, _ctx, p) {
       const rs = await rows<{ supplier: string; code: string; orders: string; ordered: string; invoiced: string; paid: string }>(tx, sql`
         select s.name as supplier, s.code,
@@ -143,7 +143,7 @@ export const REPORTS: Def[] = [
   },
   {
     key: "payments-register", title: "Payments register", description: "Every payment recorded in a period, including voided ones.",
-    perms: [["reports.finance"]], types: ["business", "other"], feature: "payments", params: ["range"],
+    perms: [["reports.finance"]], types: ["business", "sole_trader", "other"], feature: "payments", params: ["range"],
     async run(tx, _ctx, p) {
       const rs = await rows<{ number: string; paid_on: string; supplier: string; invoice: string; invoice_id: string; method: string; reference: string | null; amount: string; status: string }>(tx, sql`
         select pm.number, pm.paid_on::text, s.name as supplier, i.number as invoice, i.id as invoice_id, pm.method, pm.reference, pm.amount::text, pm.status

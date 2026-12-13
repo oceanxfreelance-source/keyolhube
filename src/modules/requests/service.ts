@@ -225,9 +225,12 @@ export async function submitRequest(ctx: OrgContext, id: string) {
     const facts = { amount: r.estimatedTotal, departmentId: r.departmentId, activityCodeId: r.activityCodeId, projectId: r.projectId, category: r.category, priority: r.priority, budgetException };
     const round = Number(((await tx.execute(sql`select coalesce(max(round), 0) + 1 as n from approval_tasks where request_id = ${r.id}`)).rows[0] as { n: number }).n);
     const updated = { ...r, budgetLineId: lineId, budgetException };
-    if (!ctx.features.has("approvals")) {
+    if (!ctx.features.has("approvals") || !ctx.approvalsRequired) {
       await tx.update(schema.purchaseRequests).set({ status: "approved", budgetLineId: lineId, budgetException, submittedAt: new Date(), updatedAt: new Date() }).where(eq(schema.purchaseRequests.id, r.id));
-      await event(tx, ctx, r.id, r.status, "approved", "submitted", "Approvals are not enabled for this organisation; approved on submission.");
+      await event(tx, ctx, r.id, r.status, "approved", "submitted", !ctx.approvalsRequired
+        ? "Approvals are switched off in Settings (owner decision); approved on submission."
+        : "Approvals are not enabled for this organisation; approved on submission.");
+      if (!ctx.approvalsRequired) await audit(tx, { orgId: ctx.org.id, actorUserId: ctx.user.id, action: "request.approved_without_approval", subjectType: "purchase_request", subjectId: r.id, after: { total: r.estimatedTotal, budgetException }, comment: "Approvals switched off by the owner", ...ctx.request });
       await finalApprove(tx, ctx, updated);
       return;
     }

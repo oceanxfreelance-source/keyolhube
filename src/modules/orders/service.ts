@@ -124,6 +124,11 @@ export async function submitPo(ctx: OrgContext, id: string) {
     if (po.status !== "draft") throw new ConflictError("Already submitted.");
     await tx.update(schema.purchaseOrders).set({ status: "pending_approval", submittedAt: new Date(), updatedAt: new Date() }).where(eq(schema.purchaseOrders.id, po.id));
     await audit(tx, { orgId: ctx.org.id, actorUserId: ctx.user.id, action: "po.submitted", subjectType: "purchase_order", subjectId: po.id, after: { total: po.total }, ...ctx.request });
+    if (!ctx.approvalsRequired) {
+      // Approvals are switched off by the owner: the PO is approved straight away (budget checks still apply).
+      await approvePo(tx, ctx, { ...po, status: "pending_approval" }, "Approvals switched off by the owner", true);
+      return;
+    }
     const approvers = await tx.execute(sql`select distinct mr.member_id from member_roles mr join role_permissions rp on rp.role_id = mr.role_id join organisation_members om on om.id = mr.member_id
       where om.status = 'active' and om.user_id <> ${ctx.user.id} and (rp.permission_key = 'po.approve' or exists (select 1 from roles r where r.id = mr.role_id and r.key = 'owner'))`);
     await notifyMembers(tx, ctx.org.id, (approvers.rows as { member_id: string }[]).map((x) => x.member_id), { type: "po_approval", title: `PO to approve: ${po.number}`, body: `${po.currency} ${po.total}`, link: `/o/${ctx.org.slug}/purchase-orders/${po.id}` });
@@ -136,26 +141,31 @@ export async function decidePo(ctx: OrgContext, id: string, approve: boolean, co
   return withTenant(ctx.org.id, ctx.user.id, async (tx) => {
     const po = await loadPo(tx, id);
     if (po.status !== "pending_approval") throw new ConflictError("This purchase order is not awaiting approval.");
-    if (po.createdBy === ctx.user.id) throw new ForbiddenError("You cannot approve a purchase order you created.");
+    const own = po.createdBy === ctx.user.id;
+    if (own && ctx.approvalsRequired) throw new ForbiddenError("You cannot approve a purchase order you created.");
     if (!approve) {
       await tx.update(schema.purchaseOrders).set({ status: "draft", updatedAt: new Date() }).where(eq(schema.purchaseOrders.id, po.id));
       await audit(tx, { orgId: ctx.org.id, actorUserId: ctx.user.id, action: "po.returned", subjectType: "purchase_order", subjectId: po.id, comment, ...ctx.request });
       return;
     }
-    const [r] = await tx.select().from(schema.purchaseRequests).where(eq(schema.purchaseRequests.id, po.requestId));
-    if (r!.budgetLineId) {
-      const delta = sub(po.total!, r!.committedAmount);
-      if (m(delta).gt(0)) {
-        const [line] = await tx.select().from(schema.budgetLines).where(eq(schema.budgetLines.id, r!.budgetLineId));
-        const check = checkAvailability(await lineBalance(tx, r!.budgetLineId), delta, line!.controlMode, line!.status);
-        if (!check.ok) throw new ConflictError(`The PO is ${po.currency} ${delta} more than the approved amount and the budget cannot cover it: ${check.message}`);
-      }
-      await adjustCommitment(tx, ctx, r!.id, po.total!, { type: "purchase_order", id: po.id, memo: `${po.number} approved (commitment set to PO total)` });
-    }
-    await tx.update(schema.purchaseOrders).set({ status: "approved", approvedBy: ctx.user.id, approvedAt: new Date(), updatedAt: new Date() }).where(eq(schema.purchaseOrders.id, po.id));
-    await event(tx, ctx, po.requestId, r!.status, "po_approved", `${po.number} · ${po.currency} ${po.total}`);
-    await audit(tx, { orgId: ctx.org.id, actorUserId: ctx.user.id, action: "po.approved", subjectType: "purchase_order", subjectId: po.id, after: { total: po.total, previousCommitment: r!.committedAmount }, comment: comment || null, ...ctx.request });
+    await approvePo(tx, ctx, po, comment, own);
   });
+}
+
+async function approvePo(tx: Tx, ctx: OrgContext, po: typeof schema.purchaseOrders.$inferSelect, comment: string, waived: boolean) {
+  const [r] = await tx.select().from(schema.purchaseRequests).where(eq(schema.purchaseRequests.id, po.requestId));
+  if (r!.budgetLineId) {
+    const delta = sub(po.total!, r!.committedAmount);
+    if (m(delta).gt(0)) {
+      const [line] = await tx.select().from(schema.budgetLines).where(eq(schema.budgetLines.id, r!.budgetLineId));
+      const check = checkAvailability(await lineBalance(tx, r!.budgetLineId), delta, line!.controlMode, line!.status);
+      if (!check.ok) throw new ConflictError(`The PO is ${po.currency} ${delta} more than the approved amount and the budget cannot cover it: ${check.message}`);
+    }
+    await adjustCommitment(tx, ctx, r!.id, po.total!, { type: "purchase_order", id: po.id, memo: `${po.number} approved (commitment set to PO total)` });
+  }
+  await tx.update(schema.purchaseOrders).set({ status: "approved", approvedBy: ctx.user.id, approvedAt: new Date(), approvalWaived: waived, updatedAt: new Date() }).where(eq(schema.purchaseOrders.id, po.id));
+  await event(tx, ctx, po.requestId, r!.status, "po_approved", `${po.number} · ${po.currency} ${po.total}${waived ? " (approvals switched off)" : ""}`);
+  await audit(tx, { orgId: ctx.org.id, actorUserId: ctx.user.id, action: waived ? "po.approved_without_approval" : "po.approved", subjectType: "purchase_order", subjectId: po.id, after: { total: po.total, previousCommitment: r!.committedAmount, approvalWaived: waived }, comment: comment || null, ...ctx.request });
 }
 
 export async function issuePo(ctx: OrgContext, id: string) {

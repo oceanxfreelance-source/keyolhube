@@ -5,13 +5,19 @@ Plain-language instructions for using OceanX Procure, from first sign-up to repo
 ## 1. Getting started
 
 1. **Create an account.** Use your work email and a password of at least 10 characters.
-2. **Register your organisation.** Choose **Council**, **Private company** or **Other**. This choice
+2. **Register your organisation.** Choose **Council**, **Private company**, **Sole trader** or **Other**. This choice
    decides which modules you get, and only OceanX can change it later:
    - **Council (Council Edition):** works *alongside VIYA*. OceanX keeps your internal management
      records. Official purchase orders and payment vouchers are still made in VIYA, and you type
      their reference numbers into OceanX.
    - **Private company (Business Edition):** the full purchasing cycle inside OceanX: request,
      approval, quotations, purchase order, delivery, invoice and payment.
+   - **Sole trader (Sole Trader Edition):** everything a private company gets. Approvals start
+     switched off, so you are never waiting for yourself. The owner can switch them on or off any
+     time in **Settings → Financial settings → Approvals**. While they are off, requests, purchase
+     orders, invoices and budget changes are approved when you submit them; budget limits and the
+     invoice check against the PO still apply, and the audit log notes "approved without approval".
+     Companies can use the same switch (it starts on). Councils always use approvals.
    - **Other:** core budgeting, requests and approvals.
 3. **Set up** (the Overview page shows a checklist):
    - organisation profile and logo (Settings);

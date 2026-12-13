@@ -2,7 +2,7 @@
 import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { schema, withTenant, withUser, type Tx } from "@/db";
-import { ConflictError } from "@/lib/errors";
+import { ConflictError, ForbiddenError, ValidationError } from "@/lib/errors";
 import { countryCode, currencyCode, optionalText, parse, text, timeZone } from "@/lib/validation";
 import { audit, diff } from "@/modules/audit/audit";
 import { DEFAULT_PLAN_FOR, PERMISSIONS, ROLE_TEMPLATES, type OrgType } from "@/modules/access/catalog";
@@ -11,7 +11,7 @@ import { requireWrite } from "@/modules/access/guards";
 
 export const createOrgSchema = z.object({
   name: text(2, 160, "Organisation name"),
-  type: z.enum(["council", "business", "other"], { error: "Choose an organisation type" }),
+  type: z.enum(["council", "business", "sole_trader", "other"], { error: "Choose an organisation type" }),
   baseCurrency: currencyCode.default("MVR"),
   timeZone: timeZone.default("Indian/Maldives"),
   country: countryCode.default("MV"),
@@ -93,6 +93,8 @@ export const settingsSchema = z.object({
   allowSelfApproval: z.preprocess((v) => v === "on" || v === "true" || v === true, z.boolean()),
   budgetControlDefault: z.enum(["warn", "block"]),
   requestNumberFormat: z.string().trim().min(3).max(40).refine((v) => v.includes("{SEQ"), "The format must contain {SEQ:n}"),
+  /** Only sent for non-council organisations; left out means "unchanged". */
+  approvals: z.enum(["required", "off"]).optional(),
 });
 
 export async function getSettings(ctx: OrgContext) {
@@ -105,9 +107,15 @@ export async function getSettings(ctx: OrgContext) {
 
 export async function updateSettings(ctx: OrgContext, input: unknown) {
   requireWrite(ctx, "settings.manage");
-  const data = parse(settingsSchema, input);
+  const { approvals, ...rest } = parse(settingsSchema, input);
   return withTenant(ctx.org.id, ctx.user.id, async (tx) => {
     const [cur] = await tx.select().from(schema.organisationSettings).where(eq(schema.organisationSettings.orgId, ctx.org.id));
+    const data: typeof rest & { approvalsRequired?: boolean } = { ...rest };
+    if (approvals && (approvals === "required") !== cur!.approvalsRequired) {
+      if (ctx.org.type === "council") throw new ValidationError("Councils always use approvals.");
+      if (!ctx.roles.some((r) => r.key === "owner")) throw new ForbiddenError("Only the owner can switch approvals on or off.");
+      data.approvalsRequired = approvals === "required";
+    }
     const d = diff(cur as unknown as Record<string, unknown>, data);
     if (!d.changed) return;
     await tx.update(schema.organisationSettings).set({ ...data, updatedAt: new Date() }).where(eq(schema.organisationSettings.orgId, ctx.org.id));

@@ -24,7 +24,7 @@ export default async function PoPage({ params }: { params: Promise<{ org: string
   const { po, lines, supplier, request } = d;
   const tz = ctx.org.timeZone;
   const ro = !!ctx.support;
-  const manage = can(ctx, "po.manage") && !ro, approve = can(ctx, "po.approve") && !ro && po.createdBy !== ctx.user.id, issue = can(ctx, "po.issue") && !ro;
+  const manage = can(ctx, "po.manage") && !ro, approve = can(ctx, "po.approve") && !ro && (po.createdBy !== ctx.user.id || !ctx.approvalsRequired), issue = can(ctx, "po.issue") && !ro;
   const receive = can(ctx, "receiving.record") && !ro && ["issued", "partially_received"].includes(po.status);
   const invoices = await invoicesForPo(ctx, po.id);
   const enterInv = can(ctx, "invoices.manage") && !ro && ctx.features.has("invoices") && ["issued", "partially_received", "received", "closed"].includes(po.status);
@@ -36,13 +36,13 @@ export default async function PoPage({ params }: { params: Promise<{ org: string
         actions={<div className="flex items-center gap-2">
           <a className="btn btn-sm" href={`/api/orgs/${ctx.org.slug}/purchase-orders/${po.id}/pdf`} target="_blank" rel="noopener">PDF</a>
           <Link className="btn btn-sm" href={`${base}/requests/${request.id}`}>Request</Link>
-          {manage && po.status === "draft" && <ActionButton className="btn btn-sm btn-primary" label="Send for approval" action={submitPoAction.bind(null, ctx.org.slug, po.id)} />}
+          {manage && po.status === "draft" && <ActionButton className="btn btn-sm btn-primary" label={ctx.approvalsRequired ? "Send for approval" : "Approve PO"} action={submitPoAction.bind(null, ctx.org.slug, po.id)} />}
           {issue && po.status === "approved" && <ActionButton className="btn btn-sm btn-primary" label="Mark as issued to supplier" confirm="Confirm the PO has been sent to the supplier." action={issuePoAction.bind(null, ctx.org.slug, po.id)} />}
           {receive && <Link className="btn btn-sm btn-primary" href={`${base}/receiving/new?po=${po.id}`}>Receive goods</Link>}
           {enterInv && <Link className="btn btn-sm" href={`${base}/invoices/new?po=${po.id}`}>Enter invoice</Link>}
           <StatusBadge status={poTone(po.status)} label={PO_STATUS_LABEL[po.status]} />
         </div>} />
-      {po.status === "pending_approval" && po.createdBy === ctx.user.id && <div className="mb-4"><Notice>Waiting for someone else with approval rights. You cannot approve a purchase order you created.</Notice></div>}
+      {po.status === "pending_approval" && po.createdBy === ctx.user.id && ctx.approvalsRequired && <div className="mb-4"><Notice>Waiting for someone else with approval rights. You cannot approve a purchase order you created.</Notice></div>}
       {po.status === "cancelled" && <div className="mb-4"><Notice tone="red" title="Cancelled">{po.cancelReason}</Notice></div>}
       <div className="grid lg:grid-cols-3 gap-6 items-start">
         <div className="lg:col-span-2 space-y-6">
@@ -82,7 +82,7 @@ export default async function PoPage({ params }: { params: Promise<{ org: string
           )}
           <Card title="Summary">
             <dl className="text-[13px] space-y-2">{([["Supplier", <Link key="s" className="link" href={`${base}/suppliers/${supplier.id}`}>{supplier.name}</Link>], ["Required by", po.deliveryDate ? formatDate(po.deliveryDate, tz) : "—"], ["Payment terms", po.paymentTerms ?? "—"],
-              ["Created by", `${d.createdBy} · ${formatDateTime(po.createdAt, tz)}`], ["Approved by", d.approvedBy ? `${d.approvedBy} · ${formatDateTime(po.approvedAt!, tz)}` : "—"], ["Issued", d.issuedBy ? `${d.issuedBy} · ${formatDateTime(po.issuedAt!, tz)}` : "—"]] as [string, React.ReactNode][]).map(([k, v]) => <div key={k} className="flex justify-between gap-3"><dt className="text-ink-3">{k}</dt><dd className="text-right">{v}</dd></div>)}</dl>
+              ["Created by", `${d.createdBy} · ${formatDateTime(po.createdAt, tz)}`], ["Approved by", d.approvedBy ? `${d.approvedBy} · ${formatDateTime(po.approvedAt!, tz)}${po.approvalWaived ? " (approvals off)" : ""}` : "—"], ["Issued", d.issuedBy ? `${d.issuedBy} · ${formatDateTime(po.issuedAt!, tz)}` : "—"]] as [string, React.ReactNode][]).map(([k, v]) => <div key={k} className="flex justify-between gap-3"><dt className="text-ink-3">{k}</dt><dd className="text-right">{v}</dd></div>)}</dl>
           </Card>
           <Attachments slug={ctx.org.slug} type="purchase_order" subjectId={po.id} rows={d.attachments} canUpload={manage} kinds={[{ value: "signed_po", label: "Signed PO" }, { value: "acknowledgement", label: "Supplier acknowledgement" }, { value: "other", label: "Other" }]} />
           {manage && ["draft", "pending_approval", "approved", "issued"].includes(po.status) && d.receipts.length === 0 && <Card title="Cancel purchase order"><GenericForm idPrefix="cpo" cols={1} danger action={cancelPoAction.bind(null, ctx.org.slug, po.id)} submit="Cancel PO" fields={[{ name: "reason", label: "Reason" }]} /></Card>}

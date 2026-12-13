@@ -2,7 +2,7 @@
 // organisation type may ever have), permissions (what a role may do) and role templates.
 // Dependency-free so the migration script can import it directly.
 
-export type OrgType = "council" | "business" | "other";
+export type OrgType = "council" | "business" | "sole_trader" | "other";
 
 export const FEATURES = {
   // Shared modules
@@ -136,7 +136,7 @@ export const DEFAULT_PLANS: readonly PlanSeed[] = [
   { key: "enterprise", name: "Enterprise", edition: "business", maxUsers: null, sortOrder: 4, features: BUSINESS },
 ];
 /** The trial plan a new organisation starts on. "Other" organisations do not get business workflows by default. */
-export const DEFAULT_PLAN_FOR: Record<OrgType, string> = { council: "council", business: "business", other: "professional" };
+export const DEFAULT_PLAN_FOR: Record<OrgType, string> = { council: "council", business: "business", sole_trader: "business", other: "professional" };
 
-export const ORG_TYPE_LABEL: Record<OrgType, string> = { council: "Council", business: "Private company", other: "Other organisation" };
-export const EDITION_LABEL: Record<OrgType, string> = { council: "Council Edition", business: "Business Edition", other: "Custom configuration" };
+export const ORG_TYPE_LABEL: Record<OrgType, string> = { council: "Council", business: "Private company", sole_trader: "Sole trader", other: "Other organisation" };
+export const EDITION_LABEL: Record<OrgType, string> = { council: "Council Edition", business: "Business Edition", sole_trader: "Sole Trader Edition", other: "Custom configuration" };

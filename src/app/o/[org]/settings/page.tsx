@@ -17,7 +17,7 @@ export default async function OrgSettings({ params }: { params: Promise<{ org: s
     <div className="grid lg:grid-cols-3 gap-6 items-start">
       <div className="lg:col-span-2 space-y-6">
         <Card title="Organisation profile"><ProfileForm action={saveProfileAction.bind(null, ctx.org.slug)} org={org} readOnly={ro} /></Card>
-        <Card title="Financial settings" description="Applies to budgets, purchase requests and approvals."><FinancialForm action={saveSettingsAction.bind(null, ctx.org.slug)} s={settings} readOnly={ro} council={ctx.org.type === "council"} /></Card>
+        <Card title="Financial settings" description="Applies to budgets, purchase requests and approvals."><FinancialForm action={saveSettingsAction.bind(null, ctx.org.slug)} s={settings} readOnly={ro} council={ctx.org.type === "council"} owner={ctx.roles.some((r) => r.key === "owner")} /></Card>
       </div>
       <div className="space-y-6">
         <Card title="Logo">

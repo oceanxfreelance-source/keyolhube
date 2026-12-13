@@ -19,7 +19,7 @@ export default async function EditRequest({ params }: { params: Promise<{ org: s
   return (
     <>
       <PageHeader title={`Edit ${r.number}`} crumbs={[{ label: "Purchase requests", href: `${base}/requests` }, { label: r.number, href: `${base}/requests/${id}` }, { label: "Edit" }]} />
-      <RequestForm action={saveRequestAction.bind(null, ctx.org.slug, r.id)} currency={r.currency} budgetsOn={ctx.features.has("budgets")} {...opts}
+      <RequestForm action={saveRequestAction.bind(null, ctx.org.slug, r.id)} currency={r.currency} budgetsOn={ctx.features.has("budgets")} approvalsRequired={ctx.approvalsRequired} {...opts}
         initial={{ title: r.title, description: r.description ?? "", departmentId: r.departmentId ?? "", activityCodeId: r.activityCodeId ?? "", projectId: r.projectId ?? "", category: r.category ?? "", priority: r.priority, requiredDate: r.requiredDate ?? "", justification: r.justification ?? "", notes: r.notes ?? "",
           items: d.items.map((i) => ({ description: i.description, quantity: i.quantity, unit: i.unit, unitPrice: i.unitPrice })) }} />
     </>

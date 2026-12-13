@@ -12,8 +12,8 @@ export type RequestFormValue = { title: string; description: string; departmentI
 
 function lineTotal(i: Item) { try { return new Big(i.quantity.replace(/,/g, "") || "0").times(new Big(i.unitPrice.replace(/,/g, "") || "0")).round(2); } catch { return null; } }
 
-export function RequestForm({ action, initial, currency, departments, codes, projects, budgetsOn, canSubmit = true }: {
-  action: (p: ActionResult, fd: FormData) => Promise<ActionResult>; initial: RequestFormValue; currency: string; departments: Opt[]; codes: Opt[]; projects: Opt[]; budgetsOn: boolean; canSubmit?: boolean;
+export function RequestForm({ action, initial, currency, departments, codes, projects, budgetsOn, canSubmit = true, approvalsRequired = true }: {
+  action: (p: ActionResult, fd: FormData) => Promise<ActionResult>; initial: RequestFormValue; currency: string; departments: Opt[]; codes: Opt[]; projects: Opt[]; budgetsOn: boolean; canSubmit?: boolean; approvalsRequired?: boolean;
 }) {
   const [v, setV] = useState<RequestFormValue>(initial);
   const [state, formAction] = useActionState(action, null);
@@ -56,7 +56,7 @@ export function RequestForm({ action, initial, currency, departments, codes, pro
       </div>
       <div className="flex items-center gap-3">
         <SubmitButton className="btn" pendingText="Saving…"><span>Save draft</span></SubmitButton>
-        {canSubmit && <button type="submit" name="intent" value="submit" className="btn btn-primary">Save and submit for approval</button>}
+        {canSubmit && <button type="submit" name="intent" value="submit" className="btn btn-primary">{approvalsRequired ? "Save and submit for approval" : "Save and approve"}</button>}
       </div>
       <FormMessage state={state} />
     </form>

@@ -21,7 +21,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ org: s
   const tz = ctx.org.timeZone;
   const ro = !!ctx.support;
   const manage = can(ctx, "invoices.manage") && !ro;
-  const verify = can(ctx, "invoices.verify") && !ro && i.enteredBy !== ctx.user.id;
+  const verify = can(ctx, "invoices.verify") && !ro && (i.enteredBy !== ctx.user.id || !ctx.approvalsRequired);
   const pay = can(ctx, "payments.record") && ctx.features.has("payments") && !ro;
   const owing = ["approved", "partially_paid"].includes(i.status);
   const poLine = new Map(d.poLines.map((l) => [l.id, l]));
@@ -33,7 +33,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ org: s
           {manage && i.status === "received" && <ActionButton className="btn btn-sm" label="Check match again" action={rematchAction.bind(null, ctx.org.slug, i.id)} />}
           <StatusBadge status={invoiceTone(i.status)} label={INVOICE_STATUS_LABEL[i.status]} />
         </div>} />
-      {i.status === "received" && i.enteredBy === ctx.user.id && <div className="mb-4"><Notice>Waiting for someone else to approve. You cannot approve an invoice you entered.</Notice></div>}
+      {i.status === "received" && i.enteredBy === ctx.user.id && ctx.approvalsRequired && <div className="mb-4"><Notice>Waiting for someone else to approve. You cannot approve an invoice you entered.</Notice></div>}
       {i.status === "cancelled" && <div className="mb-4"><Notice tone="red" title="Cancelled">{i.cancelReason}</Notice></div>}
       {i.status === "rejected" && <div className="mb-4"><Notice tone="red" title="Rejected">{i.rejectedReason ?? "No comment."}</Notice></div>}
       <div className="mb-4">
@@ -82,7 +82,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ org: s
           <Card title="Summary">
             <dl className="text-[13px] space-y-2">{([["Supplier", <Link key="s" className="link" href={`${base}/suppliers/${d.supplier.id}`}>{d.supplier.name}</Link>], ["Bank account", d.supplier.hint ? `ending ${d.supplier.hint}` : "—"],
               ["Invoice date", formatDate(i.invoiceDate, tz)], ["Due", i.dueDate ? formatDate(i.dueDate, tz) : "—"], ["Entered by", `${d.enteredBy} · ${formatDateTime(i.createdAt, tz)}`],
-              ["Decided by", d.approvedBy ? `${d.approvedBy} · ${formatDateTime(i.approvedAt!, tz)}` : "—"]] as [string, React.ReactNode][]).map(([k, v]) => <div key={k} className="flex justify-between gap-3"><dt className="text-ink-3">{k}</dt><dd className="text-right">{v}</dd></div>)}</dl>
+              ["Decided by", d.approvedBy ? `${d.approvedBy} · ${formatDateTime(i.approvedAt!, tz)}${i.approvalWaived ? " (approvals off)" : ""}` : "—"]] as [string, React.ReactNode][]).map(([k, v]) => <div key={k} className="flex justify-between gap-3"><dt className="text-ink-3">{k}</dt><dd className="text-right">{v}</dd></div>)}</dl>
             {i.overrideReason && <div className="mt-3 text-[13px]"><div className="text-ink-3">Discrepancy accepted because</div><div>{i.overrideReason}</div></div>}
             {i.notes && <div className="mt-3 text-[13px]"><div className="text-ink-3">Notes</div><div className="whitespace-pre-wrap">{i.notes}</div></div>}
           </Card>

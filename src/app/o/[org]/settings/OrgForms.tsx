@@ -26,7 +26,7 @@ export function ProfileForm({ action, org, readOnly }: { action: A; readOnly: bo
   );
 }
 
-export function FinancialForm({ action, s: st, readOnly, council }: { action: A; readOnly: boolean; council: boolean; s: { financialYearStartMonth: number; financialYearStartDay: number; allowSelfApproval: boolean; budgetControlDefault: string; requestNumberFormat: string } }) {
+export function FinancialForm({ action, s: st, readOnly, council, owner }: { action: A; readOnly: boolean; council: boolean; owner: boolean; s: { financialYearStartMonth: number; financialYearStartDay: number; allowSelfApproval: boolean; approvalsRequired: boolean; budgetControlDefault: string; requestNumberFormat: string } }) {
   return (
     <ActionForm action={action} render={(s) => (
       <fieldset disabled={readOnly} className="grid sm:grid-cols-2 gap-4">
@@ -48,6 +48,17 @@ export function FinancialForm({ action, s: st, readOnly, council }: { action: A;
         <Field label="Recognise spending" htmlFor="f-rec" hint={council ? "Councils: when the payment is recorded (invoices are processed in VIYA)." : "Companies: when a supplier invoice is approved."}>
           <input id="f-rec" className="input" disabled value={council ? "When payment is recorded" : "When the invoice is approved"} readOnly />
         </Field>
+        {!council && (
+          <div className="sm:col-span-2">
+            <Field label="Approvals" htmlFor="f-approvals" error={fieldError(s, "approvals")}
+              hint={owner ? "Switched off: requests, purchase orders and invoices are approved as soon as they are submitted, and the audit log records that approvals were off. Budget limits still apply." : "Only the owner can change this."}>
+              <select id="f-approvals" name="approvals" className="input" defaultValue={st.approvalsRequired ? "required" : "off"} disabled={!owner}>
+                <option value="required">Required: someone else approves requests, POs and invoices</option>
+                <option value="off">Switched off: I decide myself (sole traders and small teams)</option>
+              </select>
+            </Field>
+          </div>
+        )}
         <label className="sm:col-span-2 flex items-start gap-2.5 text-[13px]">
           <input type="checkbox" name="allowSelfApproval" defaultChecked={st.allowSelfApproval} className="mt-0.5" />
           <span><span className="font-semibold">Allow people to approve their own requests</span><br /><span className="text-ink-3">Off by default. Recommended to keep off: separation of duties.</span></span>

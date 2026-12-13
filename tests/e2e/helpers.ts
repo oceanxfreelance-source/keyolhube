@@ -36,7 +36,7 @@ export async function signIn(page: Page, email: string, password = PASSWORD) {
   await page.waitForURL((u) => !u.pathname.startsWith("/sign-in"), { timeout: 30_000 });
 }
 
-export async function createOrg(page: Page, type: "Council" | "Private company" | "Other organisation", name: string) {
+export async function createOrg(page: Page, type: "Council" | "Private company" | "Sole trader" | "Other organisation", name: string) {
   await page.goto("/start/new");
   await page.locator("label", { hasText: type }).first().click();
   await page.fill("#o-name", name);

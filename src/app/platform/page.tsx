@@ -10,8 +10,8 @@ export default async function Platform() {
   return (
     <>
       <PageHeader title="Organisations" description="Registered organisations, their plans and status. Organisation records are not visible here; use support access when a customer asks for help." />
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-4 mb-6">
-        <StatCard label="Organisations" value={orgs.length} /><StatCard label="Councils" value={by("council")} /><StatCard label="Companies" value={by("business")} /><StatCard label="Other" value={by("other")} /><StatCard label="User accounts" value={userCount} />
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4 mb-6">
+        <StatCard label="Organisations" value={orgs.length} /><StatCard label="Councils" value={by("council")} /><StatCard label="Companies" value={by("business")} /><StatCard label="Sole traders" value={by("sole_trader")} /><StatCard label="Other" value={by("other")} /><StatCard label="User accounts" value={userCount} />
       </div>
       <Card pad={false}>
         <div className="overflow-x-auto"><table className="table">

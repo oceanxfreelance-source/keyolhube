@@ -53,7 +53,7 @@ export default async function RequestPage({ params }: { params: Promise<{ org: s
         crumbs={[{ label: "Purchase requests", href: `${base}/requests` }, { label: r.number }]}
         actions={<div className="flex items-center gap-2">
           <StatusBadge status={r.status} label={STATUS_LABEL[r.status]} />
-          {mine && EDITABLE.includes(r.status) && <><Link href={`${base}/requests/${r.id}/edit`} className="btn btn-sm">Edit</Link><ActionButton className="btn btn-sm btn-primary" label={r.status === "draft" ? "Submit for approval" : "Resubmit"} action={submitAction.bind(null, ctx.org.slug, r.id)} /></>}
+          {mine && EDITABLE.includes(r.status) && <><Link href={`${base}/requests/${r.id}/edit`} className="btn btn-sm">Edit</Link><ActionButton className="btn btn-sm btn-primary" label={!ctx.approvalsRequired ? "Approve" : r.status === "draft" ? "Submit for approval" : "Resubmit"} action={submitAction.bind(null, ctx.org.slug, r.id)} /></>}
           {procurement && r.status === "approved" && ctx.features.has("rfq") && <ActionButton className="btn btn-sm btn-primary" label="Accept for procurement" action={moveAction.bind(null, ctx.org.slug, r.id, "in_procurement")} />}
           {procurement && r.status === "approved" && !ctx.features.has("rfq") && <ActionButton className="btn btn-sm btn-primary" label="Start procurement" action={moveAction.bind(null, ctx.org.slug, r.id, "in_procurement")} />}
           {procurement && r.status === "in_procurement" && <ActionButton className="btn btn-sm" label="Mark completed" confirm="Mark this request as completed?" action={moveAction.bind(null, ctx.org.slug, r.id, "completed")} />}

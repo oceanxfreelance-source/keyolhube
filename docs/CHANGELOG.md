@@ -2,6 +2,19 @@
 
 All notable changes to OceanX Procure. Newest first.
 
+## 2026-12-13 — Phase 10: sole trader edition and the approvals switch
+
+- New organisation type **Sole trader** (Sole Trader Edition): the same modules as a private
+  company, never any council feature.
+- **Approvals switch** (Settings → Financial settings, owner only, migration 0012). Sole traders
+  start with approvals off; companies start with them on. When off, requests, purchase orders,
+  invoices and budget changes are approved as soon as they are submitted. Budget limits and the
+  invoice three-way match still apply, and the audit log records each one as
+  "approved without approval". Documents carry an `approval_waived` flag.
+- The database still refuses a creator approving their own PO or invoice unless it is waived, and
+  refuses a waiver while approvals are on. **Councils can never switch approvals off** (enforced in
+  the database).
+
 ## 2026-12-13 — Phase 9: asset inventory and stock; visual refresh
 
 - **Fixed asset register** (migration 0011): tagged assets (AST-YYYY-NNNN) with department,

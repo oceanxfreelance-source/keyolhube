@@ -98,7 +98,8 @@ export async function decideInvoice(ctx: OrgContext, id: string, input: unknown)
     const [inv] = await tx.select().from(schema.invoices).where(eq(schema.invoices.id, parse(uuid, id))).for("update");
     if (!inv) throw new NotFoundError();
     if (inv.status !== "received") throw new ConflictError("This invoice has already been decided.");
-    if (inv.enteredBy === ctx.user.id) throw new ForbiddenError("You entered this invoice, so someone else must approve it.");
+    const own = inv.enteredBy === ctx.user.id;
+    if (own && ctx.approvalsRequired) throw new ForbiddenError("You entered this invoice, so someone else must approve it.");
     if (d.decision === "reject") {
       if (d.comment.length < 3) throw new ValidationError("Give a reason for rejecting.", { comment: "Required" });
       await tx.update(schema.invoices).set({ status: "rejected", rejectedReason: d.comment, updatedAt: new Date() }).where(eq(schema.invoices.id, inv.id));
@@ -110,12 +111,12 @@ export async function decideInvoice(ctx: OrgContext, id: string, input: unknown)
     const match = await matchFor(tx, inv.poId, lines, inv.total!, inv.id);
     if (match.status === "discrepancy" && d.overrideReason.length < 10)
       throw new ValidationError("This invoice does not match the PO and goods received. To approve it anyway, explain why (at least 10 characters).", { overrideReason: "Explanation required" });
-    await tx.update(schema.invoices).set({ status: "approved", matchStatus: match.status, matchIssues: match.issues, overrideReason: match.status === "discrepancy" ? d.overrideReason : null, approvedBy: ctx.user.id, approvedAt: new Date(), updatedAt: new Date() }).where(eq(schema.invoices.id, inv.id));
+    await tx.update(schema.invoices).set({ status: "approved", matchStatus: match.status, matchIssues: match.issues, overrideReason: match.status === "discrepancy" ? d.overrideReason : null, approvedBy: ctx.user.id, approvedAt: new Date(), approvalWaived: own, updatedAt: new Date() }).where(eq(schema.invoices.id, inv.id));
     // Approved invoice = expenditure against the request's budget line (commitment released up to what remains).
     await recogniseOnRequest(tx, ctx, inv.requestId, inv.total!, { type: "invoice", id: inv.id, memo: `${inv.number} (${inv.supplierInvoiceNo}) approved` });
     await tx.insert(schema.requestEvents).values({ orgId: ctx.org.id, requestId: inv.requestId, fromStatus: "in_procurement", toStatus: "in_procurement", action: "invoice_approved", actorUserId: ctx.user.id, comment: `${inv.number} · ${inv.currency} ${inv.total}` });
     await audit(tx, { orgId: ctx.org.id, actorUserId: ctx.user.id, action: match.status === "matched" ? "invoice.approved" : "invoice.approved_with_override", subjectType: "invoice", subjectId: inv.id,
-      after: { total: inv.total, match: match.status, issues: match.issues.map((i) => i.code) }, comment: match.status === "discrepancy" ? d.overrideReason : d.comment || null, ...ctx.request });
+      after: { total: inv.total, match: match.status, issues: match.issues.map((i) => i.code), approvalWaived: own }, comment: match.status === "discrepancy" ? d.overrideReason : d.comment || null, ...ctx.request });
   });
 }
 

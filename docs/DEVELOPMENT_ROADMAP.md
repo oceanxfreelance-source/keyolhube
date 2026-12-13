@@ -89,10 +89,28 @@ documentation, help centre content.
 Fixed asset register with depreciation, moves, maintenance and disposal; consumable stock with
 receipts, issues, adjustments, average cost and reorder alerts. Both editions.
 
-## Status after Phase 9 (December 2026) — what is built and what is not
+## Phase 10 — Sole trader edition and approvals switch ✅
+
+Sole trader organisation type; the owner can switch approvals off for non-council organisations
+(always on for councils). Every waived approval is logged.
+
+## Next phases (agreed December 2026)
+
+- **Phase 11 — Sales and customers:** customers, products and services, quotes, sales invoices
+  with Maldives GST/TGST (PDF), receipts, credit notes, statements, aged receivables.
+- **Phase 12 — Accounting:** chart of accounts, automatic double-entry from purchases, sales,
+  payments, assets and stock; journals; bank accounts with statement import and reconciliation;
+  profit and loss, balance sheet, trial balance, cash flow, GST return figures.
+- **Phase 13 — People and payroll:** staff records, leave, monthly payroll with pension, payslips.
+- **Phase 14 — Advanced extras:** expense claims, recurring invoices, project profitability,
+  multi-currency, business-health dashboard.
+
+Councils keep exactly the Council Edition; none of these change council workflows.
+
+## Status after Phase 10 (December 2026) — what is built and what is not
 
 Built and tested (unit, integration on real PostgreSQL, and browser tests): every module in Phases
-1–9 as described in CHANGELOG.md.
+1–10 as described in CHANGELOG.md.
 
 Not built yet, or simplified (nothing below is shown in the product as if it worked):
 

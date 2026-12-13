@@ -39,6 +39,8 @@ export type OrgContext = {
   features: Set<FeatureKey>;
   planKey: string;
   planName: string;
+  /** False only when the owner of a non-council organisation has switched approvals off in Settings. */
+  approvalsRequired: boolean;
   /** True when a platform staff member is viewing under a support access grant (read-only). */
   support: { grantId: string; expiresAt: Date } | null;
   request: { ip: string | null; userAgent: string | null };
@@ -90,9 +92,10 @@ export async function resolveOrgContext(slug: string, user: SessionUser, request
         ? await tx.select({ k: schema.rolePermissions.permissionKey }).from(schema.rolePermissions).where(inArray(schema.rolePermissions.roleId, roleRows.map((r) => r.id)))
         : [];
       const { features, planKey, planName } = await loadFeatures(tx, org.id, org.type);
+      const approvalsRequired = await loadApprovalsRequired(tx, org.id);
       return {
         user, org: toOrg(org), memberId: member.id, departmentId: member.departmentId, roles: roleRows,
-        permissions: filterByFeatures(permRows.map((r) => r.k), features), features, planKey, planName, support: null, request,
+        permissions: filterByFeatures(permRows.map((r) => r.k), features), features, planKey, planName, approvalsRequired, support: null, request,
       };
     });
   }
@@ -114,12 +117,17 @@ export async function resolveOrgContext(slug: string, user: SessionUser, request
   });
   if (!support) throw new NotFoundError("Organisation not found, or you are not a member.");
   const { org: o, grant } = support;
-  const { features, planKey, planName } = await withTenant(o.id, user.id, (tx) => loadFeatures(tx, o.id, o.type));
+  const { features, planKey, planName, approvalsRequired } = await withTenant(o.id, user.id, async (tx) => ({ ...(await loadFeatures(tx, o.id, o.type)), approvalsRequired: await loadApprovalsRequired(tx, o.id) }));
   return {
     user, org: toOrg(o), memberId: null, departmentId: null, roles: [],
-    permissions: filterByFeatures(SUPPORT_PERMISSIONS, features), features, planKey, planName,
+    permissions: filterByFeatures(SUPPORT_PERMISSIONS, features), features, planKey, planName, approvalsRequired,
     support: { grantId: grant.id, expiresAt: grant.expiresAt }, request,
   };
+}
+
+async function loadApprovalsRequired(tx: { execute: (q: ReturnType<typeof sql>) => Promise<{ rows: unknown[] }> }, orgId: string) {
+  const r = await tx.execute(sql`select approvals_required(${orgId}) as a`);
+  return (r.rows[0] as { a: boolean }).a !== false;
 }
 
 function toOrg(o: typeof schema.organisations.$inferSelect) {

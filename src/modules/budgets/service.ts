@@ -266,7 +266,7 @@ export async function decideAdjustment(ctx: OrgContext, id: string, approve: boo
   return withTenant(ctx.org.id, ctx.user.id, async (tx) => {
     const [a] = await tx.select().from(schema.budgetAdjustments).where(eq(schema.budgetAdjustments.id, parse(uuid, id))).for("update");
     if (!a || a.status !== "pending") throw new NotFoundError("No pending change found.");
-    if (a.requestedBy === ctx.user.id) throw new ForbiddenError("Someone else must approve a budget change you requested.");
+    if (a.requestedBy === ctx.user.id && ctx.approvalsRequired) throw new ForbiddenError("Someone else must approve a budget change you requested.");
     if (approve && a.kind === "revision" && cmp(a.amount, "0") < 0) {
       const b = await lineBalance(tx, a.budgetLineId);
       if (cmp(m(a.amount).abs().toFixed(2), b.available) > 0) throw new ConflictError(`The reduction is larger than the available budget (${b.available}).`);
@@ -282,7 +282,7 @@ export async function decideTransfer(ctx: OrgContext, id: string, approve: boole
   return withTenant(ctx.org.id, ctx.user.id, async (tx) => {
     const [t] = await tx.select().from(schema.budgetTransfers).where(eq(schema.budgetTransfers.id, parse(uuid, id))).for("update");
     if (!t || t.status !== "pending") throw new NotFoundError("No pending transfer found.");
-    if (t.requestedBy === ctx.user.id) throw new ForbiddenError("Someone else must approve a transfer you requested.");
+    if (t.requestedBy === ctx.user.id && ctx.approvalsRequired) throw new ForbiddenError("Someone else must approve a transfer you requested.");
     if (approve) {
       const avail = (await lineBalance(tx, t.fromLineId)).available;
       if (cmp(t.amount, avail) > 0) throw new ConflictError(`The source line now has only ${avail} available.`);

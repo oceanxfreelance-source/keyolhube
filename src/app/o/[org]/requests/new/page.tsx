@@ -15,7 +15,7 @@ export default async function NewRequest({ params }: { params: Promise<{ org: st
   const opts = await requestOptions(ctx);
   return (
     <>{header}
-      <RequestForm action={saveRequestAction.bind(null, ctx.org.slug, null)} currency={ctx.org.baseCurrency} budgetsOn={ctx.features.has("budgets")} {...opts}
+      <RequestForm action={saveRequestAction.bind(null, ctx.org.slug, null)} currency={ctx.org.baseCurrency} budgetsOn={ctx.features.has("budgets")} approvalsRequired={ctx.approvalsRequired} {...opts}
         initial={{ title: "", description: "", departmentId: "", activityCodeId: "", projectId: "", category: "", priority: "normal", requiredDate: "", justification: "", notes: "", items: [{ description: "", quantity: "1", unit: "each", unitPrice: "" }] }} />
     </>
   );

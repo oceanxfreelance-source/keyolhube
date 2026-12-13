@@ -26,7 +26,7 @@ export async function makeUser(name = "User"): Promise<SessionUser> {
   return { id, name, email };
 }
 
-export async function makeOrg(user: SessionUser, type: "council" | "business" | "other", name?: string) {
+export async function makeOrg(user: SessionUser, type: "council" | "business" | "sole_trader" | "other", name?: string) {
   const org = await createOrganisation(user, { name: name ?? `${type} org ${randomUUID().slice(0, 6)}`, type, baseCurrency: "MVR", timeZone: "Indian/Maldives", country: "MV", financialYearStartMonth: 1 });
   return org;
 }

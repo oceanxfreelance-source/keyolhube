@@ -38,7 +38,7 @@ Goal: a polished, secure base that every later module plugs into.
 Out of scope for Phase 1: budgets, requests, procurement, finance modules (their menu items are
 hidden until built; nothing pretends to work).
 
-## Phase 2 — Budgets and activity codes
+## Phase 2 — Budgets and activity codes ✅
 
 Financial years, activity codes (free format, sub-activities), departments, projects, cost centres,
 budgets and budget lines, owners, revisions, supplementary allocations, transfers, freeze/close, the
@@ -46,31 +46,31 @@ budget ledger and balance calculations, overspending warn/block, budget dashboar
 Heavy unit and property-based tests on the calculations, including the worked example in
 ARCHITECTURE.md §7.
 
-## Phase 3 — Purchase requests and approvals
+## Phase 3 — Purchase requests and approvals ✅
 
 Multi-item requests, drafts, documents, submission with budget check, state machine and timeline,
 approval workflow builder (conditions, sequential/parallel steps, named/role/department-head/budget
 owner assignees, delegation, backup, emergency route, budget exceptions), approval inbox,
 self-approval prevention, in-app notifications.
 
-## Phase 4 — Procurement
+## Phase 4 — Procurement ✅
 
 Suppliers (with protected bank details), RFQs, manual quotation entry with attachments, side-by-side
 comparison, recommendation and authorised selection with reasons, council VIYA reference recording
 and internal procurement tracking.
 
-## Phase 5 — Purchase orders and receiving
+## Phase 5 — Purchase orders and receiving ✅
 
 Business POs (approval, numbering, PDF template, issue), goods receiving with partial deliveries,
 acceptance/rejection, photos, disputes and returns. Council: internal delivery tracking only.
 
-## Phase 6 — Finance
+## Phase 6 — Finance ✅
 
 Business invoices, verification, three-way matching flags, duplicate detection, payments (full,
 partial, multiple, voiding with reason), outstanding balances and overdue tracking. Council internal
 finance status with VIYA PV references. Budget expenditure recognition wired to the ledger.
 
-## Phase 7 — Analytics and reporting
+## Phase 7 — Analytics and reporting ✅
 
 Role dashboards (management, procurement, finance, approver, employee) from live data, the report
 centre (budget allocation and utilisation, activity-code, department, project, monthly and annual
@@ -78,13 +78,31 @@ spending, request, approval and procurement performance, supplier comparison and
 receiving, invoice, outstanding payments, payment history, audit), CSV/Excel/PDF exports, all
 permission- and tenant-scoped.
 
-## Phase 8 — Polish and release preparation
+## Phase 8 — Polish and release preparation (in progress)
 
 Responsive and accessibility pass, error/empty/loading states everywhere, security testing
 (including an external review), load testing, backup and restore drill, deployment and user
 documentation, help centre content.
 
-## Risks and decisions
+## Status after Phase 7 (December 2026) — what is built and what is not
+
+Built and tested (unit, integration on real PostgreSQL, and browser tests): every module in Phases
+1–7 as described in CHANGELOG.md.
+
+Not built yet, or simplified (nothing below is shown in the product as if it worked):
+
+| Item | Status |
+| --- | --- |
+| Email (invitations, password reset, notifications by email) | Not connected. Invitations are copy-paste links; notifications are in-app only. Needs an email service and a domain. |
+| File storage | Files are stored in the database (max 4 MB each). Move to private object storage before real volumes. |
+| Platform-owner two-factor login | Uses normal sign-in plus a staff list. Planned. |
+| Parallel approval steps, emergency route | Steps run in sequence; "all must approve" covers most parallel needs. |
+| Supplier performance scoring, returns/disputes workflow, project and activity-code report variants | Not built. Data needed for them is recorded. |
+| Multi-currency | Each organisation works in its base currency; no exchange rates yet. |
+| Billing (taking subscription payments) | Plans and entitlements work; collecting money is not built. |
+| External security review, load test, backup/restore drill | Not done. Required before real customer data. |
+
+
 
 | Risk / decision | Impact | Proposed handling |
 | --- | --- | --- |

@@ -2,6 +2,71 @@
 
 All notable changes to OceanX Procure. Newest first.
 
+## 2026-12-13 — Phase 8: documentation and release preparation
+
+- README, roadmap, database schema index and this changelog brought up to date.
+- New plain-language [USER_GUIDE.md](USER_GUIDE.md): how each edition works, step by step.
+- Honest list of what must happen before real customers use the system (README and roadmap).
+
+## 2026-12-13 — Phase 7: dashboards, reports, documents
+
+- Overview dashboard from live data, different per role: approvals waiting, items to source, POs,
+  invoices and payments due, the open year's budget split (spent / committed / available) and
+  spending by month; councils see a VIYA pipeline.
+- Report centre: budget utilisation, spend by department, spend by supplier (business and
+  council/VIYA versions), request cycle times, open commitments, VIYA status, payments register.
+  Filters by financial year or date range. Access follows the report permissions.
+- Exports to Excel (.xlsx), CSV (formula-injection safe) and PDF, generated on the server with no
+  outside services. Every export is written to the audit log.
+- Documents page: an organisation library (policies, contracts, templates) plus every file attached
+  to records the user is allowed to see.
+
+## 2026-12-13 — Phase 6: invoices and payments (Business Edition)
+
+- Supplier invoices entered against an issued PO; automatic three-way match against PO prices and
+  goods received. Differences are flagged, never approved automatically: approving a mismatched
+  invoice needs a written reason (database-enforced) from someone other than the person who entered
+  it (database-enforced). Duplicate supplier invoice numbers are refused.
+- Approval records the spend against the budget and releases the matching commitment; cancelling an
+  approved invoice reverses exactly that.
+- Payments are records of money paid outside the system (bank, cheque, cash): partial and multiple
+  payments, never more than outstanding, voiding with a reason. The system never moves money.
+- Migration 0010. Councils can never have invoices or payments (database guard).
+
+## 2026-12-13 — Phase 5: purchase orders and goods receiving
+
+- POs drafted from the selected quotation, approved by someone other than the author (database
+  CHECK), PDF generated on the server (watermarked until approved), issued, closed or cancelled.
+- On PO approval the request's commitment becomes the PO total, checked against the budget.
+- Goods receiving against PO lines (companies) or request items (councils), partial deliveries and
+  rejections; receipts are append-only. Migration 0009; councils can never have POs (database guard).
+
+## 2026-12-13 — Phase 4: suppliers, RFQs, quotations, council VIYA tracking
+
+- Supplier register; bank details encrypted (AES-256-GCM), revealed only to finance and audited.
+- Attachments on any record; downloads checked against access to the record.
+- RFQs, quotations with lines, side-by-side comparison with factual flags (lowest, expired, over the
+  approved amount, not compliant, supplier blocked). The system never picks a supplier: a person
+  records the selection and a reason; a fuller reason is required when it is not the lowest.
+- Council: VIYA reference numbers (PR, PO, GRN, PV, payment) and internal stages; a VIYA payment
+  reference records the amount as spent and paid. Migration 0008.
+
+## 2026-12-08 — Phase 3: purchase requests and approvals
+
+- Multi-item requests with numbering, a controlled state machine and a timeline.
+- Budget check on submit (block, or warn and mark as a budget exception); commitment on final
+  approval; release on cancellation.
+- Approval workflows chosen by amount, department, activity code, category, priority and budget
+  exception; sequential steps, any-one or all-must-approve, delegation, owners as backup. The
+  requester can never approve their own request. Migration 0007.
+
+## 2026-12-08 — Phase 2: budgets
+
+- Financial years, activity codes with sub-activities, projects, budget lines with owners and
+  warn/block control, revisions, supplementary allocations and transfers (approved by a second
+  person), freeze/close, and an append-only ledger from which every balance is computed.
+  Migration 0006.
+
 ## 2026-12-08 — Phase 1: foundation
 
 Built:

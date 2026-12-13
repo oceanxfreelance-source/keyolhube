@@ -3,8 +3,16 @@
 **Every Purchase. Under Control.** Enterprise procurement, activity-based budget management and
 financial control SaaS by OCEANX. See [`docs/PROJECT_OVERVIEW.md`](docs/PROJECT_OVERVIEW.md).
 
-**Status:** Phase 1 (foundation) complete. Budgets, purchase requests and the other modules come in
-Phases 2–7 ([`docs/DEVELOPMENT_ROADMAP.md`](docs/DEVELOPMENT_ROADMAP.md)). Not production-ready yet.
+**Status:** Phases 1–7 are built and tested: organisations and access control, budgets, purchase
+requests and approvals, suppliers and quotations, council VIYA tracking, purchase orders, goods
+receiving, invoices with three-way match, payments, dashboards, reports with Excel/CSV/PDF export,
+and documents. See [`docs/CHANGELOG.md`](docs/CHANGELOG.md) and the plain-language
+[`docs/USER_GUIDE.md`](docs/USER_GUIDE.md).
+
+**Not production-ready yet.** Before real customers: connect email, move files to object storage,
+upgrade hosting and database to paid plans (the free Vercel plan is for non-commercial use), set
+up backups, and have an external security review. The full list is in
+[`docs/DEVELOPMENT_ROADMAP.md`](docs/DEVELOPMENT_ROADMAP.md#status-after-phase-7-december-2026--what-is-built-and-what-is-not).
 
 ## Run it locally
 
@@ -41,4 +49,10 @@ npm run test:e2e          # browser tests against the running app (E2E_BASE to t
 - Council vs Business editions: `src/modules/access/catalog.ts` (features, edition rules, permissions,
   plans, role templates) plus database guards.
 - Audit log: append-only and hash-chained in the database (`drizzle/0001_foundation.sql`).
-- Migrations are plain SQL in `drizzle/`, applied in order by `scripts/migrate.ts`.
+- Migrations are plain SQL in `drizzle/`, applied in order by `scripts/migrate.ts`
+  (`--http` applies them to Neon over HTTPS).
+- Money is never a floating-point number: `numeric` in the database, decimal strings and big.js in
+  the code (`src/lib/money.ts`). Budget balances are always computed from the append-only ledger
+  (`src/modules/budgets/engine.ts`).
+- Separation of duties is enforced in the database as well as the app: nobody approves their own
+  request, PO or invoice.

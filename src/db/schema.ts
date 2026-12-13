@@ -653,3 +653,62 @@ export const goodsReceiptLines = pgTable("goods_receipt_lines", {
   quantityRejected: qty("quantity_rejected").notNull(),
   conditionNote: text("condition_note"),
 });
+
+// ---------------------------------------------------------------- Phase 6: invoices and payments
+export type InvoiceStatus = "received" | "approved" | "partially_paid" | "paid" | "rejected" | "cancelled";
+export type MatchIssue = { code: string; message: string; line?: number };
+export const invoices = pgTable("invoices", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  orgId: uuid("org_id").notNull(),
+  number: text("number").notNull(),
+  supplierInvoiceNo: text("supplier_invoice_no").notNull(),
+  supplierId: uuid("supplier_id").notNull(),
+  poId: uuid("po_id").notNull(),
+  requestId: uuid("request_id").notNull(),
+  invoiceDate: date("invoice_date").notNull(),
+  dueDate: date("due_date"),
+  currency: char("currency", { length: 3 }).notNull(),
+  subtotal: money("subtotal").notNull(),
+  taxAmount: money("tax_amount").notNull(),
+  total: money("total").generatedAlwaysAs(sql`subtotal + tax_amount`),
+  status: text("status").$type<InvoiceStatus>().notNull().default("received"),
+  matchStatus: text("match_status").$type<"matched" | "discrepancy">().notNull(),
+  matchIssues: jsonb("match_issues").$type<MatchIssue[]>().notNull(),
+  overrideReason: text("override_reason"),
+  notes: text("notes"),
+  enteredBy: text("entered_by").notNull(),
+  approvedBy: text("approved_by"),
+  approvedAt: ts("approved_at"),
+  rejectedReason: text("rejected_reason"),
+  cancelReason: text("cancel_reason"),
+  createdAt: ts("created_at").notNull().defaultNow(),
+  updatedAt: ts("updated_at").notNull().defaultNow(),
+});
+export const invoiceLines = pgTable("invoice_lines", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  orgId: uuid("org_id").notNull(),
+  invoiceId: uuid("invoice_id").notNull(),
+  lineNo: integer("line_no").notNull(),
+  poLineId: uuid("po_line_id"),
+  description: text("description").notNull(),
+  quantity: qty("quantity").notNull(),
+  unitPrice: money("unit_price").notNull(),
+  total: money("total").generatedAlwaysAs(sql`round(quantity * unit_price, 2)`),
+});
+export const payments = pgTable("payments", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  orgId: uuid("org_id").notNull(),
+  number: text("number").notNull(),
+  invoiceId: uuid("invoice_id").notNull(),
+  amount: money("amount").notNull(),
+  paidOn: date("paid_on").notNull(),
+  method: text("method").$type<"bank_transfer" | "cheque" | "cash" | "card" | "other">().notNull(),
+  reference: text("reference"),
+  notes: text("notes"),
+  status: text("status").$type<"recorded" | "voided">().notNull().default("recorded"),
+  voidReason: text("void_reason"),
+  recordedBy: text("recorded_by").notNull(),
+  voidedBy: text("voided_by"),
+  voidedAt: ts("voided_at"),
+  createdAt: ts("created_at").notNull().defaultNow(),
+});

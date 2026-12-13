@@ -4,6 +4,8 @@ import { orgPage } from "@/lib/page";
 import { NotFoundError } from "@/lib/errors";
 import { can } from "@/modules/access/context";
 import { getPo, PO_STATUS_LABEL } from "@/modules/orders/service";
+import { INVOICE_STATUS_LABEL, invoicesForPo } from "@/modules/invoices/service";
+import { invoiceTone } from "../../invoices/tone";
 import { listSuppliers } from "@/modules/suppliers/service";
 import { Attachments } from "@/ui/Attachments";
 import { ActionButton } from "@/ui/ConfirmButton";
@@ -24,6 +26,9 @@ export default async function PoPage({ params }: { params: Promise<{ org: string
   const ro = !!ctx.support;
   const manage = can(ctx, "po.manage") && !ro, approve = can(ctx, "po.approve") && !ro && po.createdBy !== ctx.user.id, issue = can(ctx, "po.issue") && !ro;
   const receive = can(ctx, "receiving.record") && !ro && ["issued", "partially_received"].includes(po.status);
+  const invoices = await invoicesForPo(ctx, po.id);
+  const enterInv = can(ctx, "invoices.manage") && !ro && ctx.features.has("invoices") && ["issued", "partially_received", "received", "closed"].includes(po.status);
+  const seeInv = ["invoices.manage", "invoices.verify", "payments.record"].some((p) => can(ctx, p));
   const suppliers = manage && po.status === "draft" ? await listSuppliers(ctx, { status: "active" }) : [];
   return (
     <>
@@ -34,6 +39,7 @@ export default async function PoPage({ params }: { params: Promise<{ org: string
           {manage && po.status === "draft" && <ActionButton className="btn btn-sm btn-primary" label="Send for approval" action={submitPoAction.bind(null, ctx.org.slug, po.id)} />}
           {issue && po.status === "approved" && <ActionButton className="btn btn-sm btn-primary" label="Mark as issued to supplier" confirm="Confirm the PO has been sent to the supplier." action={issuePoAction.bind(null, ctx.org.slug, po.id)} />}
           {receive && <Link className="btn btn-sm btn-primary" href={`${base}/receiving/new?po=${po.id}`}>Receive goods</Link>}
+          {enterInv && <Link className="btn btn-sm" href={`${base}/invoices/new?po=${po.id}`}>Enter invoice</Link>}
           <StatusBadge status={poTone(po.status)} label={PO_STATUS_LABEL[po.status]} />
         </div>} />
       {po.status === "pending_approval" && po.createdBy === ctx.user.id && <div className="mb-4"><Notice>Waiting for someone else with approval rights. You cannot approve a purchase order you created.</Notice></div>}
@@ -60,6 +66,12 @@ export default async function PoPage({ params }: { params: Promise<{ org: string
                   <td className="text-[12.5px]">{gl.map((l) => <div key={l.id}>{l.description}: {Number(l.quantityReceived)} received{Number(l.quantityRejected) ? `, ${Number(l.quantityRejected)} rejected` : ""}{l.conditionNote ? ` (${l.conditionNote})` : ""}</div>)}</td><td>{by}</td></tr>)}</tbody></table>
             )}
           </Card>
+          {seeInv && invoices.length > 0 && (
+            <Card title="Supplier invoices" pad={false}>
+              <table className="table"><thead><tr><th>Invoice</th><th>Supplier ref.</th><th>Date</th><th className="text-right">Total</th><th>Status</th></tr></thead>
+                <tbody>{invoices.map((i) => <tr key={i.id}><td><Link className="link font-medium" href={`${base}/invoices/${i.id}`}>{i.number}</Link></td><td>{i.supplierInvoiceNo}</td><td>{formatDate(i.invoiceDate, tz)}</td><td className="text-right"><Money v={i.total} /></td><td><StatusBadge status={invoiceTone(i.status)} label={INVOICE_STATUS_LABEL[i.status]} /></td></tr>)}</tbody></table>
+            </Card>
+          )}
         </div>
         <div className="space-y-6">
           {approve && po.status === "pending_approval" && (

@@ -3,9 +3,9 @@ import { test as base, expect, type Browser, type Page } from "@playwright/test"
 /** Each browser context gets its own client IP (as real users have), so rate limits apply per person. */
 export const randomIp = () => `198.51.100.${1 + Math.floor(Math.random() * 250)}`;
 export const test = base.extend({
-  context: async ({ browser }, use) => {
+  context: async ({ browser }, provide) => {
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, extraHTTPHeaders: { "x-forwarded-for": `203.0.113.${1 + Math.floor(Math.random() * 250)}` } });
-    await use(ctx);
+    await provide(ctx);
     await ctx.close();
   },
 });

@@ -78,4 +78,30 @@ test("employee request → owner approves → suppliers quote → owner records 
   await page.waitForURL(new RegExp(`${poUrl}$`));
   await expect(page.getByText("DN-778")).toBeVisible();
   await expect(page.getByText("Received", { exact: true }).first()).toBeVisible();
+
+  // invoice: entered by the owner, billed above the PO price -> discrepancy; the manager must explain to approve
+  await page.click("a:has-text('Enter invoice')");
+  await page.waitForURL(/\/invoices\/new\?po=/);
+  await page.fill("#inv-no", `BRV-${id}`);
+  await page.getByLabel("Unit price billed: Table").fill("8000");
+  await page.click("button:has-text('Enter invoice')");
+  await page.waitForURL(/\/invoices\/[0-9a-f-]{36}$/);
+  const invUrl = new URL(page.url()).pathname;
+  await expect(page.getByText("Discrepancies found")).toBeVisible();
+  await expect(page.getByText("You cannot approve an invoice you entered")).toBeVisible();
+  await mgr.goto(invUrl);
+  await mgr.click("button:has-text('Record decision')");
+  await expect(mgr.getByText(/explain why/).first()).toBeVisible();
+  await mgr.fill("#invd-overrideReason", "Supplier raised the price by MVR 100; agreed by phone with procurement.");
+  await mgr.click("button:has-text('Record decision')");
+  await expect(mgr.getByText("Approved for payment").first()).toBeVisible();
+  // payment: a part payment is recorded; the invoice shows what is still owed
+  await page.reload();
+  await page.fill("#pay-amount", "5000");
+  await page.fill("#pay-reference", "TT-55");
+  await page.click("button:has-text('Record payment')");
+  await expect(page.getByText("Payment recorded.")).toBeVisible();
+  await expect(page.getByText("TT-55")).toBeVisible();
+  await page.goto(`${org}/payments`);
+  await expect(page.getByRole("link", { name: /^INV-/ }).first()).toBeVisible();
 });

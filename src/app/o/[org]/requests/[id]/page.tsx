@@ -73,7 +73,7 @@ export default async function RequestPage({ params }: { params: Promise<{ org: s
           <Card title="Details">
             <dl className="grid sm:grid-cols-2 gap-x-6 gap-y-3 text-[13.5px]">
               {([["Activity code", d.code ? `${d.code.code} · ${d.code.name}` : "—"], ["Project", d.project ? `${d.project.code} · ${d.project.name}` : "—"], ["Category", r.category ?? "—"], ["Priority", <Badge key="p" tone={r.priority === "urgent" ? "red" : r.priority === "high" ? "amber" : "neutral"}>{r.priority}</Badge>],
-                ["Needed by", r.requiredDate ? formatDate(r.requiredDate, tz) : "—"], ["Approval route", d.workflow?.name ?? (r.status === "draft" ? "Decided on submission" : "Default (department head)")]] as [string, React.ReactNode][]).map(([k, v]) => <div key={k}><dt className="text-ink-3 text-[12px]">{k}</dt><dd>{v}</dd></div>)}
+                ["Needed by", r.requiredDate ? formatDate(r.requiredDate, tz) : "—"], ["Approval route", d.workflow?.name ?? (r.status === "draft" ? "Decided on submission" : d.tasks.length === 0 ? "None: approved on submission" : "Default (department head)")]] as [string, React.ReactNode][]).map(([k, v]) => <div key={k}><dt className="text-ink-3 text-[12px]">{k}</dt><dd>{v}</dd></div>)}
               {r.description && <div className="sm:col-span-2"><dt className="text-ink-3 text-[12px]">Description</dt><dd className="whitespace-pre-wrap">{r.description}</dd></div>}
               {r.justification && <div className="sm:col-span-2"><dt className="text-ink-3 text-[12px]">Justification</dt><dd className="whitespace-pre-wrap">{r.justification}</dd></div>}
             </dl>

@@ -115,7 +115,7 @@ export async function decideInvoice(ctx: OrgContext, id: string, input: unknown)
     // Approved invoice = expenditure against the request's budget line (commitment released up to what remains).
     await recogniseOnRequest(tx, ctx, inv.requestId, inv.total!, { type: "invoice", id: inv.id, memo: `${inv.number} (${inv.supplierInvoiceNo}) approved` });
     await tx.insert(schema.requestEvents).values({ orgId: ctx.org.id, requestId: inv.requestId, fromStatus: "in_procurement", toStatus: "in_procurement", action: "invoice_approved", actorUserId: ctx.user.id, comment: `${inv.number} · ${inv.currency} ${inv.total}` });
-    await audit(tx, { orgId: ctx.org.id, actorUserId: ctx.user.id, action: match.status === "matched" ? "invoice.approved" : "invoice.approved_with_override", subjectType: "invoice", subjectId: inv.id,
+    await audit(tx, { orgId: ctx.org.id, actorUserId: ctx.user.id, action: own ? "invoice.approved_without_approval" : match.status === "matched" ? "invoice.approved" : "invoice.approved_with_override", subjectType: "invoice", subjectId: inv.id,
       after: { total: inv.total, match: match.status, issues: match.issues.map((i) => i.code), approvalWaived: own }, comment: match.status === "discrepancy" ? d.overrideReason : d.comment || null, ...ctx.request });
   });
 }

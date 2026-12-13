@@ -57,7 +57,7 @@ describe("sole trader edition", () => {
     expect((await getInvoice(c, inv)).i.status).toBe("paid");
 
     const log = await ownerQuery("select action from audit_logs where org_id = $1 and action like '%without_approval' order by seq", [org.id]);
-    expect(log.rows.map((r) => r.action)).toEqual(["request.approved_without_approval", "po.approved_without_approval"]);
+    expect(log.rows.map((r) => r.action)).toEqual(["request.approved_without_approval", "po.approved_without_approval", "invoice.approved_without_approval"]);
   });
 
   it("the owner can switch approvals on; then self-approval is refused again", async () => {

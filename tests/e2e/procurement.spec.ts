@@ -104,4 +104,27 @@ test("employee request → owner approves → suppliers quote → owner records 
   await expect(page.getByText("TT-55")).toBeVisible();
   await page.goto(`${org}/payments`);
   await expect(page.getByRole("link", { name: /^INV-/ }).first()).toBeVisible();
+
+  // dashboard, reports and exports come from the same live data
+  await page.goto(org);
+  await expect(page.getByText("Invoices to pay")).toBeVisible();
+  await page.goto(`${org}/reports`);
+  await page.click("a:has-text('Spend by supplier')");
+  await expect(page.getByRole("cell", { name: "Bravo Interiors" })).toBeVisible();
+  const slug = org.split("/")[2];
+  for (const [fmt, type] of [["xlsx", "spreadsheetml"], ["csv", "text/csv"], ["pdf", "application/pdf"]]) {
+    const res = await page.request.get(`/api/orgs/${slug}/reports/spend-by-supplier?format=${fmt}`);
+    expect(res.status()).toBe(200);
+    expect(res.headers()["content-type"]).toContain(type!);
+    if (fmt === "csv") expect(await res.text()).toContain("Bravo Interiors");
+  }
+  // an employee without report rights cannot export
+  const denied = await emp.request.get(`/api/orgs/${slug}/reports/spend-by-supplier?format=csv`);
+  expect(denied.status()).toBe(403);
+  // documents: a library file is uploaded and listed
+  await page.goto(`${org}/documents`);
+  await page.setInputFiles("input[name=file]", { name: "policy.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF") });
+  await page.fill("input[name=label]", "Procurement policy 2026");
+  await page.click("button:has-text('Upload')");
+  await expect(page.getByRole("link", { name: "Procurement policy 2026" })).toBeVisible();
 });

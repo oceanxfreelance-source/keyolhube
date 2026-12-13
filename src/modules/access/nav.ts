@@ -18,8 +18,8 @@ export const NAV: NavItem[] = [
   { key: "activity-codes", label: "Activity Codes", path: "/activity-codes", icon: "Hash", features: ["activity_codes"], built: true },
   { key: "departments", label: "Departments", path: "/departments", icon: "Network", features: ["departments"], built: true },
   { key: "projects", label: "Projects", path: "/projects", icon: "FolderKanban", features: ["projects"], built: true },
-  { key: "reports", label: "Reports & Analytics", path: "/reports", icon: "BarChart3", features: ["reports"], permissions: ["reports.view"], built: false },
-  { key: "documents", label: "Documents", path: "/documents", icon: "Files", features: ["documents"], built: false },
+  { key: "reports", label: "Reports & Analytics", path: "/reports", icon: "BarChart3", features: ["reports"], permissions: ["reports.view", "reports.finance"], built: true },
+  { key: "documents", label: "Documents", path: "/documents", icon: "Files", features: ["documents"], built: true },
   { key: "audit", label: "Audit Log", path: "/audit", icon: "ScrollText", features: ["audit_log"], permissions: ["audit.view"], built: true },
   { key: "settings", label: "Settings", path: "/settings", icon: "Settings", permissions: ["settings.manage", "members.view", "roles.manage"], built: true },
 ];

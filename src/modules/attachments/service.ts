@@ -78,3 +78,28 @@ export async function removeAttachment(ctx: OrgContext, id: string) {
     await audit(tx, { orgId: ctx.org.id, actorUserId: ctx.user.id, action: "attachment.removed", subjectType: a.subjectType, subjectId: a.subjectId, before: { fileId: a.fileId, kind: a.kind }, ...ctx.request });
   });
 }
+
+const SUBJECT_LABEL: Record<SubjectType, string> = { supplier: "Supplier", purchase_request: "Purchase request", rfq: "RFQ", quotation: "Quotation", purchase_order: "Purchase order", goods_receipt: "Goods receipt", invoice: "Invoice", payment: "Payment", document: "Library" };
+
+/** Documents page: the organisation library plus files on records this user may see. */
+export async function documentsOverview(ctx: OrgContext, q = "") {
+  if (!ctx.features.has("documents")) throw new NotFoundError();
+  return withTenant(ctx.org.id, ctx.user.id, async (tx) => {
+    const library = await listAttachments(tx, "document", ctx.org.id);
+    const types = (Object.keys(SUBJECTS) as SubjectType[]).filter((t) => t !== "document" && t !== "purchase_request" && has(ctx, SUBJECTS[t].view) && SUBJECTS[t].view.length > 0);
+    const term = q.trim().toLowerCase().slice(0, 100);
+    const all = await tx.select({ a: schema.attachments, name: schema.files.originalName, size: schema.files.sizeBytes, by: schema.users.name }).from(schema.attachments)
+      .innerJoin(schema.files, eq(schema.files.id, schema.attachments.fileId)).leftJoin(schema.users, eq(schema.users.id, schema.attachments.uploadedBy))
+      .where(and(isNull(schema.files.deletedAt))).orderBy(desc(schema.attachments.createdAt)).limit(1000);
+    const out = [];
+    for (const r of all) {
+      const t = r.a.subjectType as SubjectType;
+      if (t === "document") continue;
+      if (t === "purchase_request" ? !(await requestVisible(tx, ctx, r.a.subjectId)) : !types.includes(t)) continue;
+      if (term && !`${r.name} ${r.a.label ?? ""} ${r.a.kind}`.toLowerCase().includes(term)) continue;
+      out.push({ ...r, subjectLabel: SUBJECT_LABEL[t] ?? t });
+      if (out.length >= 200) break;
+    }
+    return { library: term ? library.filter((r) => `${r.name} ${r.a.label ?? ""}`.toLowerCase().includes(term)) : library, records: out };
+  });
+}

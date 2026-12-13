@@ -12,7 +12,7 @@ const yr = new Date().getFullYear();
 const today = new Date().toISOString().slice(0, 10);
 const base = { financialYearStartMonth: 1, financialYearStartDay: 1, budgetControlDefault: "warn", requestNumberFormat: "PR-{YYYY}-{SEQ:4}" };
 
-describe("sole trader edition", () => {
+describe("sole proprietorship edition", () => {
   let owner: Awaited<ReturnType<typeof makeUser>>, org: { id: string; slug: string }, code: string;
   beforeAll(async () => {
     owner = await makeUser("Sole owner");

@@ -89,9 +89,9 @@ documentation, help centre content.
 Fixed asset register with depreciation, moves, maintenance and disposal; consumable stock with
 receipts, issues, adjustments, average cost and reorder alerts. Both editions.
 
-## Phase 10 — Sole trader edition and approvals switch ✅
+## Phase 10 — Sole proprietorship edition and approvals switch ✅
 
-Sole trader organisation type; the owner can switch approvals off for non-council organisations
+Sole proprietorship organisation type; the owner can switch approvals off for non-council organisations
 (always on for councils). Every waived approval is logged.
 
 ## Next phases (agreed December 2026)

@@ -138,5 +138,5 @@ export const DEFAULT_PLANS: readonly PlanSeed[] = [
 /** The trial plan a new organisation starts on. "Other" organisations do not get business workflows by default. */
 export const DEFAULT_PLAN_FOR: Record<OrgType, string> = { council: "council", business: "business", sole_trader: "business", other: "professional" };
 
-export const ORG_TYPE_LABEL: Record<OrgType, string> = { council: "Council", business: "Private company", sole_trader: "Sole trader", other: "Other organisation" };
-export const EDITION_LABEL: Record<OrgType, string> = { council: "Council Edition", business: "Business Edition", sole_trader: "Sole Trader Edition", other: "Custom configuration" };
+export const ORG_TYPE_LABEL: Record<OrgType, string> = { council: "Council", business: "Private company", sole_trader: "Sole proprietorship", other: "Other organisation" };
+export const EDITION_LABEL: Record<OrgType, string> = { council: "Council Edition", business: "Business Edition", sole_trader: "Sole Proprietorship Edition", other: "Custom configuration" };

@@ -2,11 +2,11 @@
 
 All notable changes to OceanX Procure. Newest first.
 
-## 2026-12-13 — Phase 10: sole trader edition and the approvals switch
+## 2026-12-13 — Phase 10: sole proprietorship edition and the approvals switch
 
-- New organisation type **Sole trader** (Sole Trader Edition): the same modules as a private
+- New organisation type **Sole proprietorship** (Sole Proprietorship Edition): the same modules as a private
   company, never any council feature.
-- **Approvals switch** (Settings → Financial settings, owner only, migration 0012). Sole traders
+- **Approvals switch** (Settings → Financial settings, owner only, migration 0012). Sole proprietors
   start with approvals off; companies start with them on. When off, requests, purchase orders,
   invoices and budget changes are approved as soon as they are submitted. Budget limits and the
   invoice three-way match still apply, and the audit log records each one as

@@ -7,7 +7,7 @@ import { cx, Field } from "@/ui/core";
 const TYPES = [
   { v: "council", label: "Council", icon: Landmark, text: "Island and atoll councils. Works alongside VIYA: OceanX manages internal requests, budgets, approvals and tracking; official POs and payment vouchers stay in VIYA." },
   { v: "business", label: "Private company", icon: Building2, text: "Resorts, hotels, offices, construction. The complete procurement lifecycle in OceanX, including purchase orders, receiving, invoices and payments." },
-  { v: "sole_trader", label: "Sole trader", icon: UserRound, text: "One-person and family businesses. Everything a company gets; approvals start switched off so you are not waiting on yourself. Switch them on any time in Settings." },
+  { v: "sole_trader", label: "Sole proprietorship", icon: UserRound, text: "One-person and family businesses. Everything a company gets; approvals start switched off so you are not waiting on yourself. Switch them on any time in Settings." },
   { v: "other", label: "Other organisation", icon: Building, text: "NGOs and others. Core budgets, requests and approvals; other modules are enabled for you by OceanX as needed." },
 ] as const;
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];

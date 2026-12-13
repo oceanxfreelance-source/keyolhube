@@ -54,7 +54,7 @@ export function FinancialForm({ action, s: st, readOnly, council, owner }: { act
               hint={owner ? "Switched off: requests, purchase orders and invoices are approved as soon as they are submitted, and the audit log records that approvals were off. Budget limits still apply." : "Only the owner can change this."}>
               <select id="f-approvals" name="approvals" className="input" defaultValue={st.approvalsRequired ? "required" : "off"} disabled={!owner}>
                 <option value="required">Required: someone else approves requests, POs and invoices</option>
-                <option value="off">Switched off: I decide myself (sole traders and small teams)</option>
+                <option value="off">Switched off: I decide myself (sole proprietors and small teams)</option>
               </select>
             </Field>
           </div>

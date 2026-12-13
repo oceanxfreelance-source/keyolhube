@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { BrandLockup } from "@/ui/Brand";
 import { redirect } from "next/navigation";
 import { ArrowRight, Building2, Plus } from "lucide-react";
 import { userPage } from "@/lib/page";
@@ -17,8 +18,8 @@ export default async function Start({ searchParams }: { searchParams: Promise<{ 
   if (usable.length === 1 && !notice && !staff) redirect(`/o/${usable[0]!.slug}`);
   return (
     <div className="min-h-dvh">
-      <header className="h-14 bg-surface border-b border-line flex items-center justify-between px-6">
-        <div className="flex items-center gap-2.5"><span className="size-7 rounded-md bg-accent grid place-items-center text-white font-bold text-[13px]">OX</span><span className="font-semibold">OceanX Procure</span></div>
+      <header className="h-16 bg-surface border-b border-line flex items-center justify-between px-6">
+        <BrandLockup />
         <div className="flex items-center gap-1"><ThemeToggle /><UserMenu name={user.name} email={user.email} roles="" platform={!!staff} /></div>
       </header>
       <main className="max-w-2xl mx-auto px-6 py-12">

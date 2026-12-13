@@ -28,7 +28,7 @@ export default async function OrgLayout({ children, params }: { children: React.
     <div className="h-dvh flex overflow-hidden">
       <Sidebar base={base} items={items} edition={EDITION_LABEL[ctx.org.type]} />
       <div className="flex-1 min-w-0 flex flex-col">
-        <header className="h-14 shrink-0 flex items-center gap-3 px-4 md:px-6 bg-surface border-b border-line">
+        <header className="relative z-30 h-16 shrink-0 flex items-center gap-3 px-4 md:px-6 bg-surface/85 backdrop-blur border-b border-line">
           <OrgSwitcher current={{ slug: ctx.org.slug, name: ctx.org.name, typeLabel: ORG_TYPE_LABEL[ctx.org.type] }} orgs={switcherOrgs}
             logoUrl={ctx.org.logoFileId ? `/api/orgs/${ctx.org.slug}/files/${ctx.org.logoFileId}` : null} />
           <div className="flex-1 flex justify-center"><SearchBox base={base} /></div>
@@ -50,7 +50,7 @@ export default async function OrgLayout({ children, params }: { children: React.
           </div>
         )}
         <main className="flex-1 overflow-y-auto">
-          <div className="max-w-[1360px] mx-auto px-4 md:px-8 py-7">{children}</div>
+          <div className="max-w-[1360px] mx-auto px-4 md:px-8 py-8">{children}</div>
         </main>
       </div>
     </div>

@@ -42,7 +42,7 @@ export async function createOrg(page: Page, type: "Council" | "Private company" 
   await page.fill("#o-name", name);
   await page.click("button:has-text('Create organisation')");
   await page.waitForURL(/\/o\/[a-z0-9-]+$/, { timeout: 30_000 });
-  await expect(page.getByRole("heading", { name: /Welcome/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Good (morning|afternoon|evening)/ })).toBeVisible();
   return new URL(page.url()).pathname; // /o/<slug>
 }
 

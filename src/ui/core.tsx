@@ -1,13 +1,13 @@
 // Shared presentational components (server-safe). See docs/DESIGN_SYSTEM.md.
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, type LucideIcon } from "lucide-react";
 
 export function cx(...c: (string | false | null | undefined)[]) { return c.filter(Boolean).join(" "); }
 
 export function PageHeader({ title, description, crumbs = [], actions }: { title: string; description?: string; crumbs?: { label: string; href?: string }[]; actions?: ReactNode }) {
   return (
-    <div className="mb-6">
+    <div className="mb-7 animate-in">
       {crumbs.length > 0 && (
         <nav aria-label="Breadcrumb" className="flex items-center gap-1 text-[12.5px] text-ink-3 mb-2">
           {crumbs.map((c, i) => (
@@ -20,8 +20,8 @@ export function PageHeader({ title, description, crumbs = [], actions }: { title
       )}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="text-[22px] font-semibold tracking-tight text-ink">{title}</h1>
-          {description && <p className="text-ink-2 mt-1 max-w-3xl">{description}</p>}
+          <h1 className="text-[25px] leading-tight font-semibold tracking-[-0.02em] text-ink">{title}</h1>
+          {description && <p className="text-ink-2 mt-1.5 max-w-3xl text-[14px]">{description}</p>}
         </div>
         {actions && <div className="flex items-center gap-2">{actions}</div>}
       </div>
@@ -33,9 +33,9 @@ export function Card({ title, description, actions, children, className, pad = t
   return (
     <section className={cx("card", className)}>
       {(title || actions) && (
-        <header className="flex items-start justify-between gap-3 px-5 pt-4 pb-3 border-b border-line">
+        <header className="flex items-start justify-between gap-3 px-5 pt-4 pb-3.5 border-b border-line">
           <div>
-            {title && <h2 className="text-[14.5px] font-semibold">{title}</h2>}
+            {title && <h2 className="text-[15px] font-semibold tracking-[-0.01em]">{title}</h2>}
             {description && <p className="text-[12.5px] text-ink-3 mt-0.5">{description}</p>}
           </div>
           {actions}
@@ -48,15 +48,19 @@ export function Card({ title, description, actions, children, className, pad = t
 
 const TONES = {
   neutral: "bg-surface-2 text-ink-2 border-line",
-  blue: "bg-info-soft text-info border-transparent",
-  green: "bg-success-soft text-success border-transparent",
-  amber: "bg-warning-soft text-warning border-transparent",
-  red: "bg-danger-soft text-danger border-transparent",
-  navy: "bg-transparent text-ink border-line-strong",
+  blue: "bg-info-soft text-info border-[color-mix(in_srgb,var(--info)_18%,transparent)]",
+  green: "bg-success-soft text-success border-[color-mix(in_srgb,var(--success)_18%,transparent)]",
+  amber: "bg-warning-soft text-warning border-[color-mix(in_srgb,var(--warning)_20%,transparent)]",
+  red: "bg-danger-soft text-danger border-[color-mix(in_srgb,var(--danger)_18%,transparent)]",
+  navy: "bg-surface text-ink border-line-strong",
 } as const;
+const DOT: Record<string, string> = { neutral: "bg-ink-3", blue: "bg-info", green: "bg-success", amber: "bg-warning", red: "bg-danger", navy: "bg-accent" };
 export type Tone = keyof typeof TONES;
+/** Capitalises the first letter so raw status words read as labels. */
+const sentence = (s: string) => s.replace(/_/g, " ").replace(/^\p{Ll}/u, (c) => c.toUpperCase());
+
 export function Badge({ tone = "neutral", children, title }: { tone?: Tone; children: ReactNode; title?: string }) {
-  return <span title={title} className={cx("inline-flex items-center gap-1 h-[22px] px-2 rounded-[5px] border text-[11.5px] font-semibold whitespace-nowrap", TONES[tone])}>{children}</span>;
+  return <span title={title} className={cx("inline-flex items-center gap-1.5 h-[23px] px-2.5 rounded-full border text-[11.5px] font-semibold whitespace-nowrap", TONES[tone])}><span className={cx("size-1.5 rounded-full shrink-0", DOT[tone])} aria-hidden="true" />{typeof children === "string" ? sentence(children) : children}</span>;
 }
 
 /** One mapping from status to colour across the product. */
@@ -66,24 +70,28 @@ const STATUS_TONE: Record<string, Tone> = {
   awaiting_approval: "amber", changes_requested: "amber", in_procurement: "blue", sent_to_procurement: "blue", completed: "green", open: "green", closed: "neutral",
 };
 export function StatusBadge({ status, label }: { status: string; label?: string }) {
-  return <Badge tone={STATUS_TONE[status] ?? "neutral"}>{label ?? status.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase())}</Badge>;
+  return <Badge tone={STATUS_TONE[status] ?? "neutral"}>{label ?? status.replace(/_/g, " ")}</Badge>;
 }
 
-export function StatCard({ label, value, hint, href }: { label: string; value: ReactNode; hint?: string; href?: string }) {
+const STAT_TONE = { blue: "bg-accent-soft text-accent", teal: "bg-teal-soft text-teal", violet: "bg-violet-soft text-violet", amber: "bg-warning-soft text-warning", green: "bg-success-soft text-success", red: "bg-danger-soft text-danger" } as const;
+export function StatCard({ label, value, hint, href, icon: Icon, tone = "blue" }: { label: string; value: ReactNode; hint?: string; href?: string; icon?: LucideIcon; tone?: keyof typeof STAT_TONE }) {
   const body = (
-    <div className="card p-4 h-full transition-colors hover:border-line-strong">
-      <div className="text-[12px] font-semibold uppercase tracking-wide text-ink-3">{label}</div>
-      <div className="text-[26px] font-semibold num mt-1 text-ink">{value}</div>
-      {hint && <div className="text-[12.5px] text-ink-3 mt-0.5">{hint}</div>}
+    <div className={cx("card p-5 h-full", href && "card-hover")}>
+      <div className="flex items-start justify-between gap-3">
+        <div className="text-[12.5px] font-medium text-ink-2">{label}</div>
+        {Icon && <span className={cx("size-9 rounded-[10px] grid place-items-center shrink-0", STAT_TONE[tone])}><Icon size={18} strokeWidth={2} /></span>}
+      </div>
+      <div className="text-[28px] leading-none font-semibold tracking-[-0.02em] num mt-2 text-ink">{value}</div>
+      {hint && <div className="text-[12.5px] text-ink-3 mt-2">{hint}</div>}
     </div>
   );
-  return href ? <Link href={href}>{body}</Link> : body;
+  return href ? <Link href={href} className="block h-full">{body}</Link> : body;
 }
 
 export function EmptyState({ icon, title, children, action }: { icon?: ReactNode; title: string; children?: ReactNode; action?: ReactNode }) {
   return (
     <div className="flex flex-col items-center text-center py-12 px-6">
-      {icon && <div className="size-11 rounded-full bg-surface-2 text-ink-3 grid place-items-center mb-3">{icon}</div>}
+      {icon && <div className="size-12 rounded-2xl bg-gradient-to-br from-accent-soft to-teal-soft text-accent grid place-items-center mb-3.5 ring-1 ring-line">{icon}</div>}
       <div className="font-semibold">{title}</div>
       {children && <div className="text-ink-2 text-[13px] mt-1 max-w-md">{children}</div>}
       {action && <div className="mt-4">{action}</div>}
@@ -104,7 +112,7 @@ export function Field({ label, hint, error, children, htmlFor }: { label: string
 export function Notice({ tone = "blue", title, children }: { tone?: "blue" | "amber" | "red" | "green"; title?: string; children: ReactNode }) {
   const t = { blue: "bg-info-soft text-info", amber: "bg-warning-soft text-warning", red: "bg-danger-soft text-danger", green: "bg-success-soft text-success" }[tone];
   return (
-    <div className={cx("rounded-md px-4 py-3 text-[13px]", t)} role={tone === "red" ? "alert" : "status"}>
+    <div className={cx("rounded-[10px] px-4 py-3 text-[13px] border border-current/15", t)} role={tone === "red" ? "alert" : "status"}>
       {title && <div className="font-semibold mb-0.5">{title}</div>}
       <div className="text-ink-2 [&_strong]:text-ink">{children}</div>
     </div>

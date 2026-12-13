@@ -166,7 +166,7 @@ test("platform owner: suspend an organisation, and read-only support access that
   await staff.click("button:has-text('Activate organisation')");
   await expect(staff.getByText("Organisation activated.")).toBeVisible();
   await page.goto(org);
-  await expect(page.getByRole("heading", { name: /Welcome/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Good (morning|afternoon|evening)/ })).toBeVisible();
 });
 
 test("a non-staff user cannot open the platform area", async ({ page }) => {

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Building, CalendarRange, CheckCircle2, Circle, ImageIcon, Network, Users } from "lucide-react";
+import { Building, CalendarRange, CheckCircle2, CheckSquare, Circle, ClipboardList, ImageIcon, Network, Receipt, ShieldCheck, Users, Wallet, Workflow, KeyRound, Mail, type LucideIcon } from "lucide-react";
 import { orgPage } from "@/lib/page";
 import { EDITION_LABEL, FEATURES } from "@/modules/access/catalog";
 import { can } from "@/modules/access/context";
@@ -8,9 +8,13 @@ import { overviewStats } from "@/modules/organisations/service";
 import { dashboard } from "@/modules/reports/service";
 import { fmt } from "@/lib/money";
 import { BudgetBar, MonthColumns } from "@/ui/charts";
-import { Badge, Card, EmptyState, formatDateTime, Money, Notice, PageHeader, StatCard } from "@/ui/core";
+import { Badge, Card, EmptyState, formatDateTime, Money, Notice, StatCard } from "@/ui/core";
 
 export const metadata = { title: "Overview" };
+function greeting(tz: string) {
+  const h = Number(new Intl.DateTimeFormat("en-GB", { hour: "numeric", hourCycle: "h23", timeZone: tz }).format(new Date()));
+  return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
+}
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const actionLabel = (a: string) => a.replace(/^platform\./, "OceanX: ").replace(/[._]/g, " ").replace(/^\w/, (c) => c.toUpperCase());
 
@@ -26,23 +30,36 @@ export default async function Overview({ params }: { params: Promise<{ org: stri
     { done: s.settings.financialYearStartMonth !== 1 || s.departments > 0, label: `Confirm the financial year (currently starts ${s.settings.financialYearStartDay} ${MONTHS[s.settings.financialYearStartMonth - 1]})`, href: `${base}/settings`, icon: CalendarRange, perm: "settings.manage" },
   ].filter((x) => can(ctx, x.perm));
   const upcoming = upcomingModules(ctx);
-  const attention = [
-    d.myApprovals !== undefined && { label: "Waiting for my approval", value: d.myApprovals, href: `${base}/approvals` },
-    d.procurement && { label: "Approved, to source", value: d.procurement.awaiting, hint: `${d.procurement.openRfqs} open RFQs`, href: `${base}/procurement` },
-    d.orders && { label: "POs awaiting approval", value: d.orders.pendingApproval, hint: `${d.orders.toIssue} to issue · ${d.orders.awaitingDelivery} awaiting delivery`, href: `${base}/purchase-orders` },
-    d.invoices && { label: "Invoices to approve", value: d.invoices.awaitingApproval, hint: d.invoices.discrepancies ? `${d.invoices.discrepancies} with discrepancies` : undefined, href: `${base}/invoices?status=received` },
-    d.payments && { label: "Invoices to pay", value: d.payments.due, hint: `${ctx.org.baseCurrency} ${fmt(d.payments.dueAmount)}${d.payments.overdue ? ` · ${d.payments.overdue} overdue` : ""}`, href: `${base}/payments` },
-  ].filter((x): x is { label: string; value: number; hint?: string; href: string } => !!x);
+  type Tile = { label: string; value: number; hint?: string; href: string; icon: LucideIcon; tone: "blue" | "teal" | "violet" | "amber" | "green" | "red" };
+  const attention = ([
+    d.myApprovals !== undefined && { label: "Waiting for my approval", value: d.myApprovals, hint: d.myApprovals ? "Open your approvals inbox" : "You're all caught up", href: `${base}/approvals`, icon: CheckSquare, tone: "blue" as const },
+    d.procurement && { label: "Approved, to source", value: d.procurement.awaiting, hint: `${d.procurement.openRfqs} open RFQs`, href: `${base}/procurement`, icon: Workflow, tone: "teal" as const },
+    d.orders && { label: "POs awaiting approval", value: d.orders.pendingApproval, hint: `${d.orders.toIssue} to issue · ${d.orders.awaitingDelivery} awaiting delivery`, href: `${base}/purchase-orders`, icon: ClipboardList, tone: "violet" as const },
+    d.invoices && { label: "Invoices to approve", value: d.invoices.awaitingApproval, hint: d.invoices.discrepancies ? `${d.invoices.discrepancies} with discrepancies` : "Checked against PO and delivery", href: `${base}/invoices?status=received`, icon: Receipt, tone: (d.invoices.discrepancies ? "amber" : "green") as "amber" | "green" },
+    d.payments && { label: "Invoices to pay", value: d.payments.due, hint: `${ctx.org.baseCurrency} ${fmt(d.payments.dueAmount)}${d.payments.overdue ? ` · ${d.payments.overdue} overdue` : ""}`, href: `${base}/payments`, icon: Wallet, tone: (d.payments.overdue ? "red" : "teal") as "red" | "teal" },
+  ] as (Tile | false | undefined)[]).filter((x): x is Tile => !!x);
   return (
     <>
-      <PageHeader title={`Welcome, ${ctx.user.name.split(" ")[0]}`} description={`${ctx.org.name} · ${EDITION_LABEL[ctx.org.type]} · ${ctx.org.baseCurrency}`}
-        actions={<Badge tone="navy">{ctx.planName}</Badge>} />
+      <section className="bg-ocean rounded-2xl text-white px-6 sm:px-8 py-7 mb-6 relative overflow-hidden animate-in">
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 dot-grid opacity-50" />
+        <div className="relative flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p className="text-[12.5px] text-white/60">{new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: ctx.org.timeZone }).format(new Date())}</p>
+            <h1 className="mt-1 text-[28px] font-semibold tracking-[-0.025em]">{greeting(ctx.org.timeZone)}, {ctx.user.name.split(" ")[0]}</h1>
+            <p className="mt-1 text-white/70">{ctx.org.name} · {EDITION_LABEL[ctx.org.type]} · {ctx.org.baseCurrency}</p>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 border border-white/15 px-3 py-1 text-[12px]"><ShieldCheck size={13} className="text-[#5ee0d6]" />{ctx.planName}</span>
+            {ctx.features.has("purchase_requests") && <Link href={`${base}/requests/new`} className="btn bg-white text-[#0a2746] border-white hover:bg-white/90">New request</Link>}
+          </div>
+        </div>
+      </section>
       {council && (
         <div className="mb-6"><Notice title="Council Edition: working alongside VIYA">OceanX records are <strong>internal management records</strong>. Official purchase orders and payment vouchers are still made in VIYA; OceanX stores their reference numbers for internal tracking.</Notice></div>
       )}
       {attention.length > 0 && (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-          {attention.map((t) => <StatCard key={t.label} label={t.label} value={t.value} hint={t.hint} href={t.href} />)}
+        <div className={`grid grid-cols-2 gap-4 mb-6 ${attention.length === 5 ? "lg:grid-cols-5" : attention.length === 3 ? "lg:grid-cols-3" : "lg:grid-cols-4"}`}>
+          {attention.map((t) => <StatCard key={t.label} label={t.label} value={t.value} hint={t.hint} href={t.href} icon={t.icon} tone={t.tone} />)}
         </div>
       )}
       {d.budget && (
@@ -72,10 +89,10 @@ export default async function Overview({ params }: { params: Promise<{ org: stri
       )}
       {can(ctx, "members.view") && (
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-          <StatCard label="Active members" value={s.members} href={`${base}/settings/members`} />
-          <StatCard label="Pending invitations" value={s.pendingInvites} />
-          <StatCard label="Departments" value={s.departments} href={`${base}/departments`} />
-          <StatCard label="Roles" value={s.roles} href={`${base}/settings/roles`} />
+          <StatCard label="Active members" value={s.members} href={`${base}/settings/members`} icon={Users} tone="blue" />
+          <StatCard label="Pending invitations" value={s.pendingInvites} icon={Mail} tone="amber" />
+          <StatCard label="Departments" value={s.departments} href={`${base}/departments`} icon={Network} tone="teal" />
+          <StatCard label="Roles" value={s.roles} href={`${base}/settings/roles`} icon={KeyRound} tone="violet" />
         </div>
       )}
       <div className="grid lg:grid-cols-3 gap-6">

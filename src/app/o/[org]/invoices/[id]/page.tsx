@@ -40,7 +40,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ org: s
         {i.matchStatus === "matched"
           ? <Notice tone="green" title="Three-way match passed">Quantities and prices agree with the purchase order and the goods received.</Notice>
           : <Notice tone="amber" title="Discrepancies found">
-              <ul className="list-disc pl-5 space-y-0.5">{i.matchIssues.map((m, k) => <li key={k}>{m.line ? `Line ${m.line}: ` : ""}{m.message}</li>)}</ul>
+              <ul className="list-disc pl-5 space-y-0.5">{i.matchIssues.map((m, k) => <li key={k}>{m.message}</li>)}</ul>
               <p className="mt-2">This invoice can only be approved if the approver writes down why the difference is acceptable.{i.overrideReason ? "" : " Nothing is approved automatically."}</p>
             </Notice>}
       </div>

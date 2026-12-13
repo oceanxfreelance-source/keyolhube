@@ -3,10 +3,14 @@
 
 /* OceanX Procure design tokens (docs/DESIGN_SYSTEM.md). Light is the default theme. */
 :root {
-  --bg: #f7f8fa; --surface: #ffffff; --surface-2: #f1f3f7; --border: #e3e7ee; --border-strong: #cfd6e1;
-  --ink: #0e1b33; --ink-2: #4a5874; --ink-3: #7a869e;
-  --nav: #0b1f3f; --nav-ink: #c9d3e6; --nav-active: #16305c;
-  --accent: #1f5edb; --accent-hover: #1a50bd; --accent-soft: #e8effd; --accent-ink: #ffffff;
+  --bg: #f4f6fa; --surface: #ffffff; --surface-2: #f2f5f9; --border: #e4e8ef; --border-strong: #d0d7e2;
+  --ink: #0d1a30; --ink-2: #4a5874; --ink-3: #7b879d;
+  --nav: #07182f; --nav-2: #0a2a44; --nav-ink: #b9c6dc; --nav-active: rgb(255 255 255 / 0.09);
+  --accent: #1d5fe0; --accent-hover: #174fc0; --accent-soft: #e9f0fe; --accent-ink: #ffffff;
+  --teal: #0e9f9a; --teal-soft: #e3f6f5; --violet: #6d4fd8; --violet-soft: #efebfc;
+  --shadow-sm: 0 1px 2px rgb(13 26 48 / 0.04), 0 1px 3px rgb(13 26 48 / 0.04);
+  --shadow-md: 0 4px 12px -2px rgb(13 26 48 / 0.08), 0 2px 4px -2px rgb(13 26 48 / 0.05);
+  --shadow-lg: 0 18px 40px -12px rgb(13 26 48 / 0.22);
   --success: #13804b; --success-soft: #e6f4ec; --warning: #b26a00; --warning-soft: #fdf3e2;
   --danger: #c22b2b; --danger-soft: #fbeaea; --info: #2b6cb0; --info-soft: #e9f1fa;
   --focus: 0 0 0 3px rgb(31 94 219 / 0.25);
@@ -15,8 +19,10 @@
 :root[data-theme="dark"] {
   --bg: #0b1220; --surface: #111a2b; --surface-2: #16213a; --border: #22304b; --border-strong: #2e3f61;
   --ink: #e6ebf5; --ink-2: #a3afc6; --ink-3: #6f7d98;
-  --nav: #08101f; --nav-ink: #a9b6cf; --nav-active: #15233f;
+  --nav: #050c18; --nav-2: #08192b; --nav-ink: #a9b6cf; --nav-active: rgb(255 255 255 / 0.07);
   --accent: #4c82f0; --accent-hover: #6b97f3; --accent-soft: #162a52; --accent-ink: #ffffff;
+  --teal: #2cc3bd; --teal-soft: #0d2a2a; --violet: #9a86f0; --violet-soft: #1f1a3a;
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.3); --shadow-md: 0 4px 12px -2px rgb(0 0 0 / 0.4); --shadow-lg: 0 18px 40px -12px rgb(0 0 0 / 0.6);
   --success: #3cc37e; --success-soft: #0f2a1d; --warning: #e3a33b; --warning-soft: #2c210c; --danger: #ef6262; --danger-soft: #2e1414; --info: #5b9be0; --info-soft: #12233a;
   --focus: 0 0 0 3px rgb(76 130 240 / 0.35);
   color-scheme: dark;
@@ -30,6 +36,7 @@
   --color-accent: var(--accent); --color-accent-hover: var(--accent-hover); --color-accent-soft: var(--accent-soft); --color-accent-ink: var(--accent-ink);
   --color-success: var(--success); --color-success-soft: var(--success-soft); --color-warning: var(--warning); --color-warning-soft: var(--warning-soft);
   --color-danger: var(--danger); --color-danger-soft: var(--danger-soft); --color-info: var(--info); --color-info-soft: var(--info-soft);
+  --color-teal: var(--teal); --color-teal-soft: var(--teal-soft); --color-violet: var(--violet); --color-violet-soft: var(--violet-soft); --color-nav-2: var(--nav-2);
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
 }
 
@@ -38,20 +45,27 @@ body { background: var(--bg); color: var(--ink); font-family: var(--font-sans); 
 /* Grid children may shrink below their content width, so wide tables scroll inside their card instead of stretching the page. */
 .grid > * { min-width: 0; }
 .num { font-variant-numeric: tabular-nums; }
+.bg-ocean { background: radial-gradient(1200px 500px at 85% -10%, rgb(14 159 154 / .35), transparent 60%), radial-gradient(900px 500px at -10% 110%, rgb(29 95 224 / .35), transparent 60%), linear-gradient(160deg, #06152b 0%, #0a2746 55%, #083a4f 100%); }
+.bg-nav-gradient { background: linear-gradient(180deg, var(--nav) 0%, var(--nav-2) 100%); }
+.text-gradient { background: linear-gradient(90deg, #7fb2ff, #5ee0d6); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.dot-grid { background-image: radial-gradient(rgb(255 255 255 / .09) 1px, transparent 1px); background-size: 22px 22px; }
+@keyframes fade-up { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.animate-in { animation: fade-up .35s ease-out both; }
+@media (prefers-reduced-motion: reduce) { .animate-in, .card-hover:hover { animation: none; transform: none; } }
 :focus-visible { outline: none; box-shadow: var(--focus); border-radius: 6px; }
 
 @layer components {
-  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; padding: 0 14px; border-radius: 6px; font-weight: 550; font-size: 13.5px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--ink); white-space: nowrap; transition: background .12s, border-color .12s; cursor: pointer; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; padding: 0 14px; border-radius: 8px; font-weight: 560; font-size: 13.5px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--ink); white-space: nowrap; transition: background .15s, border-color .15s, box-shadow .15s, transform .15s; cursor: pointer; box-shadow: var(--shadow-sm); }
   .btn:hover { background: var(--surface-2); }
   .btn:disabled { opacity: .55; cursor: not-allowed; }
-  .btn-primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
-  .btn-primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+  .btn-primary { background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 88%, white), var(--accent)); border-color: var(--accent); color: var(--accent-ink); box-shadow: 0 1px 2px rgb(29 95 224 / .25), inset 0 1px 0 rgb(255 255 255 / .15); }
+  .btn-primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); box-shadow: 0 4px 12px -2px rgb(29 95 224 / .4); }
   .btn-danger { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 35%, transparent); }
   .btn-danger:hover { background: var(--danger-soft); }
-  .btn-ghost { border-color: transparent; background: transparent; }
+  .btn-ghost { border-color: transparent; background: transparent; box-shadow: none; }
   .btn-ghost:hover { background: var(--surface-2); }
   .btn-sm { height: 30px; padding: 0 10px; font-size: 12.5px; }
-  .input { width: 100%; height: 36px; padding: 0 10px; border-radius: 6px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--ink); font-size: 13.5px; }
+  .input { width: 100%; height: 38px; padding: 0 11px; border-radius: 8px; transition: border-color .15s, box-shadow .15s; border: 1px solid var(--border-strong); background: var(--surface); color: var(--ink); font-size: 13.5px; }
   textarea.input { height: auto; padding: 8px 10px; }
   .input::placeholder { color: var(--ink-3); }
   .input:focus { border-color: var(--accent); box-shadow: var(--focus); outline: none; }
@@ -59,10 +73,12 @@ body { background: var(--bg); color: var(--ink); font-family: var(--font-sans); 
   select.input { appearance: none; padding-right: 30px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%237a869e' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 10px center; }
   .label { display: block; font-size: 12.5px; font-weight: 600; color: var(--ink); margin-bottom: 5px; }
   .hint { font-size: 12px; color: var(--ink-3); margin-top: 4px; }
-  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow-sm); }
+  .card-hover { transition: box-shadow .2s, border-color .2s, transform .2s; }
+  .card-hover:hover { box-shadow: var(--shadow-md); border-color: var(--border-strong); transform: translateY(-1px); }
   .table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; }
-  .table th { text-align: left; font-weight: 600; font-size: 11.5px; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-2); background: var(--surface-2); padding: 9px 14px; border-bottom: 1px solid var(--border); white-space: nowrap; }
-  .table td { padding: 11px 14px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  .table th { text-align: left; font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-3); background: color-mix(in srgb, var(--surface-2) 70%, var(--surface)); padding: 10px 16px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  .table td { padding: 12px 16px; border-bottom: 1px solid var(--border); vertical-align: middle; }
   .table tr:last-child td { border-bottom: 0; }
   .table tbody tr:hover td { background: color-mix(in srgb, var(--surface-2) 55%, transparent); }
   .link { color: var(--accent); font-weight: 550; }

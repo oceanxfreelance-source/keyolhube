@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { BrandMark } from "@/ui/Brand";
 import { redirect } from "next/navigation";
 import { ForbiddenError, UnauthenticatedError } from "@/lib/errors";
 import { requirePlatform } from "@/modules/platform/service";
@@ -15,8 +16,8 @@ export default async function PlatformLayout({ children }: { children: React.Rea
   }
   return (
     <div className="min-h-dvh">
-      <header className="h-14 bg-nav text-nav-ink flex items-center gap-6 px-6">
-        <Link href="/platform" className="flex items-center gap-2.5"><span className="size-7 rounded-md bg-accent grid place-items-center text-white font-bold text-[13px]">OX</span><span className="text-white font-semibold">OceanX Platform</span></Link>
+      <header className="h-16 bg-nav-gradient text-nav-ink flex items-center gap-6 px-6">
+        <Link href="/platform" className="flex items-center gap-2.5"><BrandMark size={30} /><span className="text-white font-semibold tracking-tight">OceanX Platform</span></Link>
         <nav className="flex gap-1 text-[13px]">
           <Link className="px-3 py-1.5 rounded hover:bg-white/5 hover:text-white" href="/platform">Organisations</Link>
           <Link className="px-3 py-1.5 rounded hover:bg-white/5 hover:text-white" href="/platform/plans">Plans</Link>

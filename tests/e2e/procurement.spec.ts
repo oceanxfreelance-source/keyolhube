@@ -53,4 +53,29 @@ test("employee request → owner approves → suppliers quote → owner records 
   // the employee sees the outcome on their request
   await emp.reload();
   await expect(emp.getByText("Selected supplier")).toBeVisible();
+
+  // purchase order: drafted from the quotation, approved by a different person, issued, partly received
+  await page.goto(reqUrl);
+  await page.click("button:has-text('Create purchase order from selected quotation')");
+  await page.waitForURL(/\/purchase-orders\/[0-9a-f-]{36}$/);
+  const poUrl = new URL(page.url()).pathname;
+  const pdf = await page.request.get(`/api/orgs/${org.split("/")[2]}/purchase-orders/${poUrl.split("/").pop()}/pdf`);
+  expect(pdf.headers()["content-type"]).toBe("application/pdf");
+  await page.click("button:has-text('Send for approval')");
+  await expect(page.getByText("You cannot approve a purchase order you created")).toBeVisible();
+  const mgr = await inviteAndJoin(page, browser, org, "Mana Ger", `mgr.${id}@example.test`, "Manager");
+  await mgr.goto(poUrl);
+  await mgr.click("button:has-text('Record decision')");
+  await expect(mgr.getByText("Approved", { exact: true }).first()).toBeVisible();
+  await page.goto(poUrl);
+  page.once("dialog", (d) => d.accept());
+  await page.click("button:has-text('Mark as issued to supplier')");
+  await page.click("a:has-text('Receive goods')");
+  await page.waitForURL(/\/receiving\/new/);
+  await page.getByLabel("Received now: Table").fill("1");
+  await page.fill("#gr-dn", "DN-778");
+  await page.click("button:has-text('Record goods received')");
+  await page.waitForURL(new RegExp(`${poUrl}$`));
+  await expect(page.getByText("DN-778")).toBeVisible();
+  await expect(page.getByText("Received", { exact: true }).first()).toBeVisible();
 });

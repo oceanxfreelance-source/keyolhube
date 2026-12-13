@@ -1,40 +1,14 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { sql } from "drizzle-orm";
 import { withTenant } from "@/db";
-import { acceptInvitation, inviteMember } from "@/modules/members/service";
-import { listRoles } from "@/modules/roles/service";
-import { createLine, createYear, lineDetail, saveActivityCode, setYearStatus } from "@/modules/budgets/service";
-import { createRequest, decide, getRequest, saveWorkflow, submitRequest } from "@/modules/requests/service";
+import { lineDetail } from "@/modules/budgets/service";
+import { getRequest } from "@/modules/requests/service";
 import { getSupplier, listSuppliers, revealBankDetails, saveSupplier, setBankDetails, setSupplierStatus } from "@/modules/suppliers/service";
 import { addQuotation, addReference, createRfq, getRfq, removeReference, selectQuotation, councilTracking } from "@/modules/procurement/service";
-import { ctxFor, expectDbError, makeOrg, makeUser } from "./helpers";
-import type { SessionUser } from "@/modules/access/context";
+import { ctxFor, expectDbError } from "./helpers";
+import { setup } from "./fixtures";
 
 const yr = new Date().getFullYear();
-type Org = { id: string; slug: string };
-
-async function join(org: Org, owner: SessionUser, user: SessionUser, roleKey: string) {
-  const c = await ctxFor(org.slug, owner);
-  const { link } = await inviteMember(c, { email: user.email, roleIds: [(await listRoles(c)).find((r) => r.key === roleKey)!.id] }, "http://t");
-  await acceptInvitation(user, link.split("/invite/")[1]!);
-}
-/** An org with a budget line, an approver, and one approved request for 10,000. */
-async function setup(type: "council" | "business") {
-  const owner = await makeUser(`${type} owner`), emp = await makeUser(`${type} emp`), proc = await makeUser(`${type} proc`), fin = await makeUser(`${type} fin`);
-  const org = await makeOrg(owner, type);
-  await join(org, owner, emp, "employee"); await join(org, owner, proc, "procurement_officer"); await join(org, owner, fin, "finance_officer");
-  const c = await ctxFor(org.slug, owner);
-  const fy = await createYear(c, { label: String(yr), startDate: `${yr}-01-01`, endDate: `${yr}-12-31` });
-  await setYearStatus(c, fy, "open");
-  const code = await saveActivityCode(c, null, { code: "ACT-1", name: "Works" });
-  const line = await createLine(c, { financialYearId: fy, activityCodeId: code, originalAmount: "50000" });
-  await saveWorkflow(c, null, { name: "Owner", steps: [{ name: "Owner", mode: "any", type: "members", memberIds: [c.memberId] }] });
-  const e = await ctxFor(org.slug, emp);
-  const req = await createRequest(e, { title: "Office chairs", activityCodeId: code, items: [{ description: "Chair", quantity: "10", unitPrice: "1000" }] });
-  await submitRequest(e, req);
-  await decide(c, req, { decision: "approve" });
-  return { owner, emp, proc, fin, org, line, req };
-}
 
 let biz: Awaited<ReturnType<typeof setup>>, council: Awaited<ReturnType<typeof setup>>;
 beforeAll(async () => { biz = await setup("business"); council = await setup("council"); });

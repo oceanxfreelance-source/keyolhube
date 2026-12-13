@@ -14,6 +14,8 @@ import { attachmentsFor } from "@/modules/attachments/service";
 import { councilTracking, REF_LABEL, rfqsForRequest, selectedQuotationFor, STAGE_LABEL } from "@/modules/procurement/service";
 import { listSuppliers } from "@/modules/suppliers/service";
 import { Attachments } from "@/ui/Attachments";
+import { PO_STATUS_LABEL, posForRequest, receiptsForRequest } from "@/modules/orders/service";
+import { draftPoAction } from "../../purchase-orders/actions";
 import { createRfqAction, referenceAction, removeReferenceAction, stageAction } from "../../procurement/actions";
 
 const ACTION_LABEL: Record<string, string> = { created: "Created", submitted: "Submitted for approval", resubmitted: "Resubmitted", approved: "Fully approved", rejected: "Rejected", changes_requested: "Sent back for changes", cancelled: "Cancelled", in_procurement: "Accepted by procurement", completed: "Completed" };
@@ -39,6 +41,9 @@ export default async function RequestPage({ params }: { params: Promise<{ org: s
     postApproval ? selectedQuotationFor(ctx, r.id) : Promise.resolve(null),
     postApproval ? councilTracking(ctx, r.id) : Promise.resolve(null),
   ]);
+  const [pos, receipts] = await Promise.all([postApproval ? posForRequest(ctx, r.id) : Promise.resolve([]), postApproval ? receiptsForRequest(ctx, r.id) : Promise.resolve([])]);
+  const livePo = pos.find((p) => p.status !== "cancelled");
+  const poManage = can(ctx, "po.manage") && !ctx.support && ctx.features.has("purchase_orders") && ctx.org.type !== "council";
   const activeRfq = rfqs.find((x) => x.status !== "cancelled");
   const suppliers = procurement && !activeRfq && postApproval && r.status !== "completed" && ctx.features.has("suppliers") && can(ctx, "suppliers.view") ? await listSuppliers(ctx, { status: "active" }) : [];
   const refsWrite = can(ctx, "council.references") && !ctx.support, finWrite = can(ctx, "council.finance") && !ctx.support;
@@ -95,6 +100,20 @@ export default async function RequestPage({ params }: { params: Promise<{ org: s
                   { name: "description", label: "Requirements", type: "textarea" },
                 ]} />
               )}
+            </Card>
+          )}
+          {(livePo || (poManage && ["approved", "in_procurement"].includes(r.status))) && (
+            <Card title="Purchase order">
+              {livePo ? <p className="text-[13.5px]"><Link className="link font-medium" href={`${base}/purchase-orders/${livePo.id}`}>{livePo.number}</Link> · <Money v={livePo.total} c={livePo.currency} /> · {PO_STATUS_LABEL[livePo.status]}</p>
+                : selected ? <ActionButton className="btn btn-sm btn-primary" label="Create purchase order from selected quotation" action={draftPoAction.bind(null, ctx.org.slug, r.id)} />
+                : activeRfq ? <p className="text-[13px] text-ink-3">Record the supplier selection on the RFQ first.</p>
+                : <Link className="btn btn-sm btn-primary" href={`${base}/purchase-orders/new?request=${r.id}`}>Create purchase order</Link>}
+            </Card>
+          )}
+          {(receipts.length > 0 || (ctx.org.type === "council" && can(ctx, "receiving.record") && !ctx.support && ["approved", "in_procurement"].includes(r.status) && ctx.features.has("receiving"))) && (
+            <Card title="Goods received">
+              {receipts.length === 0 ? <p className="text-[13px] text-ink-3 mb-3">Nothing received yet.</p> : <ul className="space-y-2 text-[13px] mb-3">{receipts.map(({ g, by, lines: gl }) => <li key={g.id}><b>{g.number}</b> · {formatDate(g.receivedOn, tz)} · {by}<div className="text-[12px] text-ink-2">{gl.map((l) => `${l.description}: ${Number(l.quantityReceived)}${Number(l.quantityRejected) ? ` (+${Number(l.quantityRejected)} rejected)` : ""}`).join("; ")}</div></li>)}</ul>}
+              {ctx.org.type === "council" && can(ctx, "receiving.record") && !ctx.support && ["approved", "in_procurement"].includes(r.status) && <Link className="btn btn-sm" href={`${base}/receiving/new?request=${r.id}`}>Record goods received</Link>}
             </Card>
           )}
           {tracking && (

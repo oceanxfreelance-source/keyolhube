@@ -101,7 +101,7 @@ type RoleTemplate = { key: string; name: string; description: string; permission
 export const ROLE_TEMPLATES: readonly RoleTemplate[] = [
   { key: "owner", name: "Owner / Administrator", description: "Full control of the organisation", permissions: "*" },
   { key: "manager", name: "Manager", description: "Organisation-wide visibility, reports and approvals when assigned",
-    permissions: ["members.view", "audit.view", "budgets.view", "requests.create", "requests.view_all", "approvals.act", "suppliers.view", "reports.view", "reports.finance", "reports.export"] },
+    permissions: ["members.view", "audit.view", "budgets.view", "requests.create", "requests.view_all", "approvals.act", "suppliers.view", "po.approve", "quotations.decide", "invoices.verify", "reports.view", "reports.finance", "reports.export"] },
   { key: "department_head", name: "Department Head", description: "Department requests, approvals and budgets",
     permissions: ["members.view", "budgets.view", "requests.create", "requests.view_department", "approvals.act", "reports.view"] },
   { key: "approver", name: "Approver", description: "Reviews and decides on assigned approvals",

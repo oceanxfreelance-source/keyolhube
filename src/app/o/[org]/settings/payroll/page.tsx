@@ -19,8 +19,6 @@ export default async function PayrollSettings({ params }: { params: Promise<{ or
           { name: "overtimeRateNormal", label: "Overtime rate on working days (×)", defaultValue: String(Number(s.overtimeRateNormal)) },
           { name: "overtimeRateHoliday", label: "Overtime rate on Fridays and public holidays (×)", defaultValue: String(Number(s.overtimeRateHoliday)) },
           { name: "standardHoursMonth", label: "Standard hours per month", defaultValue: String(Number(s.standardHoursMonth)), hint: "Used for the hourly rate: basic salary ÷ these hours. 208 = 48 hours a week." },
-          { name: "workStart", label: "Work starts at (24h)", defaultValue: String(s.workStart).slice(0, 5) },
-          { name: "lateAfterMinutes", label: "Late after (minutes)", type: "number", defaultValue: String(s.lateAfterMinutes), hint: "Checking in later than this after the start time is marked late." },
         ]} />
       </Card>
       <Notice title="Check these against the law and your contracts">The defaults follow the Maldives Employment Act (overtime at 1.25× on working days and 1.5× on Fridays and public holidays) and the Maldives Retirement Pension Scheme (7% employee + 7% employer, on basic pay plus pensionable allowances). Income tax is entered by hand on each payslip. Rates you change here apply to payroll prepared or recalculated after the change; approved payslips never change.</Notice>

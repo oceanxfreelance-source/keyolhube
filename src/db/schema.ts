@@ -850,6 +850,10 @@ export const employees = pgTable("employees", {
   terminationReason: text("termination_reason"),
   basicSalary: money("basic_salary").notNull(),
   pensionEnrolled: boolean("pension_enrolled").notNull().default(true),
+  overtimePolicy: text("overtime_policy").$type<OvertimePolicy>().notNull().default("default"),
+  overtimeRateNormal: _numeric("overtime_rate_normal", { precision: 4, scale: 2 }),
+  overtimeRateHoliday: _numeric("overtime_rate_holiday", { precision: 4, scale: 2 }),
+  overtimeHourlyAmount: _numeric("overtime_hourly_amount", { precision: 18, scale: 2 }),
   bankDetailsEnc: text("bank_details_enc"),
   bankAccountHint: text("bank_account_hint"),
   createdBy: text("created_by").notNull(),
@@ -924,8 +928,8 @@ export const payrollSettings = pgTable("payroll_settings", {
   overtimeRateNormal: num("overtime_rate_normal", 4, 2).notNull(),
   overtimeRateHoliday: num("overtime_rate_holiday", 4, 2).notNull(),
   standardHoursMonth: num("standard_hours_month", 6, 2).notNull(),
-  workStart: text("work_start").notNull(),
-  lateAfterMinutes: integer("late_after_minutes").notNull(),
+  workStart: text("work_start").notNull().default("08:00"),
+  lateAfterMinutes: integer("late_after_minutes").notNull().default(15),
   checkinMethod: text("checkin_method").$type<CheckinMethod>().notNull().default("wifi_or_qr"),
   officeNetworks: jsonb("office_networks").$type<{ ip: string; label: string }[]>().notNull().default([]),
   qrSecretEnc: text("qr_secret_enc"),
@@ -933,6 +937,11 @@ export const payrollSettings = pgTable("payroll_settings", {
   qrPrintedVersion: integer("qr_printed_version").notNull().default(1),
   autoPrepareDay: integer("auto_prepare_day"),
   autoPrepareUser: text("auto_prepare_user"),
+  workEnd: text("work_end").notNull().default("14:00"),
+  overtimeAfterHours: num("overtime_after_hours", 4, 2).notNull().default("6"),
+  overtimeMinMinutes: integer("overtime_min_minutes").notNull().default(30),
+  overtimeRoundMinutes: integer("overtime_round_minutes").notNull().default(15),
+  autoOvertime: boolean("auto_overtime").notNull().default(true),
   updatedAt: ts("updated_at").notNull().defaultNow(),
 });
 export type CheckinMethod = "wifi" | "qr" | "wifi_or_qr";
@@ -952,6 +961,7 @@ export const attendanceRecords = pgTable("attendance_records", {
   checkOutMethod: text("check_out_method").$type<"wifi" | "qr">(),
   checkInIp: text("check_in_ip"),
   checkOutIp: text("check_out_ip"),
+  overtimeSource: text("overtime_source").$type<"auto" | "manual">().notNull().default("manual"),
   recordedBy: text("recorded_by").notNull(),
   updatedAt: ts("updated_at").notNull().defaultNow(),
   createdAt: ts("created_at").notNull().defaultNow(),
@@ -1014,6 +1024,10 @@ export const payslips = pgTable("payslips", {
   otherDeductionsNote: text("other_deductions_note"),
   recurringDeductions: jsonb("recurring_deductions").$type<{ name: string; amount: string }[]>().notNull().default([]),
   recurringDeductionsTotal: num("recurring_deductions_total", 18, 2).notNull().default("0"),
+  overtimePolicy: text("overtime_policy").$type<OvertimePolicy>().notNull().default("default"),
+  overtimeHourly: num("overtime_hourly", 18, 4),
+  overtimeRateNormal: num("overtime_rate_normal", 4, 2),
+  overtimeRateHoliday: num("overtime_rate_holiday", 4, 2),
   gross: money("gross").notNull(),
   totalDeductions: money("total_deductions").notNull(),
   net: money("net").notNull(),
@@ -1042,5 +1056,25 @@ export const employeeDeductions = pgTable("employee_deductions", {
   endMonth: date("end_month"),
   active: boolean("active").notNull().default(true),
   createdBy: text("created_by").notNull(),
+  createdAt: ts("created_at").notNull().defaultNow(),
+});
+
+// ---------------------------------------------------------------- office hours, overtime, time amendments (0020)
+export type OvertimePolicy = "default" | "custom" | "none";
+export type AmendmentStatus = "pending" | "approved" | "rejected" | "cancelled";
+export const attendanceAmendments = pgTable("attendance_amendments", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  orgId: uuid("org_id").notNull(),
+  employeeId: uuid("employee_id").notNull(),
+  workDate: date("work_date").notNull(),
+  checkIn: text("check_in"),
+  checkOut: text("check_out"),
+  reason: text("reason").notNull(),
+  status: text("status").$type<AmendmentStatus>().notNull().default("pending"),
+  previous: jsonb("previous").$type<{ checkIn: string | null; checkOut: string | null; status: string | null } | null>(),
+  requestedBy: text("requested_by").notNull(),
+  decidedBy: text("decided_by"),
+  decidedAt: ts("decided_at"),
+  decisionNote: text("decision_note"),
   createdAt: ts("created_at").notNull().defaultNow(),
 });

@@ -62,7 +62,7 @@ const salaryVisible = (ctx: OrgContext, a: Access, id: string) => can(ctx, "hr.s
 /** Strip ciphertext always, and salary unless allowed. */
 function shape(e: Emp, showSalary: boolean) {
   const { bankDetailsEnc, basicSalary, bankAccountHint, ...rest } = e;
-  return { ...rest, hasBankDetails: !!bankDetailsEnc, basicSalary: showSalary ? basicSalary : null, bankAccountHint: showSalary ? bankAccountHint : null };
+  return { ...rest, hasBankDetails: !!bankDetailsEnc, basicSalary: showSalary ? basicSalary : null, bankAccountHint: showSalary ? bankAccountHint : null, overtimeHourlyAmount: showSalary ? rest.overtimeHourlyAmount : null };
 }
 export type EmployeeView = ReturnType<typeof shape>;
 
@@ -552,5 +552,42 @@ export async function leaveFormOptions(ctx: OrgContext) {
     const employees = can(ctx, "hr.manage") ? await tx.select({ id: E.id, name: E.fullName, no: E.employeeNo }).from(E).where(ne(E.status, "terminated")).orderBy(asc(E.fullName)) : [];
     const balances = a.me ? await balancesTx(tx, a.me, Number(todayIn(ctx.org.timeZone).slice(0, 4)), todayIn(ctx.org.timeZone)) : [];
     return { me: a.me ? { id: a.me.id, name: a.me.fullName, gender: a.me.gender } : null, types, employees, balances, team: a.reports.length > 0 || can(ctx, "leave.approve"), all: a.all || can(ctx, "leave.approve") };
+  });
+}
+
+// ---------------------------------------------------------------- overtime arrangement per employee
+export const OVERTIME_POLICY_LABEL = { default: "Organisation's overtime rates", custom: "Own overtime rates", none: "No overtime (e.g. senior staff)" } as const;
+const multiplier = z.union([z.literal(""), z.string().trim().regex(/^\d(\.\d{1,2})?$/, "A multiplier, e.g. 1.25")]).optional().transform((v) => v || null);
+export async function setEmployeeOvertime(ctx: OrgContext, employeeId: string, input: unknown) {
+  requireFeature(ctx, "hr"); requireWrite(ctx, "hr.salary");
+  const d = parse(z.object({ policy: z.enum(["default", "custom", "none"]), rateNormal: multiplier, rateHoliday: multiplier,
+    hourlyAmount: z.union([z.literal(""), moneyInput]).optional().transform((v) => v || null) }), input);
+  for (const k of ["rateNormal", "rateHoliday"] as const) if (d[k] && (Number(d[k]) < 1 || Number(d[k]) > 5)) throw new ValidationError("Overtime multipliers are between 1 and 5.", { [k]: "1 to 5" });
+  if (d.policy === "custom" && (!d.rateNormal || !d.rateHoliday)) throw new ValidationError("Enter both multipliers for own overtime rates.", { rateNormal: d.rateNormal ? "" : "Required", rateHoliday: d.rateHoliday ? "" : "Required" });
+  if (d.hourlyAmount && m(d.hourlyAmount).lte(0)) throw new ValidationError("Enter an hourly amount above zero, or leave it empty.", { hourlyAmount: "Above zero" });
+  const set = d.policy === "none" ? { overtimePolicy: d.policy, overtimeRateNormal: null, overtimeRateHoliday: null, overtimeHourlyAmount: null }
+    : { overtimePolicy: d.policy, overtimeRateNormal: d.policy === "custom" ? d.rateNormal : null, overtimeRateHoliday: d.policy === "custom" ? d.rateHoliday : null, overtimeHourlyAmount: d.hourlyAmount };
+  return withTenant(ctx.org.id, ctx.user.id, async (tx) => {
+    const [e] = await tx.select().from(E).where(eq(E.id, parse(uuid, employeeId)));
+    if (!e) throw new NotFoundError();
+    await tx.update(E).set({ ...set, updatedAt: new Date() }).where(eq(E.id, e.id));
+    await audit(tx, { orgId: ctx.org.id, actorUserId: ctx.user.id, action: "employee.overtime_changed", subjectType: "employee", subjectId: e.id,
+      before: { policy: e.overtimePolicy, normal: e.overtimeRateNormal, holiday: e.overtimeRateHoliday, hourly: e.overtimeHourlyAmount }, after: set, ...ctx.request });
+  });
+}
+
+// ---------------------------------------------------------------- leave balances for everyone
+/** Remaining leave per employee and leave type for a year, for HR. */
+export async function leaveBalanceReport(ctx: OrgContext, year: number) {
+  requireFeature(ctx, "hr");
+  return withTenant(ctx.org.id, ctx.user.id, async (tx) => {
+    const a = await access(tx, ctx);
+    if (!a.all) throw new ForbiddenError("Only HR can see everyone's leave balances.");
+    const today = todayIn(ctx.org.timeZone);
+    const emps = (await tx.select().from(E).where(ne(E.status, "terminated")).orderBy(asc(E.fullName)));
+    const types = (await tx.select().from(schema.leaveTypes).where(eq(schema.leaveTypes.active, true)).orderBy(asc(schema.leaveTypes.sortOrder)));
+    const rows = [];
+    for (const e of emps) rows.push({ id: e.id, name: e.fullName, no: e.employeeNo, balances: await balancesTx(tx, e, year, today) });
+    return { year, types: types.map((t) => ({ id: t.id, code: t.code, name: t.name })), rows };
   });
 }

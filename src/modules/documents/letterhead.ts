@@ -168,3 +168,47 @@ export function amountInWords(amount: string, major = "rufiyaa", minor = "laari"
   const w = `${words(Number(i))} ${major}${Number(f.padEnd(2, "0").slice(0, 2)) ? ` and ${words(Number(f.padEnd(2, "0").slice(0, 2)))} ${minor}` : ""}`;
   return w.charAt(0).toUpperCase() + w.slice(1);
 }
+
+/** Signature blocks: title, signing line, name, date. */
+export function signatures(s: Sheet, blocks: { title: string; name: string | null; date: string }[]) {
+  s.ensure(80);
+  s.y -= 34;
+  const colW = (s.W - 2 * s.M) / blocks.length;
+  blocks.forEach((b, i) => {
+    const x = s.M + i * colW;
+    s.page.drawLine({ start: { x, y: s.y + 14 }, end: { x: x + colW - 30, y: s.y + 14 }, thickness: 0.6, color: INK });
+    s.text(b.title, x, 8.5, s.bold, GREY);
+  });
+  s.y -= 13;
+  blocks.forEach((b, i) => s.text(b.name ?? "", s.M + i * colW, 9.5, s.bold));
+  s.y -= 12;
+  blocks.forEach((b, i) => s.text(b.date ? `Date: ${b.date}` : "Date:", s.M + i * colW, 8.5, s.font, GREY));
+  s.y -= 10;
+}
+
+export type Col = { h: string; w: number; right?: boolean; v: (i: number) => string; total?: string };
+export function table(s: Sheet, cols: Col[], rows: number, size = 8) {
+  const totalW = cols.reduce((t, c) => t + c.w, 0), scale = (s.W - 2 * s.M) / totalW;
+  const xs: number[] = []; let x = s.M; for (const c of cols) { xs.push(x); x += c.w * scale; }
+  const head = () => {
+    s.page.drawRectangle({ x: s.M - 3, y: s.y - 5, width: s.W - 2 * s.M + 6, height: 17, color: NAVY });
+    cols.forEach((c, i) => c.right ? s.page.drawText(c.h, { x: xs[i]! + c.w * scale - 4 - s.bold.widthOfTextAtSize(c.h, size), y: s.y, size, font: s.bold, color: rgb(1, 1, 1) })
+      : s.page.drawText(c.h, { x: xs[i]! + 2, y: s.y, size, font: s.bold, color: rgb(1, 1, 1) }));
+    s.y -= 17;
+  };
+  head();
+  for (let r = 0; r < rows; r++) {
+    if (s.ensure(16)) head();
+    if (r % 2) s.page.drawRectangle({ x: s.M - 3, y: s.y - 4, width: s.W - 2 * s.M + 6, height: 14, color: rgb(0.965, 0.97, 0.98) });
+    cols.forEach((c, i) => { const v = c.v(r); const maxChars = Math.floor((c.w * scale) / (size * 0.5)); const t = v.length > maxChars ? v.slice(0, maxChars - 1) + "." : v;
+      if (c.right) s.right(t, xs[i]! + c.w * scale - 4, size); else s.text(t, xs[i]! + 2, size); });
+    s.y -= 14;
+  }
+  if (cols.some((c) => c.total !== undefined)) {
+    s.ensure(18);
+    s.page.drawLine({ start: { x: s.M - 3, y: s.y + 10 }, end: { x: s.W - s.M + 3, y: s.y + 10 }, thickness: 0.8, color: INK });
+    cols.forEach((c, i) => { if (c.total !== undefined) { if (c.right) s.right(c.total, xs[i]! + c.w * scale - 4, size, s.bold); else s.text(c.total, xs[i]! + 2, size, s.bold); } });
+    s.y -= 18;
+  }
+}
+

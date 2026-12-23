@@ -1,17 +1,19 @@
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, Clock, LogIn, LogOut } from "lucide-react";
+import { ChevronLeft, ChevronRight, Clock, FileSpreadsheet, FileText, LogIn, LogOut } from "lucide-react";
 import { orgPage } from "@/lib/page";
-import { ATTENDANCE_LABEL, attendanceMonth, checkinOptions, myAttendanceToday } from "@/modules/attendance/service";
+import { AMENDMENT_STATUS_LABEL, ATTENDANCE_LABEL, attendanceMonth, attendanceSummary, checkinOptions, listAmendments, myAttendanceToday, type AmendmentRow } from "@/modules/attendance/service";
+import { hhmm } from "@/modules/attendance/rules";
+import { ActionButton } from "@/ui/ConfirmButton";
 import { WEEKEND } from "@/modules/hr/days";
-import { Badge, Card, cx, EmptyState, formatDate, Notice, PageHeader } from "@/ui/core";
+import { Badge, Card, cx, EmptyState, formatDate, Notice, PageHeader, StatusBadge } from "@/ui/core";
 import { GenericForm } from "@/ui/GenericForm";
-import { setAttendanceAction } from "./actions";
+import { cancelAmendmentAction, decideAmendmentAction, requestAmendmentAction, setAttendanceAction } from "./actions";
 import { CheckinSwipe } from "./CheckinCard";
 
 export const metadata = { title: "Attendance" };
 const CELL: Record<string, { t: string; c: string }> = { present: { t: "P", c: "bg-success-soft text-success" }, late: { t: "L", c: "bg-warning-soft text-warning" }, half_day: { t: "½", c: "bg-warning-soft text-warning" }, absent: { t: "A", c: "bg-danger-soft text-danger" }, off: { t: "O", c: "bg-surface-2 text-ink-3" } };
 
-export default async function Attendance({ params, searchParams }: { params: Promise<{ org: string }>; searchParams: Promise<{ month?: string }> }) {
+export default async function Attendance({ params, searchParams }: { params: Promise<{ org: string }>; searchParams: Promise<{ month?: string; tab?: string }> }) {
   const ctx = await orgPage((await params).org);
   const base = `/o/${ctx.org.slug}`;
   const header = <PageHeader title="Attendance" description="Check in and out, and keep daily attendance and overtime for payroll." crumbs={[{ label: "Overview", href: base }, { label: "Attendance" }]} />;
@@ -25,10 +27,21 @@ export default async function Attendance({ params, searchParams }: { params: Pro
   const next = new Date(`${g.start}T00:00:00Z`); next.setUTCMonth(next.getUTCMonth() + 1);
   const recordable = g.employees.filter((e) => e.canRecord);
   const others = g.employees.filter((e) => e.id !== me.me?.id);
+  const [team, mineAm] = await Promise.all([others.length ? listAmendments(ctx, "team", "pending") : [], me.me ? listAmendments(ctx, "mine") : []]);
+  const waiting = team.filter((a) => a.canDecide);
+  const tabs = [{ key: "me", label: "My attendance", show: !!me.me }, { key: "month", label: "Month", show: others.length > 0 }, { key: "summary", label: "Summary", show: true },
+    { key: "corrections", label: `Time corrections${waiting.length ? ` (${waiting.length})` : ""}`, show: !!me.me || others.length > 0 }].filter((t) => t.show);
+  const tab = tabs.find((t) => t.key === sp.tab)?.key ?? tabs[0]!.key;
+  const mq = sp.month ? `&month=${sp.month}` : "";
   return (
     <>
       {header}
-      {me.me && <div className="grid md:grid-cols-3 gap-6 mb-6">
+      <nav className="flex gap-1 border-b border-line mb-6 overflow-x-auto" aria-label="Attendance sections">
+        {tabs.map((t) => <Link key={t.key} href={`${base}/attendance?tab=${t.key}${mq}`} aria-current={tab === t.key ? "page" : undefined} className={cx("px-3.5 py-2.5 text-[14px] border-b-2 -mb-px whitespace-nowrap", tab === t.key ? "border-accent text-ink font-medium" : "border-transparent text-ink-2 hover:text-ink")}>{t.label}</Link>)}
+      </nav>
+      {tab === "summary" && <Summary />}
+      {tab === "corrections" && <Corrections />}
+      {tab === "me" && me.me && <div className="grid md:grid-cols-3 gap-6 mb-6">
         <Card title="Today" description={formatDate(me.today, tz)}>
           <div className="flex items-center gap-3 mb-4"><Clock size={20} className="text-accent" />
             {me.record?.checkIn ? <span className="text-[14px]">In at <b className="num">{me.record.checkIn.slice(0, 5)}</b>{me.record.checkOut ? <> · out at <b className="num">{me.record.checkOut.slice(0, 5)}</b></> : null} <Badge tone={me.record.status === "late" ? "amber" : "green"}>{ATTENDANCE_LABEL[me.record.status]}</Badge></span> : <span className="text-[14px] text-ink-2">Not checked in yet</span>}</div>
@@ -41,9 +54,17 @@ export default async function Attendance({ params, searchParams }: { params: Pro
           )}
         </Card>
       </div>}
-      {others.length > 0 && <Card title={new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${g.start}T00:00:00Z`))}
+      {tab === "me" && me.me && <Card title="Forgot to swipe, or a wrong time?" description="Ask for a correction. Your manager or HR approves it, and the change is recorded.">
+        {ctx.support ? <Notice>Support access is read-only.</Notice> : <GenericForm idPrefix="am" cols={2} resetOnSuccess action={requestAmendmentAction.bind(null, ctx.org.slug)} submit="Send correction" fields={[
+          { name: "workDate", label: "Date", type: "date", defaultValue: me.today },
+          { name: "checkIn", label: "Correct check-in (24h)", placeholder: "08:00" },
+          { name: "checkOut", label: "Correct check-out (24h)", placeholder: "14:00" },
+          { name: "reason", label: "Reason", placeholder: "e.g. Phone battery died" },
+        ]} />}
+      </Card>}
+      {tab === "month" && others.length > 0 && <Card title={new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${g.start}T00:00:00Z`))}
         description="P present · L late · ½ half day · A absent · O day off · leave codes from approved leave. Friday, Saturday and public holidays are shaded." pad={false}
-        actions={<div className="flex gap-1"><Link className="btn btn-sm" aria-label="Previous month" href={`${base}/attendance?month=${prev.toISOString().slice(0, 7)}`}><ChevronLeft size={15} /></Link><Link className="btn btn-sm" aria-label="Next month" href={`${base}/attendance?month=${next.toISOString().slice(0, 7)}`}><ChevronRight size={15} /></Link></div>}>
+        actions={<div className="flex gap-1"><Link className="btn btn-sm" aria-label="Previous month" href={`${base}/attendance?tab=month&month=${prev.toISOString().slice(0, 7)}`}><ChevronLeft size={15} /></Link><Link className="btn btn-sm" aria-label="Next month" href={`${base}/attendance?tab=month&month=${next.toISOString().slice(0, 7)}`}><ChevronRight size={15} /></Link></div>}>
         {g.locked && <div className="px-5 pt-4"><Notice tone="amber">Payroll for this month is approved, so attendance is locked.</Notice></div>}
         <div className="overflow-x-auto p-4"><table className="text-[11.5px] border-separate border-spacing-[2px]">
           <thead><tr><th className="text-left font-semibold text-ink-2 pr-3 sticky left-0 bg-surface">Employee</th>{days.map((d) => { const wd = new Date(`${d}T00:00:00Z`).getUTCDay(); return <th key={d} title={hol.get(d)} className={cx("w-7 text-center font-medium", WEEKEND.includes(wd) || hol.has(d) ? "text-ink-3" : "text-ink-2")}>{Number(d.slice(8))}</th>; })}<th className="pl-2 text-right text-ink-2">OT h</th></tr></thead>
@@ -69,13 +90,13 @@ export default async function Attendance({ params, searchParams }: { params: Pro
           })}</tbody>
         </table></div>
       </Card>}
-      {recordable.length > 0 && !g.locked && <div className="mt-6"><Card title="Record or correct attendance" description="For managers and HR. Saving again for the same person and day replaces the earlier entry; every change is recorded in the audit log.">
+      {tab === "month" && recordable.length > 0 && !g.locked && <div className="mt-6"><Card title="Record or correct attendance" description="For managers and HR. Saving again for the same person and day replaces the earlier entry; every change is recorded in the audit log.">
         <GenericForm idPrefix="att" cols={3} resetOnSuccess action={setAttendanceAction.bind(null, ctx.org.slug)} submit="Save attendance" fields={[
           { name: "employeeId", label: "Employee", type: "select", options: [{ value: "", label: "Choose…" }, ...recordable.filter((e) => e.id !== me.me?.id || ctx.permissions.has("attendance.manage")).map((e) => ({ value: e.id, label: `${e.name} (${e.no})` }))] },
           { name: "workDate", label: "Date", type: "date", defaultValue: me.today },
           { name: "status", label: "Status", type: "select", options: Object.entries(ATTENDANCE_LABEL).map(([v, l]) => ({ value: v, label: l })) },
           { name: "checkIn", label: "Check in (24h)", placeholder: "08:00" }, { name: "checkOut", label: "Check out (24h)", placeholder: "17:00" },
-          { name: "overtimeHours", label: "Overtime hours", placeholder: "0" },
+          { name: "overtimeHours", label: "Overtime hours", placeholder: "Leave empty to calculate", hint: "Empty: worked out from the times and the office's overtime rules." },
           { name: "overtimeHoliday", label: "Overtime on a Friday or public holiday (paid at the holiday rate)", type: "checkbox" },
           { name: "note", label: "Note", placeholder: "e.g. Doctor's appointment", full: true },
         ]} />
@@ -83,4 +104,78 @@ export default async function Attendance({ params, searchParams }: { params: Pro
       {!me.me && others.length === 0 && <Card><EmptyState title="Nothing to show">Ask HR to link your user account to your employee record to check in and out.</EmptyState></Card>}
     </>
   );
+
+  async function Summary() {
+    const sm = await attendanceSummary(ctx, sp.month ?? "");
+    const cur = new Date(`${sm.start}T00:00:00Z`);
+    const shift = (n: number) => new Date(Date.UTC(cur.getUTCFullYear(), cur.getUTCMonth() + n, 1)).toISOString().slice(0, 7);
+    const h = (v: number) => (v ? hhmm(v) : "—");
+    const z = (v: number) => (v ? String(Math.round(v * 100) / 100) : "—");
+    const file = (f: string) => `/api/orgs/${ctx.org.slug}/attendance/summary?month=${sm.month}&format=${f}`;
+    return (
+      <Card pad={false} title={`Summary · ${new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric", timeZone: "UTC" }).format(cur)}`}
+        description={`Office hours ${sm.rules.workStart}–${sm.rules.workEnd} · late after ${sm.rules.lateAfterMinutes} min · overtime after ${Number(sm.rules.overtimeAfterHours)} h worked. Counts working days up to today.`}
+        actions={<div className="flex flex-wrap gap-1.5">
+          <Link className="btn btn-sm" aria-label="Previous month" href={`${base}/attendance?tab=summary&month=${shift(-1)}`}><ChevronLeft size={15} /></Link>
+          <Link className="btn btn-sm" aria-label="Next month" href={`${base}/attendance?tab=summary&month=${shift(1)}`}><ChevronRight size={15} /></Link>
+          {sm.rows.length > 0 && <><a className="btn btn-sm" href={file("xlsx")}><FileSpreadsheet size={14} /> Excel</a><a className="btn btn-sm" href={file("pdf")} target="_blank" rel="noopener"><FileText size={14} /> PDF on letterhead</a></>}
+        </div>}>
+        {sm.rows.length === 0 ? <div className="p-5"><EmptyState title="Nobody to show" /></div> : (
+          <div className="overflow-x-auto"><table className="table text-[12.5px]"><thead><tr>
+            <th>Employee</th><th className="text-right" title="Working days so far">Days</th><th className="text-right">Present</th><th className="text-right">Late</th><th className="text-right">Absent</th><th className="text-right">Leave</th>
+            <th className="text-right" title="Working days with no attendance and no leave">No record</th><th className="text-right">Worked</th><th className="text-right">Left early</th><th className="text-right" title="Checked in but never checked out">No out</th>
+            <th className="text-right">OT h</th><th className="text-right" title="Friday and public holiday overtime">Holiday OT</th></tr></thead>
+            <tbody>{sm.rows.map((r) => (
+              <tr key={r.employeeId}>
+                <td className="whitespace-nowrap"><Link className="link font-medium" href={`${base}/employees/${r.employeeId}`}>{r.name}</Link><div className="text-[11px] text-ink-3">{r.no}{r.department ? ` · ${r.department}` : ""}</div></td>
+                <td className="text-right num">{r.workingDays}</td>
+                <td className="text-right num">{r.present}{r.halfDays ? <span className="text-ink-3"> +{r.halfDays}½</span> : ""}</td>
+                <td className={cx("text-right num", r.late > 0 && "text-warning")}>{r.late ? <span className="whitespace-nowrap">{r.late} <span className="text-[11px]">({hhmm(r.lateMinutes)})</span></span> : "—"}</td>
+                <td className={cx("text-right num", r.absent > 0 && "text-danger")}>{z(r.absent)}</td>
+                <td className="text-right num">{z(r.leaveDays)}</td>
+                <td className={cx("text-right num", r.notRecorded > 0 && "text-danger")}>{z(r.notRecorded)}</td>
+                <td className="text-right num">{h(r.workedMinutes)}</td>
+                <td className="text-right num">{h(r.earlyLeaveMinutes)}</td>
+                <td className={cx("text-right num", r.missingCheckout > 0 && "text-warning")}>{z(r.missingCheckout)}</td>
+                <td className="text-right num font-medium">{z(r.overtime)}</td>
+                <td className="text-right num font-medium">{z(r.holidayOvertime)}</td>
+              </tr>))}</tbody></table></div>
+        )}
+      </Card>
+    );
+  }
+
+  function AmTable({ rows, decide }: { rows: AmendmentRow[]; decide: boolean }) {
+    if (!rows.length) return <div className="p-5"><EmptyState icon={<Clock size={20} />} title={decide ? "No corrections waiting" : "No corrections yet"} /></div>;
+    const t = (v: string | null | undefined) => v?.slice(0, 5) ?? "—";
+    return (
+      <div className="overflow-x-auto"><table className="table"><thead><tr>{decide && <th>Employee</th>}<th>Date</th><th>Check-in</th><th>Check-out</th><th>Reason</th><th>Status</th><th></th></tr></thead>
+        <tbody>{rows.map((a) => (
+          <tr key={a.id} className="align-top">
+            {decide && <td><Link className="link font-medium" href={`${base}/employees/${a.employeeId}`}>{a.employee}</Link><div className="text-[11px] text-ink-3">{a.employeeNo}</div></td>}
+            <td>{formatDate(a.workDate, tz)}</td>
+            <td className="num">{a.checkIn ? <><s className="text-ink-3 mr-1">{t(a.previous?.checkIn)}</s><b>{t(a.checkIn)}</b></> : <span className="text-ink-3">{t(a.previous?.checkIn)}</span>}</td>
+            <td className="num">{a.checkOut ? <><s className="text-ink-3 mr-1">{t(a.previous?.checkOut)}</s><b>{t(a.checkOut)}</b></> : <span className="text-ink-3">{t(a.previous?.checkOut)}</span>}</td>
+            <td className="max-w-xs text-[13px]">{a.reason}</td>
+            <td><StatusBadge status={a.status === "approved" ? "approved" : a.status === "pending" ? "pending" : a.status === "rejected" ? "rejected" : "cancelled"} label={AMENDMENT_STATUS_LABEL[a.status]} />
+              {a.decidedBy && <div className="text-[11.5px] text-ink-3 mt-1">by {a.decidedBy}</div>}{a.decisionNote && <div className="text-[11.5px] text-ink-3">{a.decisionNote}</div>}</td>
+            <td className="min-w-[200px]">
+              {a.canDecide && <div className="space-y-2">
+                <GenericForm idPrefix={`aa-${a.id.slice(0, 6)}`} cols={1} action={decideAmendmentAction.bind(null, ctx.org.slug, a.id)} submit="Approve" fields={[{ name: "decision", type: "hidden", value: "approve" }]} />
+                <details><summary className="cursor-pointer text-[12.5px] link">Reject…</summary><div className="mt-2"><GenericForm idPrefix={`ar-${a.id.slice(0, 6)}`} cols={1} danger action={decideAmendmentAction.bind(null, ctx.org.slug, a.id)} submit="Reject" fields={[{ name: "decision", type: "hidden", value: "reject" }, { name: "note", label: "Reason" }]} /></div></details>
+              </div>}
+              {a.canCancel && !a.canDecide && <ActionButton label="Cancel" confirm="Cancel this correction?" action={cancelAmendmentAction.bind(null, ctx.org.slug, a.id)} />}
+            </td>
+          </tr>))}</tbody></table></div>
+    );
+  }
+
+  function Corrections() {
+    return (
+      <div className="space-y-6">
+        {others.length > 0 && <Card pad={false} title="Waiting for your approval" description="Approving applies the new times, re-marks late arrival and recalculates overtime. You never approve your own."><AmTable rows={waiting} decide /></Card>}
+        {me.me && <Card pad={false} title="My corrections"><AmTable rows={mineAm} decide={false} /></Card>}
+      </div>
+    );
+  }
 }

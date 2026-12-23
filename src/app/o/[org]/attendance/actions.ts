@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { act } from "@/lib/actions";
 import { formToObject } from "@/lib/validation";
 import { loadOrgContext } from "@/modules/access/context";
-import { addOfficeNetwork, checkIn, checkOut, removeOfficeNetwork, renewPrintedQr, saveCheckinRules, setAttendance } from "@/modules/attendance/service";
+import { addOfficeNetwork, cancelAmendment, checkIn, checkOut, decideAmendment, removeOfficeNetwork, renewPrintedQr, requestAmendment, saveCheckinRules, saveOfficeHours, setAttendance } from "@/modules/attendance/service";
 import type { ActionResult } from "@/ui/forms";
 
 const rv = (slug: string) => { revalidatePath(`/o/${slug}/attendance`); revalidatePath(`/o/${slug}`); };
@@ -28,4 +28,16 @@ export async function removeNetworkAction(slug: string, ip: string): Promise<Act
 }
 export async function renewQrAction(slug: string): Promise<ActionResult> {
   return act(async () => { await renewPrintedQr(await loadOrgContext(slug)); rs(slug); return "New printed code made. Print it and replace the old poster."; });
+}
+export async function officeHoursAction(slug: string, _p: ActionResult, fd: FormData) {
+  return act(async () => { await saveOfficeHours(await loadOrgContext(slug), formToObject(fd)); rs(slug); return "Office hours and overtime rules saved."; });
+}
+export async function requestAmendmentAction(slug: string, _p: ActionResult, fd: FormData) {
+  return act(async () => { await requestAmendment(await loadOrgContext(slug), formToObject(fd)); rv(slug); return "Correction sent for approval."; });
+}
+export async function decideAmendmentAction(slug: string, id: string, _p: ActionResult, fd: FormData) {
+  return act(async () => { const o = formToObject(fd); await decideAmendment(await loadOrgContext(slug), id, o); rv(slug); return o.decision === "approve" ? "Approved and applied." : "Rejected."; });
+}
+export async function cancelAmendmentAction(slug: string, id: string): Promise<ActionResult> {
+  return act(async () => { await cancelAmendment(await loadOrgContext(slug), id); rv(slug); return "Cancelled."; });
 }

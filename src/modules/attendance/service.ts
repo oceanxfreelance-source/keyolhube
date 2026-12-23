@@ -2,7 +2,7 @@
 // monthly grid for managers and HR. Records feed payroll (overtime and unexplained absences).
 // Anyone with attendance.manage can record for anyone; a manager can record for their direct
 // reports; an employee can only check themselves in and out.
-import { and, asc, eq, gte, inArray, lte, ne } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, lte, ne } from "drizzle-orm";
 import { z } from "zod";
 import { schema, withTenant, type Tx } from "@/db";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
@@ -15,6 +15,7 @@ import { WEEKEND } from "@/modules/hr/days";
 import { DEFAULT_RATES, monthBounds } from "@/modules/payroll/calc";
 import { seal, unseal } from "@/lib/sealed";
 import { requireFeature, requireWrite } from "@/modules/access/guards";
+import { dayFigures, type HoursRules } from "./rules";
 import { networkKey, newQrSecret, onOfficeNetwork, printedCode, rotatingCode, verifyCode } from "./proof";
 
 const A = schema.attendanceRecords;
@@ -23,13 +24,13 @@ export type AttendanceStatus = keyof typeof ATTENDANCE_LABEL;
 
 export async function payrollSettingsTx(tx: Tx) {
   const [s] = await tx.select().from(schema.payrollSettings);
-  return s ?? { ...DEFAULT_RATES, workStart: "08:00:00", lateAfterMinutes: 15, checkinMethod: "wifi_or_qr" as const, officeNetworks: [] as { ip: string; label: string }[], qrSecretEnc: null, qrAllowPrinted: false, qrPrintedVersion: 1, autoPrepareDay: null as number | null, autoPrepareUser: null as string | null };
+  return s ?? { ...DEFAULT_RATES, workStart: "08:00:00", lateAfterMinutes: 15, checkinMethod: "wifi_or_qr" as const, officeNetworks: [] as { ip: string; label: string }[], qrSecretEnc: null, qrAllowPrinted: false, qrPrintedVersion: 1, autoPrepareDay: null as number | null, autoPrepareUser: null as string | null,
+    workEnd: "14:00:00", overtimeAfterHours: "6.00", overtimeMinMinutes: 30, overtimeRoundMinutes: 15, autoOvertime: true };
 }
 function nowIn(timeZone: string) {
   const p = new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date());
   return p.slice(0, 5);
 }
-const minutes = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
 const mayRecord = (ctx: OrgContext, a: Access, employeeId: string) => !ctx.support && (can(ctx, "attendance.manage") || a.reports.includes(employeeId));
 
 // ---------------------------------------------------------------- check-in rules
@@ -65,7 +66,7 @@ export async function getCheckinSettings(ctx: OrgContext) {
   if (!can(ctx, "attendance.manage") && !can(ctx, "settings.manage")) throw new ForbiddenError("You cannot change check-in rules.");
   return withTenant(ctx.org.id, ctx.user.id, async (tx) => {
     const s = await payrollSettingsTx(tx);
-    return { method: s.checkinMethod, networks: s.officeNetworks, allowPrinted: s.qrAllowPrinted, printedVersion: s.qrPrintedVersion, hasQr: !!s.qrSecretEnc, currentNetwork: networkKey(ctx.request.ip) };
+    return { method: s.checkinMethod, networks: s.officeNetworks, allowPrinted: s.qrAllowPrinted, printedVersion: s.qrPrintedVersion, hasQr: !!s.qrSecretEnc, currentNetwork: networkKey(ctx.request.ip), hours: hoursRules(s), autoOvertime: s.autoOvertime };
   });
 }
 function requireRules(ctx: OrgContext) {
@@ -131,6 +132,40 @@ export async function officeQrCode(ctx: OrgContext, kind: "rotating" | "printed"
   });
 }
 
+// ---------------------------------------------------------------- office hours and overtime rules
+export function hoursRules(s: Settings): HoursRules {
+  return { workStart: String(s.workStart).slice(0, 5), workEnd: String(s.workEnd).slice(0, 5), lateAfterMinutes: s.lateAfterMinutes, overtimeAfterHours: String(s.overtimeAfterHours), overtimeMinMinutes: s.overtimeMinMinutes, overtimeRoundMinutes: s.overtimeRoundMinutes };
+}
+async function isHoliday(tx: Tx, date: string) {
+  return (await tx.select({ id: schema.publicHolidays.id }).from(schema.publicHolidays).where(eq(schema.publicHolidays.holidayDate, date))).length > 0;
+}
+/** Overtime to store after a check-out or correction, unless HR entered overtime by hand. */
+function autoOvertime(s: Settings, r: { overtimeSource: "auto" | "manual"; overtimeHours: string } | undefined, f: ReturnType<typeof dayFigures>) {
+  if (!s.autoOvertime) return {};
+  if (r && r.overtimeSource === "manual" && Number(r.overtimeHours) > 0) return {};
+  return { overtimeHours: f.overtimeHours, overtimeHoliday: f.holiday, overtimeSource: "auto" as const };
+}
+const hm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "24-hour time, e.g. 08:00");
+export const officeHoursSchema = z.object({
+  workStart: hm, workEnd: hm,
+  lateAfterMinutes: z.coerce.number().int().min(0, "0 to 240").max(240, "0 to 240"),
+  overtimeAfterHours: z.string().trim().regex(/^\d{1,2}(\.\d{1,2})?$/, "Hours, e.g. 6 or 7.5").refine((v) => Number(v) >= 1 && Number(v) <= 16, "Between 1 and 16"),
+  overtimeMinMinutes: z.coerce.number().int().min(0).max(240),
+  overtimeRoundMinutes: z.coerce.number().int().refine((v) => [1, 5, 10, 15, 30, 60].includes(v), "Choose a rounding step"),
+  autoOvertime: z.union([z.literal("on"), z.literal(""), z.boolean()]).optional().transform((v) => v === true || v === "on"),
+});
+export async function saveOfficeHours(ctx: OrgContext, input: unknown) {
+  requireRules(ctx);
+  const d = parse(officeHoursSchema, input);
+  if (d.workEnd <= d.workStart) throw new ValidationError("The official end time must be after the start time.", { workEnd: "After the start" });
+  return withTenant(ctx.org.id, ctx.user.id, async (tx) => {
+    const before = await payrollSettingsTx(tx);
+    await upsertSettings(tx, ctx, d);
+    await audit(tx, { orgId: ctx.org.id, actorUserId: ctx.user.id, action: "attendance.hours_changed", subjectType: "payroll_settings", subjectId: ctx.org.id,
+      before: { ...hoursRules(before), autoOvertime: before.autoOvertime }, after: d, ...ctx.request });
+  });
+}
+
 // ---------------------------------------------------------------- self-service
 export async function myAttendanceToday(ctx: OrgContext) {
   requireFeature(ctx, "attendance");
@@ -156,7 +191,7 @@ export async function checkIn(ctx: OrgContext, code?: string | null) {
     if (existing?.checkIn) throw new ValidationError(`You already checked in at ${existing.checkIn.slice(0, 5)}.`);
     const s = await payrollSettingsTx(tx);
     const via = proveAtOffice(ctx, s, code);
-    const status: AttendanceStatus = minutes(time) > minutes(s.workStart) + s.lateAfterMinutes ? "late" : "present";
+    const status: AttendanceStatus = dayFigures(today, time, null, hoursRules(s), await isHoliday(tx, today)).late ? "late" : "present";
     const proof = { checkInMethod: via, checkInIp: ctx.request.ip };
     if (existing) await tx.update(A).set({ checkIn: time, status, source: "self", ...proof, updatedAt: new Date() }).where(eq(A.id, existing.id));
     else await tx.insert(A).values({ orgId: ctx.org.id, employeeId: a.me.id, workDate: today, status, checkIn: time, source: "self", ...proof, recordedBy: ctx.user.id });
@@ -175,8 +210,10 @@ export async function checkOut(ctx: OrgContext, code?: string | null) {
     const [r] = await tx.select().from(A).where(and(eq(A.employeeId, a.me.id), eq(A.workDate, today)));
     if (!r?.checkIn) throw new ValidationError("Check in first.");
     if (r.checkOut) throw new ValidationError(`You already checked out at ${r.checkOut.slice(0, 5)}.`);
-    const via = proveAtOffice(ctx, await payrollSettingsTx(tx), code);
-    await tx.update(A).set({ checkOut: time, checkOutMethod: via, checkOutIp: ctx.request.ip, updatedAt: new Date() }).where(eq(A.id, r.id));
+    const s = await payrollSettingsTx(tx);
+    const via = proveAtOffice(ctx, s, code);
+    const ot = autoOvertime(s, r, dayFigures(today, r.checkIn, time, hoursRules(s), await isHoliday(tx, today)));
+    await tx.update(A).set({ checkOut: time, checkOutMethod: via, checkOutIp: ctx.request.ip, ...ot, updatedAt: new Date() }).where(eq(A.id, r.id));
     await audit(tx, { orgId: ctx.org.id, actorUserId: ctx.user.id, action: "attendance.checked_out", subjectType: "employee", subjectId: a.me.id, after: { date: today, time, via }, ...ctx.request });
     return { time, via };
   });
@@ -188,14 +225,15 @@ export const attendanceSchema = z.object({
   employeeId: uuid, workDate: z.iso.date("Enter a date"),
   status: z.enum(["present", "late", "half_day", "absent", "off"]),
   checkIn: timeInput, checkOut: timeInput,
-  overtimeHours: z.string().trim().regex(/^\d{1,2}(\.\d{1,2})?$/, "Hours, e.g. 2 or 1.5").optional().transform((v) => v || "0"),
+  // Left empty: calculated from the times under the office's overtime rules.
+  overtimeHours: z.string().trim().regex(/^\d{1,2}(\.\d{1,2})?$/, "Hours, e.g. 2 or 1.5").optional().or(z.literal("")).transform((v) => v || null),
   overtimeHoliday: z.union([z.literal("on"), z.literal(""), z.boolean()]).optional().transform((v) => v === true || v === "on"),
   note: optionalText(500),
 });
 export async function setAttendance(ctx: OrgContext, input: unknown) {
   requireFeature(ctx, "attendance");
   const d = parse(attendanceSchema, input);
-  if (Number(d.overtimeHours) > 16) throw new ValidationError("Overtime above 16 hours in a day is not allowed.", { overtimeHours: "Too many hours" });
+  if (d.overtimeHours && Number(d.overtimeHours) > 16) throw new ValidationError("Overtime above 16 hours in a day is not allowed.", { overtimeHours: "Too many hours" });
   if (d.checkIn && d.checkOut && d.checkOut < d.checkIn) throw new ValidationError("Check-out is before check-in.", { checkOut: "Before check-in" });
   if (d.workDate > todayIn(ctx.org.timeZone)) throw new ValidationError("Attendance cannot be recorded for a future date.", { workDate: "In the future" });
   return withTenant(ctx.org.id, ctx.user.id, async (tx) => {
@@ -209,11 +247,16 @@ export async function setAttendance(ctx: OrgContext, input: unknown) {
       .where(and(eq(schema.payrollRuns.periodStart, `${d.workDate.slice(0, 7)}-01`), inArray(schema.payrollRuns.status, ["approved", "paid"])));
     if (locked) throw new ConflictError("Payroll for this month is approved, so its attendance is locked.");
     const [before] = await tx.select().from(A).where(and(eq(A.employeeId, d.employeeId), eq(A.workDate, d.workDate)));
-    const values = { status: d.status, checkIn: d.checkIn, checkOut: d.checkOut, overtimeHours: d.overtimeHours, overtimeHoliday: d.overtimeHoliday, note: d.note, source: "manual" as const, recordedBy: ctx.user.id, updatedAt: new Date() };
+    const st = await payrollSettingsTx(tx);
+    const f = dayFigures(d.workDate, d.checkIn, d.checkOut, hoursRules(st), await isHoliday(tx, d.workDate));
+    const ot = d.overtimeHours != null
+      ? { overtimeHours: d.overtimeHours, overtimeHoliday: d.overtimeHoliday, overtimeSource: "manual" as const }
+      : st.autoOvertime ? { overtimeHours: f.overtimeHours, overtimeHoliday: f.holiday, overtimeSource: "auto" as const } : { overtimeHours: "0", overtimeHoliday: false, overtimeSource: "manual" as const };
+    const values = { status: d.status, checkIn: d.checkIn, checkOut: d.checkOut, ...ot, note: d.note, source: "manual" as const, recordedBy: ctx.user.id, updatedAt: new Date() };
     if (before) await tx.update(A).set(values).where(eq(A.id, before.id));
     else await tx.insert(A).values({ orgId: ctx.org.id, employeeId: d.employeeId, workDate: d.workDate, ...values });
     await audit(tx, { orgId: ctx.org.id, actorUserId: ctx.user.id, action: before ? "attendance.corrected" : "attendance.recorded", subjectType: "employee", subjectId: d.employeeId,
-      before: before ? { status: before.status, checkIn: before.checkIn, checkOut: before.checkOut, overtime: before.overtimeHours } : undefined, after: { date: d.workDate, status: d.status, checkIn: d.checkIn, checkOut: d.checkOut, overtime: d.overtimeHours }, ...ctx.request });
+      before: before ? { status: before.status, checkIn: before.checkIn, checkOut: before.checkOut, overtime: before.overtimeHours } : undefined, after: { date: d.workDate, status: d.status, checkIn: d.checkIn, checkOut: d.checkOut, overtime: ot.overtimeHours, overtimeSource: ot.overtimeSource }, ...ctx.request });
   });
 }
 
@@ -258,4 +301,156 @@ export async function attendanceTotalsTx(tx: Tx, month: string) {
     out.set(r.employeeId, t);
   }
   return out;
+}
+
+// ---------------------------------------------------------------- time amendments
+const AM = schema.attendanceAmendments;
+export const AMENDMENT_STATUS_LABEL = { pending: "Waiting for approval", approved: "Approved", rejected: "Rejected", cancelled: "Cancelled" } as const;
+async function monthLocked(tx: Tx, date: string) {
+  const [locked] = await tx.select({ id: schema.payrollRuns.id }).from(schema.payrollRuns)
+    .where(and(eq(schema.payrollRuns.periodStart, `${date.slice(0, 7)}-01`), inArray(schema.payrollRuns.status, ["approved", "paid"])));
+  return !!locked;
+}
+export const amendmentSchema = z.object({
+  workDate: z.iso.date("Enter a date"), checkIn: timeInput, checkOut: timeInput,
+  reason: z.string().trim().min(3, "Say why the time needs correcting").max(500),
+});
+/** An employee asks for their own check-in or check-out time to be corrected. */
+export async function requestAmendment(ctx: OrgContext, input: unknown) {
+  requireFeature(ctx, "attendance");
+  if (ctx.support) throw new ForbiddenError("Support access is read-only.");
+  const d = parse(amendmentSchema, input);
+  if (!d.checkIn && !d.checkOut) throw new ValidationError("Enter the correct check-in time, check-out time, or both.", { checkIn: "Required" });
+  if (d.checkIn && d.checkOut && d.checkOut <= d.checkIn) throw new ValidationError("Check-out must be after check-in.", { checkOut: "After check-in" });
+  const today = todayIn(ctx.org.timeZone);
+  if (d.workDate > today) throw new ValidationError("You can only correct today or earlier.", { workDate: "In the future" });
+  const oldest = new Date(`${today}T00:00:00Z`); oldest.setUTCDate(oldest.getUTCDate() - 45);
+  if (d.workDate < oldest.toISOString().slice(0, 10)) throw new ValidationError("Corrections older than 45 days must be made by HR.", { workDate: "Too old" });
+  return withTenant(ctx.org.id, ctx.user.id, async (tx) => {
+    const a = await hrAccess(tx, ctx);
+    if (!a.me) throw new ValidationError("Your user account is not linked to an employee record.");
+    if (await monthLocked(tx, d.workDate)) throw new ConflictError("Payroll for that month is approved, so its attendance is locked. Speak to HR.");
+    const [r] = await tx.select().from(A).where(and(eq(A.employeeId, a.me.id), eq(A.workDate, d.workDate)));
+    const inT = d.checkIn ?? r?.checkIn?.slice(0, 5) ?? null, outT = d.checkOut ?? r?.checkOut?.slice(0, 5) ?? null;
+    if (inT && outT && outT <= inT) throw new ValidationError("With this change, check-out would be before check-in.", { checkOut: "Before check-in" });
+    if (!inT) throw new ValidationError("There is no check-in for that day, so include the check-in time.", { checkIn: "Required" });
+    const [pending] = await tx.select({ id: AM.id }).from(AM).where(and(eq(AM.employeeId, a.me.id), eq(AM.workDate, d.workDate), eq(AM.status, "pending")));
+    if (pending) throw new ConflictError("You already have a correction waiting for that day. Cancel it first to send a new one.");
+    const [row] = await tx.insert(AM).values({ orgId: ctx.org.id, employeeId: a.me.id, workDate: d.workDate, checkIn: d.checkIn, checkOut: d.checkOut, reason: d.reason,
+      previous: r ? { checkIn: r.checkIn, checkOut: r.checkOut, status: r.status } : null, requestedBy: ctx.user.id }).returning({ id: AM.id });
+    await audit(tx, { orgId: ctx.org.id, actorUserId: ctx.user.id, action: "attendance.amendment_requested", subjectType: "employee", subjectId: a.me.id, after: { date: d.workDate, checkIn: d.checkIn, checkOut: d.checkOut, reason: d.reason }, ...ctx.request });
+    return row!.id;
+  });
+}
+
+export async function decideAmendment(ctx: OrgContext, id: string, input: unknown) {
+  requireFeature(ctx, "attendance");
+  const d = parse(z.object({ decision: z.enum(["approve", "reject"]), note: optionalText(500) }), input);
+  if (d.decision === "reject" && !d.note) throw new ValidationError("Say why the correction is rejected.", { note: "Required" });
+  return withTenant(ctx.org.id, ctx.user.id, async (tx) => {
+    const [x] = await tx.select().from(AM).where(eq(AM.id, parse(uuid, id))).for("update");
+    if (!x) throw new NotFoundError("Correction not found.");
+    if (x.status !== "pending") throw new ConflictError("This correction has already been decided.");
+    const a = await hrAccess(tx, ctx);
+    if (a.me?.id === x.employeeId) throw new ForbiddenError("You cannot approve your own time correction.");
+    if (!mayRecord(ctx, a, x.employeeId)) throw new ForbiddenError("Only HR or the employee's manager can decide this.");
+    if (d.decision === "approve") {
+      if (await monthLocked(tx, x.workDate)) throw new ConflictError("Payroll for that month is approved, so its attendance is locked.");
+      const st = await payrollSettingsTx(tx);
+      const [r] = await tx.select().from(A).where(and(eq(A.employeeId, x.employeeId), eq(A.workDate, x.workDate)));
+      const checkIn = x.checkIn ?? r?.checkIn ?? null, checkOut = x.checkOut ?? r?.checkOut ?? null;
+      const f = dayFigures(x.workDate, checkIn?.slice(0, 5) ?? null, checkOut?.slice(0, 5) ?? null, hoursRules(st), await isHoliday(tx, x.workDate));
+      const status: AttendanceStatus = f.offDay ? (r?.status === "off" ? "off" : "present") : f.late ? "late" : "present";
+      const ot = autoOvertime(st, r, f);
+      if (r) await tx.update(A).set({ checkIn, checkOut, status, ...ot, updatedAt: new Date() }).where(eq(A.id, r.id));
+      else await tx.insert(A).values({ orgId: ctx.org.id, employeeId: x.employeeId, workDate: x.workDate, status, checkIn, checkOut, ...ot, source: "manual", note: "Time correction", recordedBy: ctx.user.id });
+    }
+    await tx.update(AM).set({ status: d.decision === "approve" ? "approved" : "rejected", decidedBy: ctx.user.id, decidedAt: new Date(), decisionNote: d.note }).where(eq(AM.id, x.id));
+    await audit(tx, { orgId: ctx.org.id, actorUserId: ctx.user.id, action: d.decision === "approve" ? "attendance.amendment_approved" : "attendance.amendment_rejected", subjectType: "employee", subjectId: x.employeeId,
+      before: x.previous ?? undefined, after: { date: x.workDate, checkIn: x.checkIn, checkOut: x.checkOut, note: d.note }, ...ctx.request });
+  });
+}
+
+export async function cancelAmendment(ctx: OrgContext, id: string) {
+  requireFeature(ctx, "attendance");
+  return withTenant(ctx.org.id, ctx.user.id, async (tx) => {
+    const [x] = await tx.select().from(AM).where(eq(AM.id, parse(uuid, id))).for("update");
+    if (!x || x.requestedBy !== ctx.user.id) throw new NotFoundError("Correction not found.");
+    if (x.status !== "pending") throw new ConflictError("Only a waiting correction can be cancelled.");
+    await tx.update(AM).set({ status: "cancelled" }).where(eq(AM.id, x.id));
+    await audit(tx, { orgId: ctx.org.id, actorUserId: ctx.user.id, action: "attendance.amendment_cancelled", subjectType: "employee", subjectId: x.employeeId, after: { date: x.workDate }, ...ctx.request });
+  });
+}
+
+export type AmendmentRow = { id: string; employeeId: string; employee: string; employeeNo: string; workDate: string; checkIn: string | null; checkOut: string | null; previous: { checkIn: string | null; checkOut: string | null } | null;
+  reason: string; status: keyof typeof AMENDMENT_STATUS_LABEL; decidedBy: string | null; decisionNote: string | null; createdAt: Date; canDecide: boolean; canCancel: boolean };
+/** Mine: my own requests. Team: requests I may decide (my reports, or everyone with attendance.manage). */
+export async function listAmendments(ctx: OrgContext, scope: "mine" | "team", status?: string): Promise<AmendmentRow[]> {
+  requireFeature(ctx, "attendance");
+  return withTenant(ctx.org.id, ctx.user.id, async (tx) => {
+    const a = await hrAccess(tx, ctx);
+    const E = schema.employees, U = schema.users;
+    let ids: string[] | null;
+    if (scope === "mine") ids = a.me ? [a.me.id] : [];
+    else ids = can(ctx, "attendance.manage") ? null : a.reports;
+    if (ids && ids.length === 0) return [];
+    const rows = await tx.select({ x: AM, name: E.fullName, no: E.employeeNo, decider: U.name }).from(AM).innerJoin(E, eq(E.id, AM.employeeId)).leftJoin(U, eq(U.id, AM.decidedBy))
+      .where(and(ids ? inArray(AM.employeeId, ids) : undefined, status ? eq(AM.status, status as AmendmentRow["status"]) : undefined)).orderBy(desc(AM.createdAt)).limit(200);
+    return rows.map(({ x, name, no, decider }) => ({ id: x.id, employeeId: x.employeeId, employee: name, employeeNo: no, workDate: x.workDate, checkIn: x.checkIn, checkOut: x.checkOut, previous: x.previous,
+      reason: x.reason, status: x.status, decidedBy: decider, decisionNote: x.decisionNote, createdAt: x.createdAt,
+      canDecide: x.status === "pending" && x.employeeId !== a.me?.id && mayRecord(ctx, a, x.employeeId), canCancel: x.status === "pending" && x.requestedBy === ctx.user.id }));
+  });
+}
+
+// ---------------------------------------------------------------- monthly summary
+export type SummaryRow = { employeeId: string; name: string; no: string; department: string | null; workingDays: number; present: number; late: number; lateMinutes: number; halfDays: number; absent: number;
+  leaveDays: number; notRecorded: number; workedMinutes: number; earlyLeaveMinutes: number; missingCheckout: number; overtime: number; holidayOvertime: number; amendments: number };
+/** Per-employee totals for a month, for everyone the user may see. Days not yet reached are not counted. */
+export async function attendanceSummary(ctx: OrgContext, month: string, departmentId?: string) {
+  requireFeature(ctx, "attendance");
+  const mm = /^\d{4}-\d{2}$/.test(month) ? month : todayIn(ctx.org.timeZone).slice(0, 7);
+  const b = monthBounds(mm), today = todayIn(ctx.org.timeZone);
+  return withTenant(ctx.org.id, ctx.user.id, async (tx) => {
+    const a = await hrAccess(tx, ctx);
+    const all = a.all || can(ctx, "attendance.manage");
+    const ids = all ? null : [...(a.me ? [a.me.id] : []), ...a.reports];
+    const st = await payrollSettingsTx(tx);
+    const rules = hoursRules(st);
+    if (ids && ids.length === 0) return { month: mm, ...b, rules, rows: [] as SummaryRow[] };
+    const E = schema.employees;
+    const emps = (await tx.select({ id: E.id, name: E.fullName, no: E.employeeNo, join: E.joinDate, left: E.terminationDate, dept: schema.departments.name }).from(E).leftJoin(schema.departments, eq(schema.departments.id, E.departmentId))
+      .where(and(ids ? inArray(E.id, ids) : undefined, departmentId ? eq(E.departmentId, departmentId) : undefined, lte(E.joinDate, b.end))).orderBy(asc(E.fullName))).filter((e) => !e.left || e.left >= b.start);
+    const empIds = emps.map((e) => e.id);
+    const holidays = new Set((await tx.select({ d: schema.publicHolidays.holidayDate }).from(schema.publicHolidays).where(and(gte(schema.publicHolidays.holidayDate, b.start), lte(schema.publicHolidays.holidayDate, b.end)))).map((h) => h.d));
+    const recs = empIds.length ? await tx.select().from(A).where(and(inArray(A.employeeId, empIds), gte(A.workDate, b.start), lte(A.workDate, b.end))) : [];
+    const L = schema.leaveRequests;
+    const leave = empIds.length ? await tx.select({ e: L.employeeId, s: L.startDate, t: L.endDate, days: L.days }).from(L).where(and(inArray(L.employeeId, empIds), eq(L.status, "approved"), lte(L.startDate, b.end), gte(L.endDate, b.start))) : [];
+    const ams = empIds.length ? await tx.select({ e: AM.employeeId }).from(AM).where(and(inArray(AM.employeeId, empIds), eq(AM.status, "approved"), gte(AM.workDate, b.start), lte(AM.workDate, b.end))) : [];
+    const last = today < b.end ? today : b.end;
+    const rows: SummaryRow[] = emps.map((e) => {
+      const from = e.join > b.start ? e.join : b.start, to = e.left && e.left < last ? e.left : last;
+      const days: string[] = [];
+      for (const d = new Date(`${from}T00:00:00Z`); d.toISOString().slice(0, 10) <= to; d.setUTCDate(d.getUTCDate() + 1)) { const k = d.toISOString().slice(0, 10); if (!WEEKEND.includes(d.getUTCDay()) && !holidays.has(k)) days.push(k); }
+      const mine = recs.filter((r) => r.employeeId === e.id);
+      const leaveDates = new Set<string>();
+      for (const l of leave.filter((x) => x.e === e.id)) for (const k of days) if (k >= l.s && k <= l.t) leaveDates.add(k);
+      const row: SummaryRow = { employeeId: e.id, name: e.name, no: e.no, department: e.dept, workingDays: days.length, present: 0, late: 0, lateMinutes: 0, halfDays: 0, absent: 0, leaveDays: leaveDates.size, notRecorded: 0,
+        workedMinutes: 0, earlyLeaveMinutes: 0, missingCheckout: 0, overtime: 0, holidayOvertime: 0, amendments: ams.filter((x) => x.e === e.id).length };
+      for (const r of mine) {
+        const f = dayFigures(r.workDate, r.checkIn?.slice(0, 5) ?? null, r.checkOut?.slice(0, 5) ?? null, rules, holidays.has(r.workDate));
+        row.workedMinutes += f.workedMinutes;
+        if (r.overtimeHoliday) row.holidayOvertime += Number(r.overtimeHours); else row.overtime += Number(r.overtimeHours);
+        if (r.status === "off") continue;
+        if (r.status === "absent") row.absent += 1;
+        else if (r.status === "half_day") row.halfDays += 1;
+        else { row.present += 1; if (r.status === "late") { row.late += 1; row.lateMinutes += f.lateMinutes; } }
+        if (!f.offDay) row.earlyLeaveMinutes += r.checkOut ? f.earlyLeaveMinutes : 0;
+        if (r.checkIn && !r.checkOut && r.workDate < today) row.missingCheckout += 1;
+      }
+      const recorded = new Set(mine.map((r) => r.workDate));
+      row.notRecorded = days.filter((k) => !recorded.has(k) && !leaveDates.has(k)).length;
+      return row;
+    });
+    return { month: mm, ...b, rules, rows };
+  });
 }

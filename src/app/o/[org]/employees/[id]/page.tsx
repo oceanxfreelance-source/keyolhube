@@ -4,14 +4,14 @@ import { orgPage } from "@/lib/page";
 import { NotFoundError } from "@/lib/errors";
 import { can } from "@/modules/access/context";
 import { attachmentsFor } from "@/modules/attachments/service";
-import { EMPLOYEE_STATUS_LABEL, EMPLOYMENT_TYPE_LABEL, employeeFormOptions, getEmployee, LEAVE_STATUS_LABEL, leaveBalances, listLeave, listLeaveTypes, todayIn } from "@/modules/hr/service";
+import { EMPLOYEE_STATUS_LABEL, EMPLOYMENT_TYPE_LABEL, employeeFormOptions, getEmployee, LEAVE_STATUS_LABEL, OVERTIME_POLICY_LABEL, leaveBalances, listLeave, listLeaveTypes, todayIn } from "@/modules/hr/service";
 import { daysUntil, serviceMonths } from "@/modules/hr/days";
 import { Attachments } from "@/ui/Attachments";
 import { ActionButton } from "@/ui/ConfirmButton";
 import { Avatar, Badge, Card, formatDate, Money, Notice, PageHeader, StatusBadge } from "@/ui/core";
 import { GenericForm } from "@/ui/GenericForm";
 import { RevealBank } from "@/ui/RevealBank";
-import { adjustLeaveAction, allowanceAction, employeeBankAction, employeeStatusAction, revealEmployeeBankAction, saveEmployeeAction, stopAllowanceAction, deductionAction, stopDeductionAction } from "../actions";
+import { adjustLeaveAction, allowanceAction, employeeBankAction, employeeStatusAction, revealEmployeeBankAction, saveEmployeeAction, stopAllowanceAction, deductionAction, stopDeductionAction, overtimeAction } from "../actions";
 import { employeeFields } from "../fields";
 
 const tone = (s: string) => (s === "active" ? "active" : s === "on_notice" ? "pending" : "cancelled");
@@ -117,6 +117,19 @@ export default async function EmployeePage({ params }: { params: Promise<{ org: 
             </div></details>}
             {salary && <details className="mt-3"><summary className="cursor-pointer text-[13px] link">{e.hasBankDetails ? "Replace bank details" : "Add bank details"}</summary><div className="mt-3">
               <GenericForm idPrefix="ebank" cols={1} resetOnSuccess action={employeeBankAction.bind(null, ctx.org.slug, e.id)} submit="Save bank details" fields={[{ name: "bankName", label: "Bank", placeholder: "e.g. Bank of Maldives" }, { name: "accountName", label: "Account name" }, { name: "accountNumber", label: "Account number" }]} />
+            </div></details>}
+          </Card>}
+          {e.basicSalary != null && <Card title="Overtime">
+            <p className="text-[13px]">{OVERTIME_POLICY_LABEL[e.overtimePolicy]}
+              {e.overtimePolicy === "custom" && <> · ×{Number(e.overtimeRateNormal)} working days, ×{Number(e.overtimeRateHoliday)} Fridays and holidays</>}
+              {e.overtimePolicy !== "none" && <span className="block text-ink-3 text-[12.5px] mt-1">Hourly base: {e.overtimeHourlyAmount ? <><Money v={e.overtimeHourlyAmount} c={ctx.org.baseCurrency} /> fixed</> : "basic salary ÷ standard monthly hours"}</span>}</p>
+            {salary && <details className="mt-3"><summary className="cursor-pointer text-[13px] link">Change overtime rate</summary><div className="mt-3">
+              <GenericForm idPrefix="eot" cols={1} action={overtimeAction.bind(null, ctx.org.slug, e.id)} submit="Save overtime" fields={[
+                { name: "policy", label: "Overtime", type: "select", defaultValue: e.overtimePolicy, options: Object.entries(OVERTIME_POLICY_LABEL).map(([value, label]) => ({ value, label })) },
+                { name: "rateNormal", label: "Own rate on working days (×)", defaultValue: e.overtimeRateNormal ? String(Number(e.overtimeRateNormal)) : "", placeholder: "e.g. 1.25", hint: "Only for own overtime rates." },
+                { name: "rateHoliday", label: "Own rate on Fridays and public holidays (×)", defaultValue: e.overtimeRateHoliday ? String(Number(e.overtimeRateHoliday)) : "", placeholder: "e.g. 1.5" },
+                { name: "hourlyAmount", label: `Fixed hourly amount (${ctx.org.baseCurrency}, optional)`, type: "money", defaultValue: e.overtimeHourlyAmount ?? "", hint: "Instead of basic salary ÷ standard hours, e.g. a fixed civil service overtime rate." },
+              ]} />
             </div></details>}
           </Card>}
           {d.reports.length > 0 && <Card title="Direct reports"><ul className="space-y-2 text-[13.5px]">{d.reports.map((r) => <li key={r.id}><Link className="link" href={`${base}/employees/${r.id}`}>{r.name}</Link>{r.jobTitle && <span className="text-ink-3"> · {r.jobTitle}</span>}</li>)}</ul></Card>}

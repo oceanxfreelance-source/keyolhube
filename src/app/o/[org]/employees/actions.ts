@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { act } from "@/lib/actions";
 import { formToObject } from "@/lib/validation";
 import { loadOrgContext } from "@/modules/access/context";
-import { addAllowance, adjustLeave, revealEmployeeBank, saveEmployee, setEmployeeBank, setEmployeeStatus, stopAllowance, addDeduction, stopDeduction } from "@/modules/hr/service";
+import { addAllowance, adjustLeave, revealEmployeeBank, saveEmployee, setEmployeeBank, setEmployeeStatus, stopAllowance, addDeduction, stopDeduction, setEmployeeOvertime } from "@/modules/hr/service";
 import type { ActionResult } from "@/ui/forms";
 
 const rv = (slug: string) => revalidatePath(`/o/${slug}/employees`, "layout");
@@ -42,4 +42,7 @@ export async function deductionAction(slug: string, id: string, _p: ActionResult
 }
 export async function stopDeductionAction(slug: string, deductionId: string): Promise<ActionResult> {
   return act(async () => { await stopDeduction(await loadOrgContext(slug), deductionId); rv(slug); return "Deduction stopped."; });
+}
+export async function overtimeAction(slug: string, id: string, _p: ActionResult, fd: FormData) {
+  return act(async () => { await setEmployeeOvertime(await loadOrgContext(slug), id, formToObject(fd)); rv(slug); return "Overtime arrangement saved. It applies from the next payroll calculation."; });
 }

@@ -1,8 +1,8 @@
 import Link from "next/link";
-import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, FileSpreadsheet } from "lucide-react";
 import { orgPage } from "@/lib/page";
 import { can } from "@/modules/access/context";
-import { LEAVE_STATUS_LABEL, leaveCalendar, leaveFormOptions, listLeave, todayIn, type LeaveRow } from "@/modules/hr/service";
+import { LEAVE_STATUS_LABEL, leaveBalanceReport, leaveCalendar, leaveFormOptions, listLeave, todayIn, type LeaveRow } from "@/modules/hr/service";
 import { WEEKEND } from "@/modules/hr/days";
 import { ActionButton } from "@/ui/ConfirmButton";
 import { Card, cx, EmptyState, formatDate, Notice, PageHeader, StatusBadge } from "@/ui/core";
@@ -70,7 +70,7 @@ export default async function Leave({ params, searchParams }: { params: Promise<
   if (!ctx.features.has("hr")) return <>{header}<Card><EmptyState title="HR is not part of your plan" /></Card></>;
   const tz = ctx.org.timeZone;
   const opts = await leaveFormOptions(ctx);
-  const tabs = [{ key: "mine", label: "My leave", show: !!opts.me }, { key: "approvals", label: "Approvals", show: opts.team }, { key: "all", label: "All leave", show: opts.all }, { key: "calendar", label: "Calendar", show: true }].filter((t) => t.show);
+  const tabs = [{ key: "mine", label: "My leave", show: !!opts.me }, { key: "approvals", label: "Approvals", show: opts.team }, { key: "all", label: "All leave", show: opts.all }, { key: "balances", label: "Balances", show: opts.all }, { key: "calendar", label: "Calendar", show: true }].filter((t) => t.show);
   const tab = tabs.find((t) => t.key === sp.tab)?.key ?? tabs[0]!.key;
   const hrRequest = can(ctx, "hr.manage") && !ctx.support;
   const year = Number(todayIn(tz).slice(0, 4));
@@ -87,8 +87,9 @@ export default async function Leave({ params, searchParams }: { params: Promise<
         <form method="get" className="flex gap-2 mb-3"><input type="hidden" name="tab" value="all" /><select name="status" defaultValue={sp.status ?? ""} className="input w-56" aria-label="Status"><option value="">Any status</option>{Object.entries(LEAVE_STATUS_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select><button className="btn">Filter</button></form>
         <Card pad={false}><LeaveTable rows={await listLeave(ctx, { scope: "all", status: sp.status })} slug={ctx.org.slug} base={base} tz={tz} showEmployee /></Card>
       </>}
+      {tab === "balances" && <Balances />}
       {tab === "calendar" && <Calendar cal={await leaveCalendar(ctx, sp.month ?? "")} base={base} tz={tz} />}
-      {hrRequest && tab !== "calendar" && <div className="mt-6"><Card title="Record leave for an employee" description="For HR: enter leave on someone's behalf, for example from a paper form.">
+      {hrRequest && tab !== "calendar" && tab !== "balances" && <div className="mt-6"><Card title="Record leave for an employee" description="For HR: enter leave on someone's behalf, for example from a paper form.">
         <GenericForm idPrefix="hrl" cols={3} resetOnSuccess action={requestLeaveAction.bind(null, ctx.org.slug)} submit="Record leave request" fields={[
           { name: "employeeId", label: "Employee", type: "select", options: [{ value: "", label: "Choose…" }, ...opts.employees.map((e) => ({ value: e.id, label: `${e.name} (${e.no})` }))] },
           { name: "leaveTypeId", label: "Leave type", type: "select", options: opts.types.map((t) => ({ value: t.id, label: t.name })) },
@@ -121,6 +122,24 @@ export default async function Leave({ params, searchParams }: { params: Promise<
           ]} />}
         </Card>
       </div>
+    );
+  }
+
+  async function Balances() {
+    const r = await leaveBalanceReport(ctx, year);
+    const shown = r.types.filter((t) => r.rows.some((e) => { const b = e.balances.find((x) => x.typeId === t.id); return b && (b.remaining != null || b.taken > 0); }));
+    return (
+      <Card pad={false} title={`Leave balances ${year}`} description="Days left for each person and leave type (taken in brackets). Pending requests are not deducted yet."
+        actions={<a className="btn btn-sm" href={`/api/orgs/${ctx.org.slug}/leave/balances?year=${year}`}><FileSpreadsheet size={14} /> Excel</a>}>
+        {r.rows.length === 0 ? <div className="p-5"><EmptyState title="No employees yet" /></div> : (
+          <div className="overflow-x-auto"><table className="table text-[12.5px]"><thead><tr><th>Employee</th>{shown.map((t) => <th key={t.id} className="text-right whitespace-nowrap">{t.name}</th>)}</tr></thead>
+            <tbody>{r.rows.map((e) => (
+              <tr key={e.id}><td><Link className="link font-medium" href={`${base}/employees/${e.id}`}>{e.name}</Link><div className="text-[11px] text-ink-3">{e.no}</div></td>
+                {shown.map((t) => { const b = e.balances.find((x) => x.typeId === t.id);
+                  return <td key={t.id} className="text-right num">{!b || !b.eligible ? <span className="text-ink-3">—</span> : <>{b.remaining == null ? "" : <b className={cx(b.remaining <= 2 && "text-warning")}>{b.remaining}</b>}{b.taken > 0 && <span className="text-ink-3"> ({b.taken})</span>}</>}</td>; })}
+              </tr>))}</tbody></table></div>
+        )}
+      </Card>
     );
   }
 }

@@ -4,19 +4,36 @@ import { MonitorSmartphone, Printer, Wifi } from "lucide-react";
 import { orgPage } from "@/lib/page";
 import { can } from "@/modules/access/context";
 import { CHECKIN_METHOD_LABEL, getCheckinSettings } from "@/modules/attendance/service";
+import { dayFigures } from "@/modules/attendance/rules";
 import { ActionButton } from "@/ui/ConfirmButton";
 import { Badge, Card, Notice } from "@/ui/core";
 import { GenericForm } from "@/ui/GenericForm";
-import { addNetworkAction, checkinRulesAction, removeNetworkAction, renewQrAction } from "../../attendance/actions";
+import { addNetworkAction, checkinRulesAction, officeHoursAction, removeNetworkAction, renewQrAction } from "../../attendance/actions";
 
 export default async function AttendanceSettings({ params }: { params: Promise<{ org: string }> }) {
   const ctx = await orgPage((await params).org);
   if (!ctx.features.has("attendance") || !(can(ctx, "attendance.manage") || can(ctx, "settings.manage"))) notFound();
   const s = await getCheckinSettings(ctx);
   const here = s.networks.find((n) => n.ip === s.currentNetwork);
+  const h = s.hours;
+  // A worked example with the saved rules, so HR can see exactly what the numbers mean.
+  const outAt = (() => { const end = Number(h.workEnd.slice(0, 2)) * 60 + Number(h.workEnd.slice(3, 5)) + 110; return `${String(Math.floor(end / 60) % 24).padStart(2, "0")}:${String(end % 60).padStart(2, "0")}`; })();
+  const ex = dayFigures("2026-12-20", h.workStart, outAt, h);
   return (
     <div className="grid lg:grid-cols-3 gap-6 items-start">
       <div className="lg:col-span-2 space-y-6">
+        <Card title="Office hours and overtime" description="Used to mark late arrival and early leave, and to work out overtime from check-in and check-out. Friday and Saturday are the weekend; every hour worked on a weekend or public holiday is overtime.">
+          <GenericForm idPrefix="oh" cols={3} action={officeHoursAction.bind(null, ctx.org.slug)} submit="Save office hours" fields={[
+            { name: "workStart", label: "Official start (24h)", defaultValue: h.workStart, placeholder: "08:00" },
+            { name: "workEnd", label: "Official end (24h)", defaultValue: h.workEnd, placeholder: "14:00" },
+            { name: "lateAfterMinutes", label: "Late after (minutes)", type: "number", defaultValue: String(h.lateAfterMinutes), hint: "Grace period after the start." },
+            { name: "overtimeAfterHours", label: "Overtime starts after (hours worked)", defaultValue: String(Number(h.overtimeAfterHours)), hint: "On a working day. E.g. 6 for 08:00–14:00, 8 for a full day." },
+            { name: "overtimeMinMinutes", label: "Minimum overtime (minutes)", type: "number", defaultValue: String(h.overtimeMinMinutes), hint: "Less than this counts as no overtime." },
+            { name: "overtimeRoundMinutes", label: "Round overtime down to", type: "select", defaultValue: String(h.overtimeRoundMinutes), options: [1, 5, 10, 15, 30, 60].map((v) => ({ value: String(v), label: v === 1 ? "The minute" : v === 60 ? "Whole hours" : `${v} minutes` })) },
+            { name: "autoOvertime", label: "Calculate overtime automatically from check-in and check-out (HR can still change it)", type: "checkbox", defaultChecked: s.autoOvertime, full: true },
+          ]} />
+          <div className="mt-4"><Notice>Example with these rules: in at {h.workStart}, out at {outAt} on a Sunday = {(ex.workedMinutes / 60).toFixed(2).replace(/\.?0+$/, "")} hours worked, <b>{Number(ex.overtimeHours)} hours overtime</b>. Overtime rates are in Settings → Payroll rules and can be changed for each employee on their record.</Notice></div>
+        </Card>
         <Card title="How staff check in" description="Staff always check in at the office. They swipe on their phone when it is on the office Wi-Fi, or scan the QR code on the office screen.">
           <GenericForm idPrefix="cr" cols={1} action={checkinRulesAction.bind(null, ctx.org.slug)} submit="Save check-in rule" fields={[
             { name: "method", label: "Check-in method", type: "select", defaultValue: s.method, options: Object.entries(CHECKIN_METHOD_LABEL).map(([value, label]) => ({ value, label })) },

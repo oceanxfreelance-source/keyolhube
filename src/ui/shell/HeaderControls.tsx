@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { Bell, Check, ChevronDown, CircleHelp, LogOut, Moon, Plus, Search, Sun, UserRound } from "lucide-react";
+import { FileText, Bell, Check, ChevronDown, CircleHelp, LogOut, Moon, Plus, Search, Sun, UserRound } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
 import { Avatar, cx } from "../core";
 
@@ -83,7 +83,7 @@ export function HelpButton() {
   return <Link href="/help" className="btn btn-ghost px-2" aria-label="Help centre" title="Help centre"><CircleHelp size={17} /></Link>;
 }
 
-export function UserMenu({ name, email, roles, platform }: { name: string; email: string; roles: string; platform: boolean }) {
+export function UserMenu({ name, email, roles, platform, profileHref }: { name: string; email: string; roles: string; platform: boolean; profileHref?: string | null }) {
   const [open, setOpen] = useState(false);
   const ref = useOutside(() => setOpen(false));
   const router = useRouter();
@@ -99,6 +99,7 @@ export function UserMenu({ name, email, roles, platform }: { name: string; email
             <div className="text-[12px] text-ink-3 truncate">{email}</div>
             {roles && <div className="text-[11.5px] text-ink-2 mt-1">{roles}</div>}
           </div>
+          {profileHref && <Link role="menuitem" href={profileHref} onClick={() => setOpen(false)} className="flex items-center gap-2 px-3 py-2 hover:bg-surface-2"><FileText size={15} /> My profile and letters</Link>}
           <Link role="menuitem" href="/start" className="flex items-center gap-2 px-3 py-2 hover:bg-surface-2"><UserRound size={15} /> All organisations</Link>
           {platform && <Link role="menuitem" href="/platform" className="flex items-center gap-2 px-3 py-2 hover:bg-surface-2"><span className="size-[15px] grid place-items-center text-[10px] font-bold text-accent">OX</span> Platform administration</Link>}
           <button role="menuitem" className={cx("w-full flex items-center gap-2 px-3 py-2 hover:bg-surface-2 text-left text-danger")}

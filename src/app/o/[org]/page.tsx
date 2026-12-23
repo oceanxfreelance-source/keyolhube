@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Building, CalendarDays, CalendarRange, CheckCircle2, CheckSquare, Circle, FileWarning, ImageIcon, KeyRound, Mail, Network, Plane, ShieldCheck, UserPlus, Users, type LucideIcon } from "lucide-react";
+import { Building, CalendarDays, Clock, FileText, History, Wallet, CalendarRange, CheckCircle2, CheckSquare, Circle, FileWarning, ImageIcon, KeyRound, Mail, Network, Plane, ShieldCheck, UserPlus, Users, type LucideIcon } from "lucide-react";
 import { orgPage } from "@/lib/page";
 import { EDITION_LABEL, FEATURES } from "@/modules/access/catalog";
 import { can } from "@/modules/access/context";
@@ -98,7 +98,7 @@ export default async function Overview({ params }: { params: Promise<{ org: stri
               </ul>
             </Card>
           )}
-          <Card title="Recent activity" description="From the audit log" pad={false}
+          <Card title={can(ctx, "audit.view") ? "Recent activity" : "My recent activity"} description={can(ctx, "audit.view") ? "From the audit log" : "Things you did in OceanX HR"} pad={false}
             actions={can(ctx, "audit.view") ? <Link className="link text-[13px]" href={`${base}/audit`}>View all</Link> : undefined}>
             {s.recent.length === 0 ? <EmptyState title="No activity yet" /> : (
               <ul className="divide-y divide-line">
@@ -113,7 +113,25 @@ export default async function Overview({ params }: { params: Promise<{ org: stri
           </Card>
         </div>
         <div className="space-y-6">
-          <Card title="Your plan includes" description={upcoming.length ? "These modules are being built and will appear in the menu when ready." : undefined}>
+          {mine?.me && (
+            <Card title="Quick links" pad={false}>
+              <ul className="divide-y divide-line">
+                {([
+                  ctx.features.has("attendance") && [`${base}/attendance`, Clock, "Check in or out", "Scan the office QR or use the office Wi-Fi"],
+                  [`${base}/leave`, Plane, "Request leave", "See your balances and apply"],
+                  ctx.features.has("payroll") && [`${base}/payroll`, Wallet, "My payslips", "Download any month as PDF"],
+                  [`${base}/employees/${mine.me.id}`, FileText, "My profile and letters", "Employment letter for a job or a bank"],
+                  ctx.features.has("attendance") && [`${base}/attendance?tab=corrections`, History, "Fix a missed check-in", "Ask HR to correct your times"],
+                ] as ([string, LucideIcon, string, string] | false)[]).filter((x): x is [string, LucideIcon, string, string] => !!x).map(([href, Icon, title, hint]) => (
+                  <li key={href}><Link href={href} className="flex items-center gap-3 px-5 py-3 hover:bg-surface-2">
+                    <span className="size-9 rounded-lg bg-accent-soft text-accent grid place-items-center shrink-0"><Icon size={17} /></span>
+                    <span className="min-w-0"><span className="block text-[13.5px] font-medium">{title}</span><span className="block text-[12px] text-ink-3">{hint}</span></span>
+                  </Link></li>
+                ))}
+              </ul>
+            </Card>
+          )}
+          {can(ctx, "settings.manage") && <Card title="Your plan includes" description={upcoming.length ? "These modules are being built and will appear in the menu when ready." : undefined}>
             {upcoming.length === 0 ? <p className="text-ink-2">All modules in your plan are available.</p> : (
               <ul className="space-y-2">
                 {upcoming.map((m) => (
@@ -124,7 +142,7 @@ export default async function Overview({ params }: { params: Promise<{ org: stri
             <div className="mt-4 pt-4 border-t border-line flex flex-wrap gap-1.5">
               {[...ctx.features].slice(0, 30).map((f) => <Badge key={f} tone="blue">{FEATURES[f]}</Badge>)}
             </div>
-          </Card>
+          </Card>}
           {!s.hasLogo && can(ctx, "settings.manage") && (
             <Card><div className="flex items-center gap-3"><ImageIcon size={18} className="text-ink-3" /><span className="text-[13px]">Add your organisation logo in <Link className="link" href={`${base}/settings`}>Settings</Link>.</span></div></Card>
           )}

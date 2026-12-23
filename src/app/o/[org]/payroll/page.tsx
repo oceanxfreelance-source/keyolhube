@@ -36,9 +36,9 @@ export default async function Payroll({ params }: { params: Promise<{ org: strin
           </Card>}
           <Card title="My payslips" pad={false}>
             {mine === null ? <p className="p-5 text-[13px] text-ink-3">Your user account is not linked to an employee record, so there are no payslips to show.</p> : mine.length === 0 ? <p className="p-5 text-[13px] text-ink-3">No payslips yet. They appear here once a payroll is approved.</p> : (
-              <div className="overflow-x-auto"><table className="table"><thead><tr><th>Month</th><th className="text-right">Gross</th><th className="text-right">Deductions</th><th className="text-right">Net pay</th><th>Status</th><th></th></tr></thead>
-                <tbody>{mine.map((s) => <tr key={s.id}><td className="font-medium">{monthLabel(s.period)}</td><td className="text-right"><Money v={s.gross} /></td><td className="text-right"><Money v={s.deductions} /></td><td className="text-right font-semibold"><Money v={s.net} c={ctx.org.baseCurrency} /></td>
-                  <td><StatusBadge status={tone(s.status)} label={PAYROLL_STATUS_LABEL[s.status]} /></td><td><a className="btn btn-sm" href={`/api/orgs/${ctx.org.slug}/payslips/${s.id}`} target="_blank" rel="noopener"><Download size={14} /> PDF</a></td></tr>)}</tbody></table></div>
+              <div className="overflow-x-auto"><table className="table"><thead><tr><th>Month</th><th className="text-right max-sm:hidden">Gross</th><th className="text-right max-sm:hidden">Deductions</th><th className="text-right">Net pay</th><th className="max-sm:hidden">Status</th><th></th></tr></thead>
+                <tbody>{mine.map((s) => <tr key={s.id}><td className="font-medium">{monthLabel(s.period)}</td><td className="text-right max-sm:hidden"><Money v={s.gross} /></td><td className="text-right max-sm:hidden"><Money v={s.deductions} /></td><td className="text-right font-semibold"><Money v={s.net} c={ctx.org.baseCurrency} /></td>
+                  <td className="max-sm:hidden"><StatusBadge status={tone(s.status)} label={PAYROLL_STATUS_LABEL[s.status]} /></td><td><a className="btn btn-sm" href={`/api/orgs/${ctx.org.slug}/payslips/${s.id}`} target="_blank" rel="noopener"><Download size={14} /> PDF</a></td></tr>)}</tbody></table></div>
             )}
           </Card>
         </div>

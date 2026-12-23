@@ -131,8 +131,11 @@ export async function overviewStats(ctx: OrgContext) {
     const pendingInvites = await one(tx.select({ n: sql<number>`count(*)` }).from(schema.invitations).where(sql`accepted_at is null and revoked_at is null and expires_at > now()`));
     const departments = await one(tx.select({ n: sql<number>`count(*)` }).from(schema.departments).where(eq(schema.departments.active, true)));
     const roles = await one(tx.select({ n: sql<number>`count(*)` }).from(schema.roles));
+    // The company's activity feed is for people who may read the audit log; others see only their own actions.
+    const mayAudit = ctx.permissions.has("audit.view");
     const recent = await tx.select({ action: schema.auditLogs.action, at: schema.auditLogs.at, actor: schema.users.name, subjectType: schema.auditLogs.subjectType })
       .from(schema.auditLogs).leftJoin(schema.users, eq(schema.users.id, schema.auditLogs.actorUserId))
+      .where(mayAudit ? undefined : eq(schema.auditLogs.actorUserId, ctx.user.id))
       .orderBy(sql`${schema.auditLogs.seq} desc`).limit(8);
     const [settings] = await tx.select().from(schema.organisationSettings);
     const [org] = await tx.select({ logo: schema.organisations.logoFileId, address: schema.organisations.address }).from(schema.organisations).where(eq(schema.organisations.id, ctx.org.id));

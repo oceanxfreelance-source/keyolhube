@@ -12,7 +12,7 @@ import { requireWrite } from "@/modules/access/guards";
 
 export const createOrgSchema = z.object({
   name: text(2, 160, "Organisation name"),
-  type: z.enum(["council", "business", "sole_trader", "other"], { error: "Choose an organisation type" }),
+  type: z.enum(["council", "business", "other"], { error: "Choose an organisation type" }),
   baseCurrency: currencyCode.default("MVR"),
   timeZone: timeZone.default("Indian/Maldives"),
   country: countryCode.default("MV"),

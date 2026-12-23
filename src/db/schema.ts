@@ -926,8 +926,14 @@ export const payrollSettings = pgTable("payroll_settings", {
   standardHoursMonth: num("standard_hours_month", 6, 2).notNull(),
   workStart: text("work_start").notNull(),
   lateAfterMinutes: integer("late_after_minutes").notNull(),
+  checkinMethod: text("checkin_method").$type<CheckinMethod>().notNull().default("wifi_or_qr"),
+  officeNetworks: jsonb("office_networks").$type<{ ip: string; label: string }[]>().notNull().default([]),
+  qrSecretEnc: text("qr_secret_enc"),
+  qrAllowPrinted: boolean("qr_allow_printed").notNull().default(false),
+  qrPrintedVersion: integer("qr_printed_version").notNull().default(1),
   updatedAt: ts("updated_at").notNull().defaultNow(),
 });
+export type CheckinMethod = "wifi" | "qr" | "wifi_or_qr";
 export const attendanceRecords = pgTable("attendance_records", {
   id: uuid("id").primaryKey().defaultRandom(),
   orgId: uuid("org_id").notNull(),
@@ -940,6 +946,10 @@ export const attendanceRecords = pgTable("attendance_records", {
   overtimeHoliday: boolean("overtime_holiday").notNull().default(false),
   note: text("note"),
   source: text("source").$type<"self" | "manual">().notNull().default("manual"),
+  checkInMethod: text("check_in_method").$type<"wifi" | "qr">(),
+  checkOutMethod: text("check_out_method").$type<"wifi" | "qr">(),
+  checkInIp: text("check_in_ip"),
+  checkOutIp: text("check_out_ip"),
   recordedBy: text("recorded_by").notNull(),
   updatedAt: ts("updated_at").notNull().defaultNow(),
   createdAt: ts("created_at").notNull().defaultNow(),

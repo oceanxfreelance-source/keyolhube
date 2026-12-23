@@ -1,12 +1,12 @@
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, Clock, LogIn, LogOut } from "lucide-react";
 import { orgPage } from "@/lib/page";
-import { ATTENDANCE_LABEL, attendanceMonth, myAttendanceToday } from "@/modules/attendance/service";
+import { ATTENDANCE_LABEL, attendanceMonth, checkinOptions, myAttendanceToday } from "@/modules/attendance/service";
 import { WEEKEND } from "@/modules/hr/days";
-import { ActionButton } from "@/ui/ConfirmButton";
 import { Badge, Card, cx, EmptyState, formatDate, Notice, PageHeader } from "@/ui/core";
 import { GenericForm } from "@/ui/GenericForm";
-import { checkInAction, checkOutAction, setAttendanceAction } from "./actions";
+import { setAttendanceAction } from "./actions";
+import { CheckinSwipe } from "./CheckinCard";
 
 export const metadata = { title: "Attendance" };
 const CELL: Record<string, { t: string; c: string }> = { present: { t: "P", c: "bg-success-soft text-success" }, late: { t: "L", c: "bg-warning-soft text-warning" }, half_day: { t: "½", c: "bg-warning-soft text-warning" }, absent: { t: "A", c: "bg-danger-soft text-danger" }, off: { t: "O", c: "bg-surface-2 text-ink-3" } };
@@ -17,7 +17,7 @@ export default async function Attendance({ params, searchParams }: { params: Pro
   const header = <PageHeader title="Attendance" description="Check in and out, and keep daily attendance and overtime for payroll." crumbs={[{ label: "Overview", href: base }, { label: "Attendance" }]} />;
   if (!ctx.features.has("attendance")) return <>{header}<Card><EmptyState title="Attendance is not part of your plan" /></Card></>;
   const sp = await searchParams;
-  const [me, g] = await Promise.all([myAttendanceToday(ctx), attendanceMonth(ctx, sp.month ?? "")]);
+  const [me, g, opt] = await Promise.all([myAttendanceToday(ctx), attendanceMonth(ctx, sp.month ?? ""), checkinOptions(ctx)]);
   const tz = ctx.org.timeZone;
   const days: string[] = []; for (const d = new Date(`${g.start}T00:00:00Z`); d.toISOString().slice(0, 10) <= g.end; d.setUTCDate(d.getUTCDate() + 1)) days.push(d.toISOString().slice(0, 10));
   const hol = new Map(g.holidays.map((h) => [h.holidayDate, h.name]));
@@ -32,13 +32,12 @@ export default async function Attendance({ params, searchParams }: { params: Pro
         <Card title="Today" description={formatDate(me.today, tz)}>
           <div className="flex items-center gap-3 mb-4"><Clock size={20} className="text-accent" />
             {me.record?.checkIn ? <span className="text-[14px]">In at <b className="num">{me.record.checkIn.slice(0, 5)}</b>{me.record.checkOut ? <> · out at <b className="num">{me.record.checkOut.slice(0, 5)}</b></> : null} <Badge tone={me.record.status === "late" ? "amber" : "green"}>{ATTENDANCE_LABEL[me.record.status]}</Badge></span> : <span className="text-[14px] text-ink-2">Not checked in yet</span>}</div>
-          {ctx.support ? <Notice>Support access is read-only.</Notice> : !me.record?.checkIn ? <ActionButton className="btn btn-primary w-full" label="Check in" action={checkInAction.bind(null, ctx.org.slug)} />
-            : !me.record.checkOut ? <ActionButton className="btn w-full" label="Check out" action={checkOutAction.bind(null, ctx.org.slug)} /> : <p className="text-[13px] text-ink-3">Done for today.</p>}
+          {ctx.support ? <Notice>Support access is read-only.</Notice> : <CheckinSwipe slug={ctx.org.slug} record={me.record} onWifi={opt.onWifi} needsQr={opt.needsQr} method={opt.method} />}
         </Card>
         <Card title="My last two weeks" className="md:col-span-2" pad={false}>
           {me.recent.length === 0 ? <p className="p-5 text-[13px] text-ink-3">No attendance recorded yet.</p> : (
             <div className="overflow-x-auto"><table className="table"><thead><tr><th>Date</th><th>Status</th><th><LogIn size={13} className="inline" /> In</th><th><LogOut size={13} className="inline" /> Out</th><th className="text-right">Overtime</th></tr></thead>
-              <tbody>{[...me.recent].reverse().map((r) => <tr key={r.id}><td>{formatDate(r.workDate, tz)}</td><td>{ATTENDANCE_LABEL[r.status]}</td><td className="num">{r.checkIn?.slice(0, 5) ?? "—"}</td><td className="num">{r.checkOut?.slice(0, 5) ?? "—"}</td><td className="text-right num">{Number(r.overtimeHours) || "—"}</td></tr>)}</tbody></table></div>
+              <tbody>{[...me.recent].reverse().map((r) => <tr key={r.id}><td>{formatDate(r.workDate, tz)}</td><td>{ATTENDANCE_LABEL[r.status]}</td><td className="num">{r.checkIn?.slice(0, 5) ?? "—"}{r.checkInMethod && <span className="ml-1.5 text-[11px] text-ink-3">{r.checkInMethod === "wifi" ? "Wi-Fi" : "QR"}</span>}</td><td className="num">{r.checkOut?.slice(0, 5) ?? "—"}</td><td className="text-right num">{Number(r.overtimeHours) || "—"}</td></tr>)}</tbody></table></div>
           )}
         </Card>
       </div>}

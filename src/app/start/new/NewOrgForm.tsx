@@ -1,12 +1,11 @@
 "use client";
 import { useState } from "react";
-import { Building, Building2, Landmark, UserRound } from "lucide-react";
+import { Building, Building2, Landmark } from "lucide-react";
 import { ActionForm, fieldError, SubmitButton, type ActionResult } from "@/ui/forms";
 import { cx, Field } from "@/ui/core";
 
 const TYPES = [
   { v: "business", label: "Private company", icon: Building2, text: "Resorts, hotels, offices, construction. Employees, leave, attendance, payroll and pension for teams of any size." },
-  { v: "sole_trader", label: "Sole proprietorship", icon: UserRound, text: "Small and family businesses with a few staff. Everything a company gets, without the extra approval steps." },
   { v: "council", label: "Council", icon: Landmark, text: "Island and atoll councils. Staff records, leave, attendance and payroll for council employees." },
   { v: "other", label: "Other organisation", icon: Building, text: "NGOs, schools and others. The same HR tools, set up for your organisation." },
 ] as const;

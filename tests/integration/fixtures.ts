@@ -10,7 +10,7 @@ export async function join(org: Org, owner: SessionUser, user: SessionUser, role
   await acceptInvitation(user, link.split("/invite/")[1]!);
 }
 /** An organisation with an owner, an HR manager, a payroll officer, a department head, a manager and two employees. */
-export async function setup(type: "council" | "business" | "sole_trader") {
+export async function setup(type: "council" | "business") {
   const owner = await makeUser(`${type} owner`), emp = await makeUser(`${type} emp`), outsider = await makeUser(`${type} outsider`), boss = await makeUser(`${type} boss`);
   const hr = await makeUser(`${type} hr`), payroll = await makeUser(`${type} payroll`), manager = await makeUser(`${type} manager`);
   const org = await makeOrg(owner, type);

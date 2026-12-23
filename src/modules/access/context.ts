@@ -73,7 +73,7 @@ export function filterByFeatures(perms: Iterable<string>, features: Set<FeatureK
 export const loadOrgContext = cache(async (slug: string): Promise<OrgContext> => {
   const user = await requireUser();
   const h = await headers();
-  return resolveOrgContext(slug, user, { ip: h.get("x-forwarded-for")?.split(",")[0]?.trim() ?? null, userAgent: h.get("user-agent") });
+  return resolveOrgContext(slug, user, { ip: h.get("x-real-ip")?.trim() || h.get("x-forwarded-for")?.split(",")[0]?.trim() || null, userAgent: h.get("user-agent") });
 });
 
 /** The guard's core, without Next.js request objects (used by loadOrgContext and by tests). */

@@ -33,13 +33,14 @@ export function MonthColumns({ data, currency, label }: { data: { month: string;
 }
 
 /** Horizontal bars with the label and value as text: readable without colour. */
-export function BarList({ rows, currency }: { rows: { label: string; value: string }[]; currency: string }) {
+export function BarList({ rows, currency, count }: { rows: { label: string; value: string }[]; currency: string; count?: boolean }) {
+  const show = (v: string) => (count ? String(Number(v)) : fmt(v));
   const max = Math.max(1, ...rows.map((r) => Number(r.value)));
   return (
     <ul className="space-y-2">
       {rows.map((r) => (
-        <li key={r.label} className="text-[13px]" title={`${r.label}: ${currency} ${fmt(r.value)}`}>
-          <div className="flex justify-between gap-3 mb-1"><span className="truncate">{r.label}</span><span className="num text-ink-2 whitespace-nowrap">{fmt(r.value)}</span></div>
+        <li key={r.label} className="text-[13px]" title={`${r.label}: ${count ? show(r.value) : `${currency} ${fmt(r.value)}`}`}>
+          <div className="flex justify-between gap-3 mb-1"><span className="truncate">{r.label}</span><span className="num text-ink-2 whitespace-nowrap">{show(r.value)}</span></div>
           <div className="h-2 rounded bg-surface-2"><div className="h-2 rounded bg-accent" style={{ width: `${Math.max(Number(r.value) > 0 ? 1 : 0, (Number(r.value) / max) * 100)}%` }} /></div>
         </li>
       ))}

@@ -49,7 +49,9 @@ async function reportIds(tx: Tx, me: Emp | null) {
   if (!me) return [] as string[];
   return (await tx.select({ id: E.id }).from(E).where(eq(E.managerId, me.id))).map((r) => r.id);
 }
-type Access = { all: boolean; me: Emp | null; reports: string[] };
+export type Access = { all: boolean; me: Emp | null; reports: string[] };
+/** Who the current user is in HR terms: sees everyone, their own record, and their direct reports. */
+export async function hrAccess(tx: Tx, ctx: OrgContext): Promise<Access> { return access(tx, ctx); }
 async function access(tx: Tx, ctx: OrgContext): Promise<Access> {
   const me = await myEmployeeRow(tx, ctx);
   return { all: can(ctx, "hr.view") || !!ctx.support, me, reports: await reportIds(tx, me) };

@@ -62,7 +62,7 @@ export default async function Overview({ params }: { params: Promise<{ org: stri
       {ov && ov.scopeAll && ov.total > 0 && (
         <div className="grid lg:grid-cols-3 gap-6 mb-6">
           <Card title="Headcount by department" actions={<Link className="link text-[13px]" href={`${base}/reports/headcount`}>Report</Link>}>
-            <BarList rows={ov.headcount.map((h) => ({ label: h.label, value: String(h.value) }))} currency="" />
+            <BarList rows={ov.headcount.map((h) => ({ label: h.label, value: String(h.value) }))} currency="" count />
           </Card>
           <Card title="Needs attention" description="Documents and dates in the next 60 days" className="lg:col-span-2" pad={false} actions={<Link className="link text-[13px]" href={`${base}/reports/expiring-documents`}>All</Link>}>
             {ov.alerts.length === 0 ? <EmptyState title="Nothing expiring soon" /> : (

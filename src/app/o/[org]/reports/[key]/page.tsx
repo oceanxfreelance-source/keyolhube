@@ -44,7 +44,7 @@ export default async function ReportPage({ params, searchParams }: { params: Pro
         </form>
       )}
       {result.note && <p className="text-[13px] text-ink-2 mb-4">{result.note}</p>}
-      {chart && result.rows.length > 0 && <Card title={chart.title} className="mb-4"><BarList currency={ctx.org.baseCurrency} rows={result.rows.slice(0, 10).map((r) => ({ label: String(r[chart.label]), value: String(r[chart.value] ?? "0") }))} /></Card>}
+      {chart && result.rows.length > 0 && <Card title={chart.title} className="mb-4"><BarList currency={ctx.org.baseCurrency} count={def.key === "headcount"} rows={result.rows.slice(0, 10).map((r) => ({ label: String(r[chart.label]), value: String(r[chart.value] ?? "0") }))} /></Card>}
       <Card pad={false}>
         {result.rows.length === 0 ? <EmptyState title="No data for this selection" /> : (
           <div className="overflow-x-auto"><table className="table">

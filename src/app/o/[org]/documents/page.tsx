@@ -8,7 +8,7 @@ import { Attachments } from "@/ui/Attachments";
 import { Card, EmptyState, formatDate, PageHeader } from "@/ui/core";
 
 export const metadata = { title: "Documents" };
-const LINK: Record<string, string> = { supplier: "suppliers", purchase_request: "requests", rfq: "procurement/rfq", purchase_order: "purchase-orders", invoice: "invoices", asset: "assets" };
+const LINK: Record<string, string> = { employee: "employees" };
 
 export default async function Documents({ params, searchParams }: { params: Promise<{ org: string }>; searchParams: Promise<{ q?: string }> }) {
   const ctx = await orgPage((await params).org);

@@ -37,7 +37,7 @@ export default async function PlatformOrg({ params }: { params: Promise<{ id: st
               ))}</tbody></table>
           )}
         </Card>
-        <Card title="Feature overrides" description="Exceptions to the plan for this organisation. Edition rules always apply: VIYA features never for non-councils, purchase orders and invoices never for councils." className="lg:col-span-2" pad={false}>
+        <Card title="Feature overrides" description="Exceptions to the plan for this organisation." className="lg:col-span-2" pad={false}>
           <table className="table"><thead><tr><th>Feature</th><th>Current override</th><th>Change</th></tr></thead>
             <tbody>{(Object.keys(FEATURES) as FeatureKey[]).map((f) => {
               const o = overrides.find((x) => x.featureKey === f);

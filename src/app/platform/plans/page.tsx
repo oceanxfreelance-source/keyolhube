@@ -10,7 +10,7 @@ export default async function Plans() {
   return (
     <>
       <PageHeader title="Plans and features" description="What each plan includes. Prices are not set in the software; billing is arranged separately until a payment provider is chosen." />
-      <div className="mb-6"><Notice>Changes apply immediately to every organisation on the plan. Edition rules cannot be overridden: council plans never include purchase orders or invoices, business plans never include VIYA features.</Notice></div>
+      <div className="mb-6"><Notice>Changes apply immediately to every organisation on the plan.</Notice></div>
       <div className="space-y-6">
         {plans.map((p) => (
           <Card key={p.id} title={p.name} actions={<Badge tone="navy">{p.edition} edition</Badge>}>

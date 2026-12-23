@@ -28,7 +28,7 @@ export function toXlsx(title: string, r: ReportResult) {
 const safe = (s: string) => s.replace(/[^\x20-\x7E\xA0-\xFF]/g, "?");
 export async function toPdf(meta: { org: string; title: string; subtitle: string; generated: string; currency: string }, r: ReportResult) {
   const doc = await PDFDocument.create();
-  doc.setTitle(meta.title); doc.setProducer("OceanX Procure"); doc.setCreator("OceanX Procure");
+  doc.setTitle(meta.title); doc.setProducer("OceanX HR"); doc.setCreator("OceanX HR");
   const font = await doc.embedFont(StandardFonts.Helvetica), bold = await doc.embedFont(StandardFonts.HelveticaBold);
   const W = 842, H = 595, M = 36, size = 8, rowH = 14; // A4 landscape
   const widths = r.columns.map((c) => (c.kind === "text" ? 2 : 1.2));

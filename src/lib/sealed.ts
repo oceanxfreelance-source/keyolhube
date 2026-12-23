@@ -1,5 +1,5 @@
 import "server-only";
-// Encryption for sensitive fields at rest (supplier bank details). AES-256-GCM.
+// Encryption for sensitive fields at rest (employee bank details). AES-256-GCM.
 // Key: DATA_ENCRYPTION_KEY (32 bytes, base64) if set; otherwise derived from BETTER_AUTH_SECRET with HKDF.
 // Changing either secret makes previously stored values unreadable, so keep them stable.
 import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from "node:crypto";

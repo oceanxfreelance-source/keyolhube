@@ -47,7 +47,7 @@ export type OrgContext = {
 };
 
 /** Permissions available in support mode: viewing only. */
-const SUPPORT_PERMISSIONS = ["members.view", "audit.view", "budgets.view", "requests.view_all", "suppliers.view", "reports.view", "assets.view", "stock.view"];
+const SUPPORT_PERMISSIONS = ["members.view", "audit.view", "reports.view", "hr.view"];
 
 async function loadFeatures(tx: Tx, orgId: string, type: OrgType) {
   const sub = (await tx.select({ planId: schema.subscriptions.planId, status: schema.subscriptions.status }).from(schema.subscriptions).where(eq(schema.subscriptions.orgId, orgId)))[0];

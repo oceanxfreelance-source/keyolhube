@@ -6,7 +6,7 @@ import { runReport, type Cell, type Column } from "@/modules/reports/service";
 import { BarList } from "@/ui/charts";
 import { Card, EmptyState, Money, Notice, PageHeader } from "@/ui/core";
 
-const CHART: Record<string, { label: string; value: string; title: string }> = { "spend-by-department": { label: "department", value: "spent", title: "Spent, by department" }, "spend-by-supplier": { label: "supplier", value: "ordered", title: "Ordered, top 10 suppliers" }, "council-supplier-spend": { label: "supplier", value: "selected", title: "Selected quotations, top 10 suppliers" } };
+const CHART: Record<string, { label: string; value: string; title: string }> = { headcount: { label: "department", value: "total", title: "Employees by department" }, "salary-cost": { label: "department", value: "total", title: "Monthly cost by department" } };
 
 function show(c: Column, v: Cell) {
   if (v === null || v === undefined || v === "") return <span className="text-ink-3">—</span>;
@@ -38,7 +38,7 @@ export default async function ReportPage({ params, searchParams }: { params: Pro
         actions={ctx.permissions.has("reports.export") ? <div className="flex gap-2"><a className="btn btn-sm" href={exportUrl("xlsx")}>Excel</a><a className="btn btn-sm" href={exportUrl("csv")}>CSV</a><a className="btn btn-sm" href={exportUrl("pdf")} target="_blank" rel="noopener">PDF</a></div> : undefined} />
       {def.params.length > 0 && (
         <form className="card p-4 mb-4 flex flex-wrap items-end gap-3" method="get">
-          {def.params.includes("year") && <label className="text-[13px]"><span className="block text-ink-2 mb-1">Financial year</span><select name="year" defaultValue={p.year} className="input">{years.map((y) => <option key={y.id} value={y.id}>{y.label}{y.status === "open" ? " (open)" : ""}</option>)}</select></label>}
+          {def.params.includes("year") && <label className="text-[13px]"><span className="block text-ink-2 mb-1">Year</span><select name="year" defaultValue={p.year} className="input">{years.map((y) => <option key={y.id} value={y.id}>{y.label}{y.status === "open" ? " (open)" : ""}</option>)}</select></label>}
           {def.params.includes("range") && <><label className="text-[13px]"><span className="block text-ink-2 mb-1">From</span><input type="date" name="from" defaultValue={p.from} className="input" /></label><label className="text-[13px]"><span className="block text-ink-2 mb-1">To</span><input type="date" name="to" defaultValue={p.to} className="input" /></label></>}
           <button className="btn btn-primary btn-sm">Update</button>
         </form>

@@ -27,38 +27,25 @@ beforeAll(async () => {
 });
 
 describe("editions", () => {
-  it("a council gets VIYA companion features and never purchase orders or invoices", async () => {
-    const c = await ctxFor(council.slug, owner);
-    expect(c.features.has("viya_references")).toBe(true);
-    expect(c.features.has("council_finance_tracking")).toBe(true);
-    for (const f of ["purchase_orders", "invoices", "three_way_match", "payments"] as const) expect(c.features.has(f)).toBe(false);
-    expect(c.permissions.has("po.issue")).toBe(false);
-    expect(c.permissions.has("council.references")).toBe(true);
+  it("every organisation type gets the HR product", async () => {
+    for (const o of [council, company, other]) {
+      const c = await ctxFor(o.slug, owner);
+      for (const f of ["hr", "attendance", "payroll", "reports", "departments"] as const) expect(c.features.has(f)).toBe(true);
+    }
   });
-  it("a private company gets the full procurement lifecycle and never VIYA", async () => {
+  it("unknown or retired feature keys are ignored even if a plan or override lists them", async () => {
+    await ownerQuery("insert into org_feature_overrides (org_id, feature_key, enabled, reason, set_by) values ($1, 'purchase_orders', true, 'test', $2)", [company.id, owner.id]);
     const c = await ctxFor(company.slug, owner);
-    for (const f of ["purchase_orders", "invoices", "three_way_match", "payments"] as const) expect(c.features.has(f)).toBe(true);
-    for (const f of ["viya_references", "council_procurement_tracking", "council_finance_tracking"] as const) expect(c.features.has(f)).toBe(false);
-    expect(c.permissions.has("council.references")).toBe(false);
-  });
-  it("an 'other' organisation gets neither council nor business workflows by default", async () => {
-    const c = await ctxFor(other.slug, owner);
-    expect(c.features.has("purchase_orders")).toBe(false);
-    expect(c.features.has("viya_references")).toBe(false);
-    expect(c.features.has("purchase_requests")).toBe(true);
-  });
-  it("even a plan that wrongly lists VIYA cannot give it to a company (edition rules win)", async () => {
-    await ownerQuery("insert into org_feature_overrides (org_id, feature_key, enabled, reason, set_by) values ($1, 'viya_references', true, 'test', $2)", [company.id, owner.id]);
-    const c = await ctxFor(company.slug, owner);
-    expect(c.features.has("viya_references")).toBe(false);
+    expect([...c.features]).not.toContain("purchase_orders");
+    expect([...c.permissions].some((p) => p.startsWith("po."))).toBe(false);
   });
 });
 
 describe("permissions", () => {
   it("an employee only has employee permissions and cannot manage anything", async () => {
     const c = await ctxFor(company.slug, emp);
-    expect([...c.permissions]).toEqual(["requests.create"]);
-    await expect(updateSettings(c, { financialYearStartMonth: 7, financialYearStartDay: 1, budgetControlDefault: "warn", requestNumberFormat: "PR-{SEQ:4}" })).rejects.toThrow(/permission/);
+    expect([...c.permissions]).toEqual([]);
+    await expect(updateSettings(c, { financialYearStartMonth: 7, financialYearStartDay: 1 })).rejects.toThrow(/permission/);
     await expect(createRole(c, { name: "Sneaky", permissions: ["settings.manage"] })).rejects.toThrow(/permission/);
     await expect(listMembers(c)).rejects.toThrow(/permission/);
   });
@@ -100,7 +87,7 @@ describe("permissions", () => {
 describe("invitations", () => {
   it("an invitation only works for the invited email, and only once", async () => {
     const c = await ctxFor(council.slug, owner);
-    const role = (await listRoles(c)).find((r) => r.key === "finance_officer")!;
+    const role = (await listRoles(c)).find((r) => r.key === "payroll_officer")!;
     const invited = await makeUser("Finance Person");
     const stranger = await makeUser("Stranger");
     const { link } = await inviteMember(c, { email: invited.email, roleIds: [role.id] }, "http://t");
@@ -109,8 +96,8 @@ describe("invitations", () => {
     await expect(acceptInvitation(invited, token)).resolves.toBe(council.slug);
     await expect(acceptInvitation(invited, token)).rejects.toThrow(/no longer valid/);
     const fc = await ctxFor(council.slug, invited);
-    expect(fc.roles.map((r) => r.key)).toEqual(["finance_officer"]);
-    expect(fc.permissions.has("council.finance")).toBe(true);
+    expect(fc.roles.map((r) => r.key)).toEqual(["payroll_officer"]);
+    expect(fc.permissions.has("payroll.prepare")).toBe(true);
     expect(fc.permissions.has("payments.record")).toBe(false); // business-only feature
   });
   it("only an owner can invite another owner", async () => {

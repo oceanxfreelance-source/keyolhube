@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { CheckCircle2 } from "lucide-react";
 import { BrandLockup } from "../Brand";
 
-const POINTS = ["Budgets checked before money is committed", "Approvals that follow your own rules", "Every action in a tamper-evident audit log"];
+const POINTS = ["Leave, payroll and pension built for Maldivian law", "Work permit and passport expiry alerts", "Every change in a tamper-evident audit log"];
 
 export function AuthShell({ title, subtitle, children, footer }: { title: string; subtitle?: string; children: ReactNode; footer?: ReactNode }) {
   return (
@@ -12,8 +12,8 @@ export function AuthShell({ title, subtitle, children, footer }: { title: string
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 dot-grid opacity-60" />
         <Link href="/" className="relative"><BrandLockup light /></Link>
         <div className="relative">
-          <h2 className="text-white text-[40px] font-semibold tracking-[-0.025em] leading-[1.08] max-w-md">Every Purchase.<br /><span className="text-gradient">Under Control.</span></h2>
-          <p className="mt-5 max-w-md text-[15px] leading-relaxed">Budgets, purchase requests, approvals and procurement in one secure platform for councils, resorts and companies.</p>
+          <h2 className="text-white text-[40px] font-semibold tracking-[-0.025em] leading-[1.08] max-w-md">Your People.<br /><span className="text-gradient">In Good Hands.</span></h2>
+          <p className="mt-5 max-w-md text-[15px] leading-relaxed">Employees, leave, attendance and payroll in one secure HR platform for resorts, companies and councils in the Maldives.</p>
           <ul className="mt-8 space-y-3">{POINTS.map((p) => <li key={p} className="flex items-center gap-3 text-[14px]"><CheckCircle2 size={18} className="text-[#5ee0d6] shrink-0" />{p}</li>)}</ul>
         </div>
         <svg aria-hidden="true" viewBox="0 0 800 120" className="pointer-events-none absolute bottom-0 left-0 w-full opacity-25" preserveAspectRatio="none"><path d="M0 60 C 150 10, 250 110, 400 60 S 650 10, 800 60 V120 H0Z" fill="#11b5a8" /><path d="M0 80 C 160 40, 260 120, 420 80 S 660 40, 800 80 V120 H0Z" fill="#2f7bff" opacity=".6" /></svg>

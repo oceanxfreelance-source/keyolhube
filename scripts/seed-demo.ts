@@ -47,13 +47,13 @@ async function org(type: "council" | "business", name: string, ownerUser: { id: 
 const admin = await user("Demo Administrator", "admin@demo.oceanx.example");
 await org("council", "Demo Island Council", admin,
   [["ADM", "Administration"], ["FIN", "Finance"], ["PW", "Public Works"], ["COM", "Community Services"]],
-  [["Aishath Demo", "council.finance@demo.oceanx.example", "finance_officer", "FIN"], ["Ibrahim Demo", "council.procurement@demo.oceanx.example", "procurement_officer", "ADM"],
+  [["Aishath Demo", "council.hr@demo.oceanx.example", "hr_manager", "ADM"], ["Ibrahim Demo", "council.payroll@demo.oceanx.example", "payroll_officer", "FIN"],
    ["Mariyam Demo", "council.staff@demo.oceanx.example", "employee", "COM"], ["Hassan Demo", "council.head@demo.oceanx.example", "department_head", "PW"]]);
 await org("business", "Demo Lagoon Resort Pvt Ltd", admin,
   [["FO", "Front Office"], ["FB", "Food & Beverage"], ["ENG", "Engineering"], ["FIN", "Finance"], ["HK", "Housekeeping"]],
-  [["Ahmed Demo", "resort.procurement@demo.oceanx.example", "procurement_officer", "FIN"], ["Fathimath Demo", "resort.finance@demo.oceanx.example", "finance_officer", "FIN"],
+  [["Ahmed Demo", "resort.hr@demo.oceanx.example", "hr_manager", "FIN"], ["Fathimath Demo", "resort.payroll@demo.oceanx.example", "payroll_officer", "FIN"],
    ["Ali Demo", "resort.engineering@demo.oceanx.example", "department_head", "ENG"], ["Nasreena Demo", "resort.staff@demo.oceanx.example", "employee", "FB"],
-   ["Yoosuf Demo", "resort.store@demo.oceanx.example", "receiving_officer", "ENG"]]);
+   ["Yoosuf Demo", "resort.gm@demo.oceanx.example", "manager", "FO"]]);
 await owner.end();
 console.log(`\nDemo accounts (all use the same password): admin@demo.oceanx.example and the staff above.\nPassword: ${password}`);
 process.exit(0);

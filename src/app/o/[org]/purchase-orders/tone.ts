@@ -1,1 +1,0 @@
-export const poTone = (s: string) => (s === "issued" || s === "received" || s === "approved" ? "approved" : s === "pending_approval" || s === "partially_received" ? "pending" : s === "cancelled" || s === "closed" ? "cancelled" : "draft");

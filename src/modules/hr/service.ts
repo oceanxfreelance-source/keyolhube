@@ -100,7 +100,7 @@ export const employeeSchema = z.object({
   joinDate: z.iso.date("Enter the date they joined"),
   probationEnd: optDate, contractEnd: optDate,
   basicSalary: z.union([z.literal(""), moneyInput]).optional(),
-  pensionEnrolled: z.union([z.literal("on"), z.literal("true"), z.boolean()]).optional().transform((v) => v === true || v === "on" || v === "true"),
+  pensionEnrolled: z.union([z.literal("on"), z.literal("true"), z.literal(""), z.literal("false"), z.boolean()]).optional().transform((v) => v === true || v === "on" || v === "true"),
 });
 
 export async function listEmployees(ctx: OrgContext, f: { q?: string; departmentId?: string; status?: string } = {}) {

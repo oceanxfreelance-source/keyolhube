@@ -19,7 +19,7 @@ export default async function Departments({ params, searchParams }: { params: Pr
   const base = `/o/${ctx.org.slug}`;
   return (
     <>
-      <PageHeader title="Departments" description="Your organisation's structure. Departments are used for budgets, purchase requests and department-head approvals." crumbs={[{ label: "Overview", href: base }, { label: "Departments" }]} />
+      <PageHeader title="Departments" description="Your organisation's structure. Departments group your employees for reports, headcount and payroll." crumbs={[{ label: "Overview", href: base }, { label: "Departments" }]} />
       <div className="grid lg:grid-cols-3 gap-6 items-start">
         <Card className="lg:col-span-2" pad={false} title={`${depts.length} department${depts.length === 1 ? "" : "s"}`}>
           {depts.length === 0 ? (

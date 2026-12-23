@@ -17,7 +17,7 @@ export default async function Invite({ params }: { params: Promise<{ token: stri
   }
   const next = `/invite/${token}`;
   return (
-    <AuthShell title={`Join ${inv.org_name}`} subtitle={`You have been invited to OceanX Procure as ${inv.email}.`}>
+    <AuthShell title={`Join ${inv.org_name}`} subtitle={`You have been invited to OceanX HR as ${inv.email}.`}>
       {!user ? (
         <div className="space-y-3">
           <Link className="btn btn-primary w-full h-10" href={`/sign-up?email=${encodeURIComponent(inv.email)}&next=${encodeURIComponent(next)}`}>Create an account</Link>

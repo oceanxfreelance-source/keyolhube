@@ -1,4 +1,4 @@
-// OceanX Procure brand mark: a wave over a checkmark, on an ocean gradient.
+// OceanX HR brand mark: a wave over a checkmark, on an ocean gradient.
 import { useId } from "react";
 
 export function BrandMark({ size = 32, className }: { size?: number; className?: string }) {
@@ -20,7 +20,7 @@ export function BrandLockup({ light = false, sub }: { light?: boolean; sub?: str
     <span className="flex items-center gap-2.5">
       <BrandMark size={32} />
       <span className="leading-tight">
-        <span className={`block font-semibold tracking-tight text-[15px] ${light ? "text-white" : "text-ink"}`}>OceanX <span className={light ? "text-[#7fd9d1]" : "text-teal"}>Procure</span></span>
+        <span className={`block font-semibold tracking-tight text-[15px] ${light ? "text-white" : "text-ink"}`}>OceanX <span className={light ? "text-[#7fd9d1]" : "text-teal"}>HR</span></span>
         {sub && <span className={`block text-[10.5px] uppercase tracking-[.12em] ${light ? "text-white/55" : "text-ink-3"}`}>{sub}</span>}
       </span>
     </span>

@@ -14,7 +14,7 @@ export default async function Reports({ params }: { params: Promise<{ org: strin
   const list = availableReports(ctx);
   return (
     <>
-      <PageHeader title="Reports & analytics" description="Live figures from your budgets, requests, orders and payments. Export to Excel, CSV or PDF." crumbs={[{ label: "Overview", href: base }, { label: "Reports" }]} />
+      <PageHeader title="Reports" description="Live figures from your employee, leave and pay records. Export to Excel, CSV or PDF." crumbs={[{ label: "Overview", href: base }, { label: "Reports" }]} />
       {list.length === 0 ? <Card><EmptyState icon={<BarChart3 size={20} />} title="No reports available to your role" /></Card> : (
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {list.map((r) => (

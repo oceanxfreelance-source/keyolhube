@@ -10,7 +10,7 @@ import { Attachments } from "@/ui/Attachments";
 import { ActionButton } from "@/ui/ConfirmButton";
 import { Avatar, Badge, Card, formatDate, Money, Notice, PageHeader, StatusBadge } from "@/ui/core";
 import { GenericForm } from "@/ui/GenericForm";
-import { RevealBank } from "../../suppliers/[id]/Reveal";
+import { RevealBank } from "@/ui/RevealBank";
 import { adjustLeaveAction, allowanceAction, employeeBankAction, employeeStatusAction, revealEmployeeBankAction, saveEmployeeAction, stopAllowanceAction } from "../actions";
 import { employeeFields } from "../fields";
 

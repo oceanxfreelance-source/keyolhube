@@ -2,7 +2,7 @@
 import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { schema, withTenant, withUser, type Tx } from "@/db";
-import { ConflictError, ForbiddenError, ValidationError } from "@/lib/errors";
+import { ConflictError, ForbiddenError } from "@/lib/errors";
 import { countryCode, currencyCode, optionalText, parse, text, timeZone } from "@/lib/validation";
 import { audit, diff } from "@/modules/audit/audit";
 import { seedLeaveTypes } from "@/modules/hr/service";
@@ -92,10 +92,8 @@ export async function updateProfile(ctx: OrgContext, input: unknown) {
 export const settingsSchema = z.object({
   financialYearStartMonth: z.coerce.number().int().min(1).max(12),
   financialYearStartDay: z.coerce.number().int().min(1).max(28),
-  allowSelfApproval: z.preprocess((v) => v === "on" || v === "true" || v === true, z.boolean()),
-  budgetControlDefault: z.enum(["warn", "block"]),
-  requestNumberFormat: z.string().trim().min(3).max(40).refine((v) => v.includes("{SEQ"), "The format must contain {SEQ:n}"),
-  /** Only sent for non-council organisations; left out means "unchanged". */
+  allowSelfApproval: z.preprocess((v) => v === "on" || v === "true" || v === true, z.boolean()).optional(),
+  /** Payroll approval; left out means "unchanged". */
   approvals: z.enum(["required", "off"]).optional(),
 });
 
@@ -112,9 +110,8 @@ export async function updateSettings(ctx: OrgContext, input: unknown) {
   const { approvals, ...rest } = parse(settingsSchema, input);
   return withTenant(ctx.org.id, ctx.user.id, async (tx) => {
     const [cur] = await tx.select().from(schema.organisationSettings).where(eq(schema.organisationSettings.orgId, ctx.org.id));
-    const data: typeof rest & { approvalsRequired?: boolean } = { ...rest };
+    const data: { financialYearStartMonth: number; financialYearStartDay: number; approvalsRequired?: boolean } = { financialYearStartMonth: rest.financialYearStartMonth, financialYearStartDay: rest.financialYearStartDay };
     if (approvals && (approvals === "required") !== cur!.approvalsRequired) {
-      if (ctx.org.type === "council") throw new ValidationError("Councils always use approvals.");
       if (!ctx.roles.some((r) => r.key === "owner")) throw new ForbiddenError("Only the owner can switch approvals on or off.");
       data.approvalsRequired = approvals === "required";
     }

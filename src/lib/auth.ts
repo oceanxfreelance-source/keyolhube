@@ -7,7 +7,7 @@ import { getDb } from "@/db/pool";
 import * as schema from "@/db/schema";
 
 export const auth = betterAuth({
-  appName: "OceanX Procure",
+  appName: "OceanX HR",
   secret: process.env.BETTER_AUTH_SECRET,
   baseURL: process.env.BETTER_AUTH_URL,
   trustedOrigins: (process.env.BETTER_AUTH_TRUSTED_ORIGINS ?? "").split(",").map((s) => s.trim()).filter(Boolean),

@@ -1,17 +1,16 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { adjustLeave, cancelLeave, decideLeave, getEmployee, hrOverview, leaveBalances, listEmployees, listLeave, listLeaveTypes, requestLeave, revealEmployeeBank, saveEmployee, setEmployeeBank } from "@/modules/hr/service";
-import { ctxFor, expectDbError, makeUser, ownerQuery } from "./helpers";
-import { join, setup } from "./fixtures";
+import { ctxFor, expectDbError, ownerQuery } from "./helpers";
+import { setup } from "./fixtures";
 
 describe("HR: employees and leave", () => {
-  let biz: Awaited<ReturnType<typeof setup>>, hr: Awaited<ReturnType<typeof makeUser>>;
+  let biz: Awaited<ReturnType<typeof setup>>, hr: Awaited<ReturnType<typeof setup>>["hr"];
   let staffId: string, bossId: string, annual: string, sick: string, maternity: string;
   beforeAll(async () => {
     biz = await setup("business");
-    hr = await makeUser("hr person");
-    await join(biz.org, biz.owner, hr, "hr_manager");
+    hr = biz.hr;
     const h = await ctxFor(biz.org.slug, hr);
-    const staffCtx = await ctxFor(biz.org.slug, biz.emp), bossCtx = await ctxFor(biz.org.slug, biz.proc);
+    const staffCtx = await ctxFor(biz.org.slug, biz.emp), bossCtx = await ctxFor(biz.org.slug, biz.boss);
     bossId = await saveEmployee(h, null, { employeeNo: "emp001", fullName: "Aminath Boss", nationality: "MV", employmentType: "permanent", joinDate: "2019-02-01", memberId: bossCtx.memberId, basicSalary: "30000", gender: "female" });
     staffId = await saveEmployee(h, null, { employeeNo: "EMP002", fullName: "Ahmed Staff", nationality: "MV", employmentType: "permanent", joinDate: "2020-01-01", memberId: staffCtx.memberId, managerId: bossId, basicSalary: "15000", gender: "male",
       workPermitExpiry: "", passportExpiry: new Date(Date.now() + 20 * 86400000).toISOString().slice(0, 10) });
@@ -25,7 +24,7 @@ describe("HR: employees and leave", () => {
   });
 
   it("limits who sees what: staff see themselves, managers their reports, salaries need hr.salary", async () => {
-    const staff = await ctxFor(biz.org.slug, biz.emp), boss = await ctxFor(biz.org.slug, biz.proc), fin = await ctxFor(biz.org.slug, biz.fin);
+    const staff = await ctxFor(biz.org.slug, biz.emp), boss = await ctxFor(biz.org.slug, biz.boss), fin = await ctxFor(biz.org.slug, biz.outsider);
     expect((await listEmployees(staff)).map((e) => e.employeeNo)).toEqual(["EMP002"]);
     expect((await listEmployees(boss)).map((e) => e.employeeNo).sort()).toEqual(["EMP001", "EMP002"]);
     await expect(getEmployee(staff, bossId)).rejects.toThrow(/not found/i);
@@ -43,18 +42,18 @@ describe("HR: employees and leave", () => {
     expect(raw.bank_details_enc).not.toContain("7730000123456");
     expect(raw.bank_account_hint).toBe("••••3456");
     expect((await revealEmployeeBank(h, staffId))!.accountNumber).toBe("7730000123456");
-    await expect(revealEmployeeBank(await ctxFor(biz.org.slug, biz.proc), staffId)).rejects.toThrow();
+    await expect(revealEmployeeBank(await ctxFor(biz.org.slug, biz.boss), staffId)).rejects.toThrow();
     expect((await ownerQuery("select count(*)::int n from audit_logs where action = 'employee.bank_details_viewed' and subject_id = $1", [staffId])).rows[0].n).toBe(1);
   });
 
   it("counts working days, checks balances and lets the direct manager approve", async () => {
-    const staff = await ctxFor(biz.org.slug, biz.emp), boss = await ctxFor(biz.org.slug, biz.proc);
+    const staff = await ctxFor(biz.org.slug, biz.emp), boss = await ctxFor(biz.org.slug, biz.boss);
     // 2027-01-03 (Sun) to 2027-01-10 (Sun) = 6 working days.
     const id = await requestLeave(staff, { leaveTypeId: annual, startDate: "2027-01-03", endDate: "2027-01-10" });
     const b = (await leaveBalances(staff, staffId, 2027)).find((x) => x.code === "ANNUAL")!;
     expect([b.entitled, b.pending, b.remaining]).toEqual([30, 6, 24]);
     await expect(decideLeave(staff, id, { decision: "approve" })).rejects.toThrow(/own leave/);
-    await expect(decideLeave(await ctxFor(biz.org.slug, biz.fin), id, { decision: "approve" })).rejects.toThrow(/manager/);
+    await expect(decideLeave(await ctxFor(biz.org.slug, biz.outsider), id, { decision: "approve" })).rejects.toThrow(/manager/);
     await decideLeave(boss, id, { decision: "approve" });
     const after = (await leaveBalances(staff, staffId, 2027)).find((x) => x.code === "ANNUAL")!;
     expect([after.taken, after.pending, after.remaining]).toEqual([6, 0, 24]);

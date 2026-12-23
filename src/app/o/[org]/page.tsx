@@ -1,44 +1,43 @@
 import Link from "next/link";
-import { Boxes, Building, CalendarRange, CheckCircle2, CheckSquare, Circle, ClipboardList, ImageIcon, Network, Receipt, ShieldCheck, Users, Wallet, Workflow, KeyRound, Mail, type LucideIcon } from "lucide-react";
+import { Building, CalendarDays, CalendarRange, CheckCircle2, CheckSquare, Circle, FileWarning, ImageIcon, KeyRound, Mail, Network, Plane, ShieldCheck, UserPlus, Users, type LucideIcon } from "lucide-react";
 import { orgPage } from "@/lib/page";
 import { EDITION_LABEL, FEATURES } from "@/modules/access/catalog";
 import { can } from "@/modules/access/context";
 import { upcomingModules } from "@/modules/access/nav";
 import { overviewStats } from "@/modules/organisations/service";
-import { dashboard } from "@/modules/reports/service";
-import { fmt } from "@/lib/money";
-import { BudgetBar, MonthColumns } from "@/ui/charts";
-import { Badge, Card, EmptyState, formatDateTime, Money, Notice, StatCard } from "@/ui/core";
+import { ALERT_LABEL, hrOverview, leaveFormOptions, listHolidays } from "@/modules/hr/service";
+import { BarList } from "@/ui/charts";
+import { Badge, Card, EmptyState, formatDate, formatDateTime, StatCard } from "@/ui/core";
 
 export const metadata = { title: "Overview" };
 function greeting(tz: string) {
   const h = Number(new Intl.DateTimeFormat("en-GB", { hour: "numeric", hourCycle: "h23", timeZone: tz }).format(new Date()));
   return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
 }
-const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const actionLabel = (a: string) => a.replace(/^platform\./, "OceanX: ").replace(/[._]/g, " ").replace(/^\w/, (c) => c.toUpperCase());
 
 export default async function Overview({ params }: { params: Promise<{ org: string }> }) {
   const ctx = await orgPage((await params).org);
-  const [s, d] = await Promise.all([overviewStats(ctx), dashboard(ctx)]);
+  const hr = ctx.features.has("hr");
+  const [s, ov, mine, holidays] = await Promise.all([overviewStats(ctx), hr ? hrOverview(ctx) : null, hr ? leaveFormOptions(ctx) : null, hr && can(ctx, "leave.manage") ? listHolidays(ctx, new Date().getFullYear()) : null]);
   const base = `/o/${ctx.org.slug}`;
-  const council = ctx.org.type === "council";
   const steps = [
     { done: s.hasLogo && s.hasAddress, label: "Complete the organisation profile and logo", href: `${base}/settings`, icon: Building, perm: "settings.manage" },
     { done: s.departments > 0, label: "Create your departments", href: `${base}/departments`, icon: Network, perm: "departments.manage" },
-    { done: s.members + s.pendingInvites > 1, label: "Invite your team and assign roles", href: `${base}/settings/members`, icon: Users, perm: "members.manage" },
-    { done: s.settings.financialYearStartMonth !== 1 || s.departments > 0, label: `Confirm the financial year (currently starts ${s.settings.financialYearStartDay} ${MONTHS[s.settings.financialYearStartMonth - 1]})`, href: `${base}/settings`, icon: CalendarRange, perm: "settings.manage" },
+    { done: (ov?.total ?? 0) > 0, label: "Add your employees", href: `${base}/employees/new`, icon: UserPlus, perm: "hr.manage" },
+    { done: (holidays?.length ?? 0) > 0, label: "Add this year's public holidays", href: `${base}/settings/leave`, icon: CalendarRange, perm: "leave.manage" },
+    { done: s.members + s.pendingInvites > 1, label: "Invite your team so they can use self-service", href: `${base}/settings/members`, icon: Users, perm: "members.manage" },
   ].filter((x) => can(ctx, x.perm));
   const upcoming = upcomingModules(ctx);
-  type Tile = { label: string; value: number; hint?: string; href: string; icon: LucideIcon; tone: "blue" | "teal" | "violet" | "amber" | "green" | "red" };
-  const attention = ([
-    d.myApprovals !== undefined && { label: "Waiting for my approval", value: d.myApprovals, hint: d.myApprovals ? "Open your approvals inbox" : "You're all caught up", href: `${base}/approvals`, icon: CheckSquare, tone: "blue" as const },
-    d.procurement && { label: "Approved, to source", value: d.procurement.awaiting, hint: `${d.procurement.openRfqs} open RFQs`, href: `${base}/procurement`, icon: Workflow, tone: "teal" as const },
-    d.orders && { label: "POs awaiting approval", value: d.orders.pendingApproval, hint: `${d.orders.toIssue} to issue · ${d.orders.awaitingDelivery} awaiting delivery`, href: `${base}/purchase-orders`, icon: ClipboardList, tone: "violet" as const },
-    d.invoices && { label: "Invoices to approve", value: d.invoices.awaitingApproval, hint: d.invoices.discrepancies ? `${d.invoices.discrepancies} with discrepancies` : "Checked against PO and delivery", href: `${base}/invoices?status=received`, icon: Receipt, tone: (d.invoices.discrepancies ? "amber" : "green") as "amber" | "green" },
-    d.payments && { label: "Invoices to pay", value: d.payments.due, hint: `${ctx.org.baseCurrency} ${fmt(d.payments.dueAmount)}${d.payments.overdue ? ` · ${d.payments.overdue} overdue` : ""}`, href: `${base}/payments`, icon: Wallet, tone: (d.payments.overdue ? "red" : "teal") as "red" | "teal" },
-    d.stock && { label: "Stock to reorder", value: d.stock.low, hint: d.stock.low ? "At or below reorder level" : `All ${d.stock.items} items above reorder level`, href: `${base}/stock${d.stock.low ? "?filter=low" : ""}`, icon: Boxes, tone: (d.stock.low ? "amber" : "green") as "amber" | "green" },
-  ] as (Tile | false | undefined)[]).filter((x): x is Tile => !!x);
+  const annual = mine?.balances.find((b) => b.code === "ANNUAL");
+  type Tile = { label: string; value: number | string; hint?: string; href: string; icon: LucideIcon; tone: "blue" | "teal" | "violet" | "amber" | "green" | "red" };
+  const tiles = ([
+    mine?.me && annual && { label: "My annual leave left", value: annual.remaining ?? 0, hint: annual.eligible ? `${annual.taken} taken${annual.pending ? ` · ${annual.pending} pending` : ""}` : annual.reason ?? "", href: `${base}/leave`, icon: Plane, tone: "teal" as const },
+    ov && mine?.team && { label: "Leave waiting for me", value: ov.toDecide, hint: ov.toDecide ? "Approve or reject" : "You're all caught up", href: `${base}/leave?tab=approvals`, icon: CheckSquare, tone: (ov.toDecide ? "amber" : "green") as Tile["tone"] },
+    ov && ov.scopeAll && { label: "Employees", value: ov.total, hint: `${ov.locals} Maldivian · ${ov.expats} expatriate`, href: `${base}/employees`, icon: Users, tone: "blue" as const },
+    ov && { label: "On leave today", value: ov.onLeave.length, hint: ov.onLeave.slice(0, 2).map((x) => x.name).join(", ") || "Everyone is in", href: `${base}/leave?tab=calendar`, icon: CalendarDays, tone: "violet" as const },
+    ov && ov.scopeAll && { label: "Expiring soon", value: ov.alerts.length, hint: ov.alerts[0] ? `${ov.alerts[0].name}: ${ALERT_LABEL[ov.alerts[0].kind].toLowerCase()}` : "Nothing in the next 60 days", href: `${base}/reports/expiring-documents`, icon: FileWarning, tone: (ov.alerts.some((a) => a.days < 0) ? "red" : ov.alerts.length ? "amber" : "green") as Tile["tone"] },
+  ] as (Tile | false | undefined | null)[]).filter((x): x is Tile => !!x);
   return (
     <>
       <section className="bg-ocean rounded-2xl text-white px-6 sm:px-8 py-7 mb-6 relative overflow-hidden animate-in">
@@ -51,42 +50,28 @@ export default async function Overview({ params }: { params: Promise<{ org: stri
           </div>
           <div className="flex items-center gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 border border-white/15 px-3 py-1 text-[12px]"><ShieldCheck size={13} className="text-[#5ee0d6]" />{ctx.planName}</span>
-            {ctx.features.has("purchase_requests") && <Link href={`${base}/requests/new`} className="btn bg-white text-[#0a2746] border-white hover:bg-white/90">New request</Link>}
+            {mine?.me && <Link href={`${base}/leave`} className="btn bg-white text-[#0a2746] border-white hover:bg-white/90">Request leave</Link>}
           </div>
         </div>
       </section>
-      {council && (
-        <div className="mb-6"><Notice title="Council Edition: working alongside VIYA">OceanX records are <strong>internal management records</strong>. Official purchase orders and payment vouchers are still made in VIYA; OceanX stores their reference numbers for internal tracking.</Notice></div>
-      )}
-      {attention.length > 0 && (
-        <div className={`grid grid-cols-2 gap-4 mb-6 ${attention.length === 5 ? "lg:grid-cols-5" : attention.length === 3 || attention.length === 6 ? "lg:grid-cols-3" : "lg:grid-cols-4"}`}>
-          {attention.map((t) => <StatCard key={t.label} label={t.label} value={t.value} hint={t.hint} href={t.href} icon={t.icon} tone={t.tone} />)}
+      {tiles.length > 0 && (
+        <div className={`grid grid-cols-2 gap-4 mb-6 ${tiles.length === 5 ? "lg:grid-cols-5" : tiles.length === 3 ? "lg:grid-cols-3" : "lg:grid-cols-4"}`}>
+          {tiles.map((t) => <StatCard key={t.label} label={t.label} value={t.value} hint={t.hint} href={t.href} icon={t.icon} tone={t.tone} />)}
         </div>
       )}
-      {d.budget && (
+      {ov && ov.scopeAll && ov.total > 0 && (
         <div className="grid lg:grid-cols-3 gap-6 mb-6">
-          <Card title={`Budget · ${d.budget.label}`} description="All budget lines in the open financial year." actions={<Link className="link text-[13px]" href={`${base}/budgets`}>Budgets</Link>}>
-            <div className="text-[13px] text-ink-3">Allocation</div>
-            <div className="text-[22px] font-semibold mb-3"><Money v={d.budget.allocation} c={ctx.org.baseCurrency} /></div>
-            <BudgetBar allocation={d.budget.allocation} committed={d.budget.committed} spent={d.budget.spent} currency={ctx.org.baseCurrency} />
-            <div className="text-[12.5px] text-ink-2 mt-3">Paid so far <Money v={d.budget.paid} /></div>
+          <Card title="Headcount by department" actions={<Link className="link text-[13px]" href={`${base}/reports/headcount`}>Report</Link>}>
+            <BarList rows={ov.headcount.map((h) => ({ label: h.label, value: String(h.value) }))} currency="" />
           </Card>
-          <Card title="Spending by month" description="Approved spend recorded against budgets." className="lg:col-span-2">
-            <MonthColumns label="Spending by month" currency={ctx.org.baseCurrency} data={(d.monthly ?? []).map((x) => ({ month: x.month, value: x.spent }))} />
+          <Card title="Needs attention" description="Documents and dates in the next 60 days" className="lg:col-span-2" pad={false} actions={<Link className="link text-[13px]" href={`${base}/reports/expiring-documents`}>All</Link>}>
+            {ov.alerts.length === 0 ? <EmptyState title="Nothing expiring soon" /> : (
+              <ul className="divide-y divide-line">{ov.alerts.slice(0, 6).map((a, i) => (
+                <li key={i} className="flex items-center justify-between gap-3 px-5 py-2.5 text-[13px]"><span><Link className="link font-medium" href={`${base}/employees/${a.employeeId}`}>{a.name}</Link> <span className="text-ink-2">· {ALERT_LABEL[a.kind].toLowerCase()} {formatDate(a.date, ctx.org.timeZone)}</span></span>
+                  <Badge tone={a.days < 0 ? "red" : a.days <= 14 ? "amber" : "blue"}>{a.days < 0 ? `${-a.days} days ago` : a.days === 0 ? "Today" : `In ${a.days} days`}</Badge></li>))}</ul>
+            )}
           </Card>
         </div>
-      )}
-      {d.council && d.council.some((c) => c.n > 0) && (
-        <Card title="VIYA pipeline" description="Council purchases by their current VIYA stage." className="mb-6" actions={<Link className="link text-[13px]" href={`${base}/procurement`}>Procurement</Link>}>
-          <ol className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">{d.council.map((c, k) => <li key={c.stage} className="rounded border border-line p-3"><div className="text-[11.5px] text-ink-3">{k + 1}. {c.stage}</div><div className="text-[20px] font-semibold num">{c.n}</div></li>)}</ol>
-        </Card>
-      )}
-      {d.myRequests && (
-        <Card title="My purchase requests" className="mb-6" actions={<Link className="link text-[13px]" href={`${base}/requests/new`}>New request</Link>}>
-          {Object.keys(d.myRequests).length === 0 ? <p className="text-[13px] text-ink-3">You have not raised any requests yet.</p> : (
-            <div className="flex flex-wrap gap-2">{Object.entries(d.myRequests).map(([st, n]) => <Link key={st} href={`${base}/requests?status=${st}`} className="rounded border border-line px-3 py-2 text-[13px] hover:border-line-strong"><span className="font-semibold num mr-1.5">{n}</span>{st.replace(/_/g, " ")}</Link>)}</div>
-          )}
-        </Card>
       )}
       {can(ctx, "members.view") && (
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
@@ -99,7 +84,7 @@ export default async function Overview({ params }: { params: Promise<{ org: stri
       <div className="grid lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 space-y-6">
           {steps.length > 0 && (
-            <Card title="Set up your organisation" description="The foundation for budgets, purchase requests and approvals.">
+            <Card title="Set up your organisation" description="A few steps to get your HR running.">
               <ul className="divide-y divide-line -my-2">
                 {steps.map((st) => (
                   <li key={st.label}>

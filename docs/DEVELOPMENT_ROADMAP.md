@@ -94,23 +94,18 @@ receipts, issues, adjustments, average cost and reorder alerts. Both editions.
 Sole proprietorship organisation type; the owner can switch approvals off for non-council organisations
 (always on for councils). Every waived approval is logged.
 
-## Next phases (agreed December 2026)
+## Direction (December 2026): procurement management only
 
-- **Phase 11 — Sales and customers:** customers, products and services, quotes, sales invoices
-  with Maldives GST/TGST (PDF), receipts, credit notes, statements, aged receivables.
-- **Phase 12 — Accounting:** chart of accounts, automatic double-entry from purchases, sales,
-  payments, assets and stock; journals; bank accounts with statement import and reconciliation;
-  profit and loss, balance sheet, trial balance, cash flow, GST return figures.
-- **Phase 13 — People and payroll:** staff records, leave, monthly payroll with pension, payslips.
-- **Phase 14 — Advanced extras:** expense claims, recurring invoices, project profitability,
-  multi-currency, business-health dashboard.
+A sales module was built as Phase 11 and then removed at the founder's request (migration 0014):
+OceanX is a procurement management system. The planned sales, accounting, payroll and other
+whole-business phases are cancelled. Further work deepens procurement, for example supplier
+performance scoring, returns and disputes, supplier contracts and catalogues, and multi-currency
+purchasing. Councils keep exactly the Council Edition.
 
-Councils keep exactly the Council Edition; none of these change council workflows.
-
-## Status after Phase 11 (December 2026) — what is built and what is not
+## Status after Phase 10 (December 2026) — what is built and what is not
 
 Built and tested (unit, integration on real PostgreSQL, and browser tests): every module in Phases
-1–11 as described in CHANGELOG.md.
+1–10 as described in CHANGELOG.md.
 
 Not built yet, or simplified (nothing below is shown in the product as if it worked):
 
@@ -123,7 +118,6 @@ Not built yet, or simplified (nothing below is shown in the product as if it wor
 | Supplier performance scoring, returns/disputes workflow, project and activity-code report variants | Not built. Data needed for them is recorded. |
 | Stock: multiple stores/locations with transfers, barcode scanning, automatic reorder requests; assets: other depreciation methods, revaluation, scheduled maintenance reminders | Not built. One store per item; straight-line depreciation only. |
 | Multi-currency | Each organisation works in its base currency; no exchange rates yet. |
-| Sales: recurring invoices, emailing invoices, online card payments, multi-currency invoices; accounting ledger | Not built yet. Recurring invoices are Phase 14; the general ledger is Phase 12. |
 | Billing (taking subscription payments) | Plans and entitlements work; collecting money is not built. |
 | External security review, load test, backup/restore drill | Not done. Required before real customer data. |
 

@@ -161,32 +161,7 @@ level are flagged as **low stock** on the Stock page and on the overview, with a
 purchase request. Reports: fixed asset register, asset disposals, stock on hand and stock used by
 department.
 
-## 9. Sales and customers (companies and sole proprietors)
-
-Councils do not see this section.
-
-1. **Set up tax first** (Settings → Tax). Enter your TIN, tick "We are registered for GST" if you
-   are, and write the footer printed on invoices (for example your bank account). GST 8% and
-   Tourism GST (TGST) 17% are already there, with zero-rated and exempt. If you are not registered
-   you can still invoice, but without GST.
-2. **Add customers** (Customers): name, TIN, address, payment terms in days.
-3. **Add products and services** (Products & Services) with a price and tax rate, so lines fill in
-   by themselves. You can also type any line by hand.
-4. **Quote** (Sales & Invoicing → New quote). Mark it sent, accepted or declined. An accepted quote
-   becomes an invoice with one click.
-5. **Invoice** (New invoice). It stays a draft you can change until you press **Issue**. Issuing
-   gives it its number (SI-2026-0001) and it can no longer be edited. Download the PDF and send it.
-6. **Record money received** on the invoice page. Part payments are fine. The invoice shows
-   Unpaid, Part paid, Paid or Overdue by itself.
-7. **Credit note** if you over-charged or goods came back: it reduces what the customer owes.
-8. **Void** a mistake with a reason. An invoice with money received or credited cannot be voided:
-   void the receipt or credit note first.
-
-The customer page shows a **statement** for any dates, also as PDF. Reports: sales by customer, aged
-receivables (who owes what, by how late), GST summary for your MIRA return, and receipts register.
-GST figures are a helper for your return; check them before you file.
-
-## 10. Dashboards, reports and documents
+## 9. Dashboards, reports and documents
 
 - **Overview:** shows what needs your attention, the budget for the open year and spending by
   month. It is different for each role.
@@ -199,7 +174,6 @@ GST figures are a helper for your return; check them before you file.
   - payments register (companies);
   - fixed asset register and asset disposals;
   - stock on hand and stock used by department;
-  - sales by customer, aged receivables, GST summary and receipts register (companies);
   - VIYA status (councils).
 
   Each report can be downloaded as **Excel, CSV or PDF**, and every download is logged.
@@ -207,7 +181,7 @@ GST figures are a helper for your return; check them before you file.
   attached to records you are allowed to see.
 - **Audit Log:** a permanent record of who did what and when. Nobody can change or delete it.
 
-## 11. Good to know
+## 10. Good to know
 
 - **Money** is stored exactly, with no rounding errors, in your organisation's currency (MVR by
   default).

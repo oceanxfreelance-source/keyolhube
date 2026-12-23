@@ -28,7 +28,6 @@ export const FEATURES = {
   invoices: "Supplier invoices",
   three_way_match: "Three-way matching",
   payments: "Payment tracking",
-  sales: "Sales & customers",
   // Council Edition only (VIYA companion)
   viya_references: "VIYA reference numbers",
   council_procurement_tracking: "Internal procurement tracking",
@@ -37,7 +36,7 @@ export const FEATURES = {
 export type FeatureKey = keyof typeof FEATURES;
 
 /** Features that only private companies (and opted-in "other" organisations) may ever have. */
-export const BUSINESS_ONLY: readonly FeatureKey[] = ["purchase_orders", "invoices", "three_way_match", "payments", "sales"];
+export const BUSINESS_ONLY: readonly FeatureKey[] = ["purchase_orders", "invoices", "three_way_match", "payments"];
 /** Features that only councils may ever have. VIYA is never shown to anyone else. */
 export const COUNCIL_ONLY: readonly FeatureKey[] = ["viya_references", "council_procurement_tracking", "council_finance_tracking"];
 
@@ -102,10 +101,6 @@ export const PERMISSIONS: readonly Permission[] = [
   { key: "stock.view", module: "Inventory", description: "View stock items and levels", feature: "stock" },
   { key: "stock.manage", module: "Inventory", description: "Create stock items, receive and adjust stock", feature: "stock" },
   { key: "stock.issue", module: "Inventory", description: "Issue stock to departments and staff", feature: "stock" },
-  { key: "sales.view", module: "Sales", description: "View customers, quotes, invoices and receipts", feature: "sales" },
-  { key: "sales.manage", module: "Sales", description: "Manage customers and products; draft quotes and invoices", feature: "sales" },
-  { key: "sales.issue", module: "Sales", description: "Issue and void invoices; issue credit notes", feature: "sales" },
-  { key: "sales.receipts", module: "Sales", description: "Record and void customer receipts", feature: "sales" },
   { key: "documents.manage", module: "Documents", description: "Upload and manage documents", feature: "documents" },
 ];
 export const PERMISSION_KEYS = new Set(PERMISSIONS.map((p) => p.key));
@@ -114,7 +109,7 @@ type RoleTemplate = { key: string; name: string; description: string; permission
 export const ROLE_TEMPLATES: readonly RoleTemplate[] = [
   { key: "owner", name: "Owner / Administrator", description: "Full control of the organisation", permissions: "*" },
   { key: "manager", name: "Manager", description: "Organisation-wide visibility, reports and approvals when assigned",
-    permissions: ["members.view", "audit.view", "budgets.view", "requests.create", "requests.view_all", "approvals.act", "suppliers.view", "po.approve", "quotations.decide", "invoices.verify", "reports.view", "reports.finance", "reports.export", "assets.view", "stock.view", "sales.view"] },
+    permissions: ["members.view", "audit.view", "budgets.view", "requests.create", "requests.view_all", "approvals.act", "suppliers.view", "po.approve", "quotations.decide", "invoices.verify", "reports.view", "reports.finance", "reports.export", "assets.view", "stock.view"] },
   { key: "department_head", name: "Department Head", description: "Department requests, approvals and budgets",
     permissions: ["members.view", "budgets.view", "requests.create", "requests.view_department", "approvals.act", "reports.view", "assets.view", "stock.view"] },
   { key: "approver", name: "Approver", description: "Reviews and decides on assigned approvals",
@@ -122,7 +117,7 @@ export const ROLE_TEMPLATES: readonly RoleTemplate[] = [
   { key: "procurement_officer", name: "Procurement Officer", description: "Suppliers, quotations and procurement processing",
     permissions: ["budgets.view", "requests.create", "requests.view_all", "suppliers.view", "suppliers.manage", "procurement.process", "council.references", "po.manage", "receiving.record", "documents.manage", "reports.view", "assets.view", "assets.manage", "stock.view", "stock.manage", "stock.issue"] },
   { key: "finance_officer", name: "Finance Officer", description: "Invoices, payments and financial reports",
-    permissions: ["budgets.view", "requests.create", "requests.view_all", "suppliers.view", "suppliers.bank_details", "invoices.manage", "invoices.verify", "payments.record", "council.finance", "council.references", "reports.view", "reports.finance", "reports.export", "assets.view", "assets.manage", "assets.dispose", "stock.view", "sales.view", "sales.manage", "sales.issue", "sales.receipts"] },
+    permissions: ["budgets.view", "requests.create", "requests.view_all", "suppliers.view", "suppliers.bank_details", "invoices.manage", "invoices.verify", "payments.record", "council.finance", "council.references", "reports.view", "reports.finance", "reports.export", "assets.view", "assets.manage", "assets.dispose", "stock.view"] },
   { key: "receiving_officer", name: "Receiving Officer", description: "Records deliveries",
     permissions: ["requests.create", "receiving.record", "documents.manage", "stock.view", "stock.manage", "stock.issue"] },
   { key: "employee", name: "Employee", description: "Creates and tracks own purchase requests", permissions: ["requests.create"] },
@@ -131,12 +126,12 @@ export const ROLE_TEMPLATES: readonly RoleTemplate[] = [
 export type PlanSeed = { key: string; name: string; edition: "council" | "business" | "any"; maxUsers: number | null; sortOrder: number; features: FeatureKey[] };
 const STARTER: FeatureKey[] = ["purchase_requests", "approvals", "budgets", "activity_codes", "departments", "documents", "audit_log"];
 const PROFESSIONAL: FeatureKey[] = [...STARTER, "projects", "advanced_workflows", "suppliers", "rfq", "quotations", "reports", "fixed_assets", "stock"];
-const BUSINESS: FeatureKey[] = [...PROFESSIONAL, "purchase_orders", "receiving", "invoices", "three_way_match", "payments", "advanced_reports", "sales"];
+const BUSINESS: FeatureKey[] = [...PROFESSIONAL, "purchase_orders", "receiving", "invoices", "three_way_match", "payments", "advanced_reports"];
 export const DEFAULT_PLANS: readonly PlanSeed[] = [
   { key: "council", name: "Council Edition", edition: "council", maxUsers: 50, sortOrder: 0,
     features: [...PROFESSIONAL, "receiving", "advanced_reports", "viya_references", "council_procurement_tracking", "council_finance_tracking"] },
   { key: "starter", name: "Starter", edition: "business", maxUsers: 10, sortOrder: 1, features: STARTER },
-  { key: "professional", name: "Professional", edition: "business", maxUsers: 30, sortOrder: 2, features: [...PROFESSIONAL, "sales"] },
+  { key: "professional", name: "Professional", edition: "business", maxUsers: 30, sortOrder: 2, features: PROFESSIONAL },
   { key: "business", name: "Business", edition: "business", maxUsers: 100, sortOrder: 3, features: BUSINESS },
   { key: "enterprise", name: "Enterprise", edition: "business", maxUsers: null, sortOrder: 4, features: BUSINESS },
 ];

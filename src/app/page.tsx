@@ -2,7 +2,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { redirect } from "next/navigation";
 import {
-  ArrowRight, BarChart3, CheckCircle2, ClipboardCheck, FileText, Landmark, Lock, PackageCheck, PiggyBank, Receipt, ScrollText, ShieldCheck, Scale, Users, Workflow,
+  ArrowRight, BarChart3, Boxes, Building2, CheckCircle2, ClipboardCheck, FileSearch, FileText, FolderLock, GitBranch, Landmark, Lock, Monitor, PackageCheck, PiggyBank, Receipt, ScrollText, Scale, Store, User, Users, Wallet, Workflow,
 } from "lucide-react";
 import { getSessionUser } from "@/modules/access/context";
 import { BrandLockup } from "@/ui/Brand";
@@ -14,6 +14,32 @@ const FLOW = [
   { icon: Scale, title: "Quote & select", text: "Compare quotations side by side; a person decides, with a reason." },
   { icon: PackageCheck, title: "Order & receive", text: "Approved purchase orders, partial deliveries, receipts." },
   { icon: Receipt, title: "Invoice & pay", text: "Three-way match, then payments recorded against the budget." },
+];
+
+const MODULES = [
+  { icon: FileText, title: "Requisitions", text: "Purchase requests with line items, budget check at the moment of submission and attachments." },
+  { icon: GitBranch, title: "Approval workflows", text: "Multi-step routes by amount, department or category, with delegation while someone is away." },
+  { icon: FileSearch, title: "Sourcing & RFQs", text: "Request quotations from several suppliers and compare them side by side before choosing." },
+  { icon: Store, title: "Supplier management", text: "Supplier records with encrypted bank details, documents and full purchase history." },
+  { icon: ClipboardCheck, title: "Purchase orders", text: "Numbered, approved purchase orders with a print-ready PDF, issued from the chosen quotation." },
+  { icon: PackageCheck, title: "Goods receiving", text: "Partial and full deliveries recorded against each order line." },
+  { icon: Scale, title: "Three-way match", text: "Every invoice is checked against its order and delivery; a discrepancy needs a written override." },
+  { icon: Wallet, title: "Payments", text: "Payments recorded against approved invoices, with voids that need a reason and outstanding balances." },
+  { icon: PiggyBank, title: "Budgets & commitments", text: "Activity codes, cost centres and projects; money is committed on approval and spent on invoice." },
+  { icon: Monitor, title: "Asset inventory", text: "Fixed asset register with tags, custodians, depreciation schedules, maintenance and disposal." },
+  { icon: Boxes, title: "Stock", text: "Consumables with reorder levels, average cost and issues to departments; never below zero." },
+  { icon: BarChart3, title: "Spend analytics", text: "Budget use, spend by department and supplier, cycle times and commitments, exported to Excel, CSV or PDF." },
+  { icon: FolderLock, title: "Documents", text: "A private library for policies, contracts and every file attached to a purchase." },
+  { icon: Landmark, title: "VIYA tracking", text: "Council Edition: record VIYA PO and payment voucher numbers and follow each stage. Official documents stay in VIYA." },
+  { icon: Users, title: "Roles & permissions", text: "Ready-made roles plus your own custom roles, members by department, and time-limited support access." },
+  { icon: ScrollText, title: "Audit trail", text: "A permanent record of who did what and when, which nobody can edit or delete." },
+];
+
+const STATS = [
+  { value: "16", label: "procurement modules" },
+  { value: "3", label: "editions" },
+  { value: "Request to payment", label: "in one connected flow" },
+  { value: "Database-enforced", label: "controls and isolation" },
 ];
 
 const CONTROLS = [
@@ -39,10 +65,10 @@ export default async function Home() {
         </header>
         <section className="relative max-w-6xl mx-auto px-6 pt-14 sm:pt-20 pb-8 text-center">
           <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[.06] px-3.5 py-1.5 text-[12.5px] text-white/80">
-            <span className="size-1.5 rounded-full bg-[#5ee0d6]" />Procurement and budget control for the Maldives
+            <span className="size-1.5 rounded-full bg-[#5ee0d6]" />Procure-to-pay platform for the Maldives
           </span>
           <h1 className="mt-6 text-[40px] sm:text-[60px] leading-[1.03] font-semibold tracking-[-0.035em]">Every Purchase.<br /><span className="text-gradient">Under Control.</span></h1>
-          <p className="mt-6 text-[16.5px] sm:text-[18px] text-white/70 max-w-2xl mx-auto leading-relaxed">One platform from budget to payment: activity codes, purchase requests, approvals, quotations, orders, deliveries, invoices and reports, for councils, resorts and companies.</p>
+          <p className="mt-6 text-[16.5px] sm:text-[18px] text-white/70 max-w-2xl mx-auto leading-relaxed">Advanced procurement management from budget to payment: requisitions, approval workflows, sourcing, purchase orders, receiving, three-way match, payments, assets, stock and spend analytics. For councils, resorts, companies and sole proprietors.</p>
           <div className="mt-9 flex flex-wrap justify-center gap-3">
             <Link className="btn btn-primary h-12 px-6 text-[15px]" href="/sign-up">Create your organisation <ArrowRight size={17} /></Link>
             <Link className="btn h-12 px-6 text-[15px] bg-white/10 text-white border-white/20 hover:bg-white/15" href="/sign-in">Sign in</Link>
@@ -55,6 +81,15 @@ export default async function Home() {
           </div>
         </div>
       </div>
+
+      {/* stats */}
+      <section className="border-b border-line bg-surface">
+        <div className="max-w-6xl mx-auto px-6 py-10 grid grid-cols-2 lg:grid-cols-4 gap-6 text-center">
+          {STATS.map((x) => (
+            <div key={x.label}><div className="text-[22px] sm:text-[26px] font-semibold tracking-[-0.02em] text-gradient-dark">{x.value}</div><div className="mt-1 text-[13px] text-ink-3">{x.label}</div></div>
+          ))}
+        </div>
+      </section>
 
       {/* flow */}
       <section className="max-w-6xl mx-auto px-6 py-20">
@@ -75,14 +110,34 @@ export default async function Home() {
         </ol>
       </section>
 
-      {/* editions */}
+      {/* modules */}
       <section className="bg-bg border-y border-line">
         <div className="max-w-6xl mx-auto px-6 py-20">
           <div className="text-center max-w-2xl mx-auto">
-            <p className="text-[12.5px] font-semibold uppercase tracking-[.14em] text-teal">Two editions</p>
+            <p className="text-[12.5px] font-semibold uppercase tracking-[.14em] text-teal">The complete suite</p>
+            <h2 className="mt-3 text-[32px] font-semibold tracking-[-0.025em]">Everything procurement needs, in one place</h2>
+            <p className="mt-3 text-ink-2 text-[15.5px]">Each module shares the same budgets, suppliers, approvals and audit trail, so nothing is typed twice.</p>
+          </div>
+          <div className="mt-12 grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+            {MODULES.map((m) => (
+              <div key={m.title} className="card card-hover p-5">
+                <span className="size-10 rounded-lg bg-accent-soft text-accent grid place-items-center"><m.icon size={19} /></span>
+                <h3 className="mt-3.5 font-semibold text-[15px]">{m.title}</h3>
+                <p className="mt-1 text-[13.5px] text-ink-2 leading-relaxed">{m.text}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* editions */}
+      <section>
+        <div className="max-w-6xl mx-auto px-6 py-20">
+          <div className="text-center max-w-2xl mx-auto">
+            <p className="text-[12.5px] font-semibold uppercase tracking-[.14em] text-teal">Three editions</p>
             <h2 className="mt-3 text-[32px] font-semibold tracking-[-0.025em]">Built for how you actually work</h2>
           </div>
-          <div className="mt-12 grid md:grid-cols-2 gap-6">
+          <div className="mt-12 grid lg:grid-cols-3 gap-6">
             <div className="card p-8">
               <span className="size-12 rounded-xl bg-teal-soft text-teal grid place-items-center"><Landmark size={22} /></span>
               <h3 className="mt-5 text-[20px] font-semibold tracking-tight">Council Edition</h3>
@@ -90,10 +145,16 @@ export default async function Home() {
               <ul className="mt-5 space-y-2.5 text-[14px]">{["Activity-code budgets and approvals", "Quotation comparison with recorded reasons", "VIYA reference and stage tracking", "VIYA status and spending reports"].map((t) => <li key={t} className="flex gap-2.5"><CheckCircle2 size={17} className="text-teal shrink-0 mt-0.5" />{t}</li>)}</ul>
             </div>
             <div className="card p-8">
-              <span className="size-12 rounded-xl bg-accent-soft text-accent grid place-items-center"><ShieldCheck size={22} /></span>
+              <span className="size-12 rounded-xl bg-accent-soft text-accent grid place-items-center"><Building2 size={22} /></span>
               <h3 className="mt-5 text-[20px] font-semibold tracking-tight">Business Edition</h3>
               <p className="mt-2 text-ink-2">The complete purchasing cycle for resorts, hotels and companies, from the first request to the last payment.</p>
               <ul className="mt-5 space-y-2.5 text-[14px]">{["Purchase orders with PDF and approval", "Goods receiving with partial deliveries", "Invoices with automatic three-way match", "Payments, outstanding balances and exports"].map((t) => <li key={t} className="flex gap-2.5"><CheckCircle2 size={17} className="text-accent shrink-0 mt-0.5" />{t}</li>)}</ul>
+            </div>
+            <div className="card p-8">
+              <span className="size-12 rounded-xl bg-violet-soft text-violet grid place-items-center"><User size={22} /></span>
+              <h3 className="mt-5 text-[20px] font-semibold tracking-tight">Sole Proprietorship Edition</h3>
+              <p className="mt-2 text-ink-2">The full Business Edition for one-person businesses, with approvals switched off so you never wait for yourself.</p>
+              <ul className="mt-5 space-y-2.5 text-[14px]">{["Everything in the Business Edition", "Approved on submission, every step logged", "Switch approvals on when staff join", "Budgets and three-way match still apply"].map((t) => <li key={t} className="flex gap-2.5"><CheckCircle2 size={17} className="text-violet shrink-0 mt-0.5" />{t}</li>)}</ul>
             </div>
           </div>
         </div>

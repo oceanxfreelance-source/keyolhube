@@ -48,6 +48,7 @@ body { background: var(--bg); color: var(--ink); font-family: var(--font-sans); 
 .bg-ocean { background: radial-gradient(1200px 500px at 85% -10%, rgb(14 159 154 / .35), transparent 60%), radial-gradient(900px 500px at -10% 110%, rgb(29 95 224 / .35), transparent 60%), linear-gradient(160deg, #06152b 0%, #0a2746 55%, #083a4f 100%); }
 .bg-nav-gradient { background: linear-gradient(180deg, var(--nav) 0%, var(--nav-2) 100%); }
 .text-gradient { background: linear-gradient(90deg, #7fb2ff, #5ee0d6); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.text-gradient-dark { background: linear-gradient(90deg, var(--color-accent, #2563eb), var(--color-teal, #0f9f94)); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .dot-grid { background-image: radial-gradient(rgb(255 255 255 / .09) 1px, transparent 1px); background-size: 22px 22px; }
 @keyframes fade-up { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 .animate-in { animation: fade-up .35s ease-out both; }

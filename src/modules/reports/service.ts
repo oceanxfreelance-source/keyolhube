@@ -155,78 +155,6 @@ export const REPORTS: Def[] = [
     },
   },
   {
-    key: "sales-by-customer", title: "Sales by customer", description: "Invoiced in a period, less credit notes, per customer (excluding tax and including tax).",
-    perms: [["sales.view"]], types: ["business", "sole_trader", "other"], feature: "sales", params: ["range"],
-    async run(tx, _ctx, p) {
-      const rs = await rows<{ id: string; code: string; name: string; invoices: string; net: string; tax: string; total: string }>(tx, sql`
-        select c.id, c.code, c.name, count(*) filter (where d.kind = 'invoice')::text as invoices,
-          sum(case d.kind when 'invoice' then d.subtotal else -d.subtotal end)::text as net,
-          sum(case d.kind when 'invoice' then d.tax_total else -d.tax_total end)::text as tax,
-          sum(case d.kind when 'invoice' then d.total else -d.total end)::text as total
-        from sales_docs d join customers c on c.id = d.customer_id
-        where d.kind in ('invoice', 'credit_note') and d.status not in ('draft', 'void') and d.issue_date between ${p.from} and ${p.to}
-        group by c.id, c.code, c.name order by 7 desc`);
-      const out = rs.map((r) => ({ id: r.id, code: r.code, name: r.name, invoices: Number(r.invoices), net: m(r.net).toFixed(2), tax: m(r.tax).toFixed(2), total: m(r.total).toFixed(2) }));
-      return { columns: [{ key: "code", label: "Code", kind: "text" }, { key: "name", label: "Customer", kind: "text" }, { key: "invoices", label: "Invoices", kind: "number" }, { key: "net", label: "Sales (excl. tax)", kind: "money" }, { key: "tax", label: "Tax", kind: "money" }, { key: "total", label: "Total", kind: "money" }],
-        rows: out, totals: { code: `${out.length} customers`, net: sum(out, "net"), tax: sum(out, "tax"), total: sum(out, "total") }, link: { col: "code", path: (r) => `/customers/${r.id}` } };
-    },
-  },
-  {
-    key: "aged-receivables", title: "Aged receivables", description: "What each customer owes today, by how long it is past its due date.",
-    perms: [["sales.view"]], types: ["business", "sole_trader", "other"], feature: "sales", params: [],
-    async run(tx) {
-      const rs = await rows<{ id: string; code: string; name: string; current: string; d1: string; d31: string; d61: string; d91: string }>(tx, sql`
-        select c.id, c.code, c.name,
-          sum(case when current_date - coalesce(d.due_date, d.issue_date) <= 0 then o end)::text as current,
-          sum(case when current_date - coalesce(d.due_date, d.issue_date) between 1 and 30 then o end)::text as d1,
-          sum(case when current_date - coalesce(d.due_date, d.issue_date) between 31 and 60 then o end)::text as d31,
-          sum(case when current_date - coalesce(d.due_date, d.issue_date) between 61 and 90 then o end)::text as d61,
-          sum(case when current_date - coalesce(d.due_date, d.issue_date) > 90 then o end)::text as d91
-        from (select *, total - paid_amount - credited_amount as o from sales_docs where kind = 'invoice' and status in ('issued', 'partially_paid')) d
-        join customers c on c.id = d.customer_id group by c.id, c.code, c.name`);
-      const out = rs.map((r) => { const v = [r.current, r.d1, r.d31, r.d61, r.d91].map((x) => m(x ?? "0").toFixed(2));
-        return { id: r.id, code: r.code, name: r.name, current: v[0]!, d1: v[1]!, d31: v[2]!, d61: v[3]!, d91: v[4]!, total: add(...v) }; }).sort((a, b) => m(b.total).cmp(m(a.total)));
-      return { columns: [{ key: "code", label: "Code", kind: "text" }, { key: "name", label: "Customer", kind: "text" }, { key: "current", label: "Not yet due", kind: "money" }, { key: "d1", label: "1–30 days", kind: "money" }, { key: "d31", label: "31–60", kind: "money" }, { key: "d61", label: "61–90", kind: "money" }, { key: "d91", label: "Over 90", kind: "money" }, { key: "total", label: "Total owed", kind: "money" }],
-        rows: out, totals: { code: `${out.length} customers`, current: sum(out, "current"), d1: sum(out, "d1"), d31: sum(out, "d31"), d61: sum(out, "d61"), d91: sum(out, "d91"), total: sum(out, "total") }, note: "Days past the due date, as of today.", link: { col: "code", path: (r) => `/customers/${r.id}` } };
-    },
-  },
-  {
-    key: "gst-summary", title: "GST summary", description: "Output tax on sales by rate (less credit notes) and input tax on approved supplier invoices, for your GST return.",
-    perms: [["sales.view"], ["reports.finance"]], types: ["business", "sole_trader", "other"], feature: "sales", params: ["range"],
-    async run(tx, ctx, p) {
-      const rs = await rows<{ code: string; rate: string; net: string; tax: string }>(tx, sql`
-        select l.tax_code as code, l.tax_rate::text as rate, sum(case d.kind when 'invoice' then l.net else -l.net end)::text as net, sum(case d.kind when 'invoice' then l.tax else -l.tax end)::text as tax
-        from sales_doc_lines l join sales_docs d on d.id = l.doc_id
-        where d.kind in ('invoice', 'credit_note') and d.status not in ('draft', 'void') and d.issue_date between ${p.from} and ${p.to}
-        group by l.tax_code, l.tax_rate order by l.tax_rate desc, l.tax_code`);
-      const out: Record<string, Cell>[] = rs.map((r) => ({ section: "Sales (output tax)", code: r.code === "NONE" ? "No tax" : r.code, rate: Number(r.rate), net: m(r.net).toFixed(2), tax: m(r.tax).toFixed(2) }));
-      const output = sum(out, "tax");
-      let input = "0.00";
-      if (ctx.features.has("invoices")) {
-        const i = await rows<{ net: string; tax: string }>(tx, sql`select coalesce(sum(subtotal), 0)::text as net, coalesce(sum(tax_amount), 0)::text as tax from invoices
-          where status in ('approved', 'partially_paid', 'paid') and invoice_date between ${p.from} and ${p.to}`);
-        input = m(i[0]?.tax ?? "0").toFixed(2);
-        out.push({ section: "Purchases (input tax)", code: "Supplier invoices", rate: null, net: m(i[0]?.net ?? "0").toFixed(2), tax: input });
-      }
-      return { columns: [{ key: "section", label: "Section", kind: "text" }, { key: "code", label: "Tax", kind: "text" }, { key: "rate", label: "Rate %", kind: "number" }, { key: "net", label: "Value (excl. tax)", kind: "money" }, { key: "tax", label: "Tax", kind: "money" }],
-        rows: out, totals: { section: "Output tax less input tax", tax: sub(output, input) },
-        note: "Figures to help you fill in the MIRA GST return. Input tax counts supplier invoices approved in OceanX with their tax amount; check them against your tax invoices before filing." };
-    },
-  },
-  {
-    key: "receipts-register", title: "Customer receipts", description: "Money received from customers in a period, including voided receipts.",
-    perms: [["sales.view"]], types: ["business", "sole_trader", "other"], feature: "sales", params: ["range"],
-    async run(tx, _ctx, p) {
-      const rs = await rows<{ number: string; received_on: string; customer: string; invoice: string; invoice_id: string; method: string; reference: string | null; amount: string; voided: boolean }>(tx, sql`
-        select r.number, r.received_on::text, c.name as customer, d.number as invoice, d.id as invoice_id, r.method, r.reference, r.amount::text, r.voided_at is not null as voided
-        from customer_receipts r join customers c on c.id = r.customer_id join sales_docs d on d.id = r.invoice_id
-        where r.received_on between ${p.from} and ${p.to} order by r.received_on, r.number`);
-      const out = rs.map((r) => ({ number: r.number, received_on: r.received_on, customer: r.customer, invoice: r.invoice, invoice_id: r.invoice_id, method: r.method.replace(/_/g, " "), reference: r.reference, status: r.voided ? "void" : "received", amount: m(r.amount).toFixed(2) }));
-      return { columns: [{ key: "number", label: "Receipt", kind: "text" }, { key: "received_on", label: "Received", kind: "date" }, { key: "customer", label: "Customer", kind: "text" }, { key: "invoice", label: "Invoice", kind: "text" }, { key: "method", label: "Method", kind: "text" }, { key: "reference", label: "Reference", kind: "text" }, { key: "status", label: "Status", kind: "text" }, { key: "amount", label: "Amount", kind: "money" }],
-        rows: out, totals: { number: "Total (excluding voided)", amount: add(...out.filter((r) => r.status === "received").map((r) => r.amount)) }, link: { col: "invoice", path: (r) => `/sales/${r.invoice_id}` } };
-    },
-  },
-  {
     key: "asset-register", title: "Fixed asset register", description: "Every asset held today with its cost, depreciation to date and book value, by category.",
     perms: [["assets.view"]], feature: "fixed_assets", params: [],
     async run(tx) {
@@ -316,7 +244,7 @@ export async function dashboard(ctx: OrgContext) {
     const out: {
       myRequests?: Record<string, number>; myApprovals?: number; budget?: { label: string; allocation: string; committed: string; spent: string; paid: string; available: string };
       monthly?: { month: string; spent: string }[]; procurement?: { awaiting: number; openRfqs: number }; orders?: { pendingApproval: number; toIssue: number; awaitingDelivery: number };
-      invoices?: { awaitingApproval: number; discrepancies: number }; payments?: { due: number; dueAmount: string; overdue: number }; stock?: { low: number; items: number }; sales?: { outstanding: string; overdue: string; overdueCount: number }; council?: { stage: string; n: number }[];
+      invoices?: { awaitingApproval: number; discrepancies: number }; payments?: { due: number; dueAmount: string; overdue: number }; stock?: { low: number; items: number }; council?: { stage: string; n: number }[];
     } = {};
     if (f("purchase_requests") && ctx.memberId) {
       const r = await rows<{ status: string; n: string }>(tx, sql`select status, count(*)::text as n from purchase_requests where requester_member_id = ${ctx.memberId} and status not in ('cancelled') group by status`);
@@ -358,13 +286,6 @@ export async function dashboard(ctx: OrgContext) {
     if (f("stock") && ["stock.manage", "stock.issue"].some(has)) {
       const a = await one(sql`select count(*) filter (where reorder_level > 0 and on_hand <= reorder_level)::text as low, count(*)::text as n from stock_items where active`);
       if (Number(a.n ?? 0) > 0) out.stock = { low: Number(a.low ?? 0), items: Number(a.n ?? 0) };
-    }
-    if (ctx.org.type !== "council" && f("sales") && has("sales.view")) {
-      const a = await one(sql`select coalesce(sum(total - paid_amount - credited_amount), 0)::text as o,
-        coalesce(sum(case when coalesce(due_date, issue_date) < (now() at time zone ${ctx.org.timeZone})::date then total - paid_amount - credited_amount end), 0)::text as od,
-        count(*) filter (where coalesce(due_date, issue_date) < (now() at time zone ${ctx.org.timeZone})::date)::text as n
-        from sales_docs where kind = 'invoice' and status in ('issued', 'partially_paid')`);
-      out.sales = { outstanding: m(a.o ?? "0").toFixed(2), overdue: m(a.od ?? "0").toFixed(2), overdueCount: Number(a.n ?? 0) };
     }
     if (ctx.org.type === "council" && f("council_procurement_tracking") && ["procurement.process", "council.finance", "council.references", "requests.view_all"].some(has)) {
       const r = await rows<{ stage: CouncilStage; n: string }>(tx, sql`select council_stage as stage, count(*)::text as n from purchase_requests where council_stage is not null and status not in ('cancelled','completed') group by council_stage`);

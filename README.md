@@ -3,11 +3,10 @@
 **Every Purchase. Under Control.** Enterprise procurement, activity-based budget management and
 financial control SaaS by OCEANX. See [`docs/PROJECT_OVERVIEW.md`](docs/PROJECT_OVERVIEW.md).
 
-**Status:** Phases 1–11 are built and tested: organisations and access control, budgets, purchase
+**Status:** Phases 1–10 are built and tested: organisations and access control, budgets, purchase
 requests and approvals, suppliers and quotations, council VIYA tracking, purchase orders, goods
 receiving, invoices with three-way match, payments, dashboards, reports with Excel/CSV/PDF export,
-documents, a fixed asset register (asset inventory), consumable stock, and sales (customers,
-quotes, GST/TGST tax invoices, credit notes, receipts and statements) for companies and sole proprietors. See [`docs/CHANGELOG.md`](docs/CHANGELOG.md) and the plain-language
+documents, a fixed asset register (asset inventory) and consumable stock. See [`docs/CHANGELOG.md`](docs/CHANGELOG.md) and the plain-language
 [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md).
 
 **Not production-ready yet.** Before real customers: connect email, move files to object storage,

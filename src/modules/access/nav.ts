@@ -10,6 +10,7 @@ export const NAV: NavItem[] = [
   { key: "approvals", label: "My Approvals", path: "/approvals", icon: "CheckSquare", features: ["approvals"], permissions: ["approvals.act"], built: true },
   { key: "procurement", label: "Procurement", path: "/procurement", icon: "Workflow", features: ["rfq", "council_procurement_tracking"], permissions: ["procurement.process"], built: true },
   { key: "suppliers", label: "Suppliers", path: "/suppliers", icon: "Building2", features: ["suppliers"], permissions: ["suppliers.view"], built: true },
+  { key: "supplier-performance", label: "Supplier Performance", path: "/suppliers/performance", icon: "Award", features: ["suppliers"], permissions: ["suppliers.view"], built: true },
   { key: "purchase-orders", label: "Purchase Orders", path: "/purchase-orders", icon: "ClipboardList", features: ["purchase_orders"], built: true, types: ["business", "sole_trader", "other"] },
   { key: "receiving", label: "Goods Receiving", path: "/receiving", icon: "PackageCheck", features: ["receiving"], permissions: ["receiving.record", "po.manage"], built: true },
   { key: "assets", label: "Asset Inventory", path: "/assets", icon: "Armchair", features: ["fixed_assets"], permissions: ["assets.view"], built: true },

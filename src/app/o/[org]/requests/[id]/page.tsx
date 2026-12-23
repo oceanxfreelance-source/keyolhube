@@ -13,6 +13,8 @@ import { DecisionForm } from "./DecisionForm";
 import { attachmentsFor } from "@/modules/attachments/service";
 import { councilTracking, REF_LABEL, rfqsForRequest, selectedQuotationFor, STAGE_LABEL } from "@/modules/procurement/service";
 import { listSuppliers } from "@/modules/suppliers/service";
+import { purchaseRatings } from "@/modules/suppliers/performance";
+import { RateSupplier } from "../../suppliers/RateSupplier";
 import { Attachments } from "@/ui/Attachments";
 import { PO_STATUS_LABEL, posForRequest, receiptsForRequest } from "@/modules/orders/service";
 import { draftPoAction } from "../../purchase-orders/actions";
@@ -43,6 +45,8 @@ export default async function RequestPage({ params }: { params: Promise<{ org: s
   ]);
   const [pos, receipts] = await Promise.all([postApproval ? posForRequest(ctx, r.id) : Promise.resolve([]), postApproval ? receiptsForRequest(ctx, r.id) : Promise.resolve([])]);
   const livePo = pos.find((p) => p.status !== "cancelled");
+  const council = ctx.org.type === "council";
+  const ratings = council && selected ? await purchaseRatings(ctx, { requestId: r.id }) : null;
   const poManage = can(ctx, "po.manage") && !ctx.support && ctx.features.has("purchase_orders") && ctx.org.type !== "council";
   const activeRfq = rfqs.find((x) => x.status !== "cancelled");
   const suppliers = procurement && !activeRfq && postApproval && r.status !== "completed" && ctx.features.has("suppliers") && can(ctx, "suppliers.view") ? await listSuppliers(ctx, { status: "active" }) : [];
@@ -161,6 +165,7 @@ export default async function RequestPage({ params }: { params: Promise<{ org: s
                 </div>))}
             </Card>
           )}
+          {council && selected && <RateSupplier slug={ctx.org.slug} target={{ requestId: r.id }} supplier={{ id: selected.supplier.id, name: selected.supplier.name }} data={ratings} tz={tz} />}
           <Attachments slug={ctx.org.slug} type="purchase_request" subjectId={r.id} rows={files} canUpload={(mine || procurement) && !ctx.support} kinds={[{ value: "specification", label: "Specification" }, { value: "quotation", label: "Quotation" }, { value: "approval", label: "Approval document" }, { value: "other", label: "Other" }]} />
           {canCancel && (
             <Card title="Cancel request" description={r.committedAmount !== "0.00" ? "The committed budget will be released." : undefined}>

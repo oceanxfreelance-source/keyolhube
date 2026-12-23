@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { act } from "@/lib/actions";
 import { formToObject } from "@/lib/validation";
 import { loadOrgContext } from "@/modules/access/context";
+import { rateSupplier } from "@/modules/suppliers/performance";
 import { revealBankDetails, saveSupplier, setBankDetails, setSupplierStatus } from "@/modules/suppliers/service";
 import type { ActionResult } from "@/ui/forms";
 
@@ -23,5 +24,13 @@ export async function revealAction(slug: string, id: string): Promise<ActionResu
     const b = await revealBankDetails(await loadOrgContext(slug), id);
     if (!b) return { ok: true, message: "No bank details recorded." };
     return { ok: true, message: "Shown below. This view was recorded in the audit log.", data: { bankName: b.bankName, accountName: b.accountName, accountNumber: b.accountNumber, swift: b.swift ?? "" } };
+  });
+}
+export async function rateSupplierAction(slug: string, target: { poId?: string; requestId?: string }, _p: ActionResult, fd: FormData) {
+  return act(async () => {
+    await rateSupplier(await loadOrgContext(slug), target, formToObject(fd));
+    rv(slug);
+    revalidatePath(target.poId ? `/o/${slug}/purchase-orders/${target.poId}` : `/o/${slug}/requests/${target.requestId}`);
+    return "Thank you. Your rating was saved.";
   });
 }

@@ -2,17 +2,17 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  Armchair, BarChart3, Boxes, Building2, CheckSquare, ClipboardList, FileText, Files, FolderKanban, Hash, LayoutDashboard, Network,
+  Armchair, Award, BarChart3, Boxes, Building2, CheckSquare, ClipboardList, FileText, Files, FolderKanban, Hash, LayoutDashboard, Network,
   PackageCheck, PiggyBank, Receipt, Scale, ScrollText, Settings, Wallet, Workflow, type LucideIcon,
 } from "lucide-react";
 import { BrandLockup } from "../Brand";
 import { cx } from "../core";
 
-const ICONS: Record<string, LucideIcon> = { Armchair, BarChart3, Boxes, Building2, CheckSquare, ClipboardList, FileText, Files, FolderKanban, Hash, LayoutDashboard, Network, PackageCheck, PiggyBank, Receipt, Scale, ScrollText, Settings, Wallet, Workflow };
+const ICONS: Record<string, LucideIcon> = { Armchair, Award, BarChart3, Boxes, Building2, CheckSquare, ClipboardList, FileText, Files, FolderKanban, Hash, LayoutDashboard, Network, PackageCheck, PiggyBank, Receipt, Scale, ScrollText, Settings, Wallet, Workflow };
 // Sections for the menu; items not listed fall into the last group.
 const GROUPS: { label: string | null; keys: string[] }[] = [
   { label: null, keys: ["overview", "approvals"] },
-  { label: "Purchasing", keys: ["requests", "procurement", "suppliers", "purchase-orders", "receiving"] },
+  { label: "Purchasing", keys: ["requests", "procurement", "suppliers", "supplier-performance", "purchase-orders", "receiving"] },
   { label: "Inventory", keys: ["assets", "stock"] },
   { label: "Finance", keys: ["invoices", "payments", "budgets", "reports"] },
   { label: "Setup", keys: ["activity-codes", "departments", "projects"] },
@@ -22,6 +22,9 @@ const GROUPS: { label: string | null; keys: string[] }[] = [
 export function Sidebar({ base, items, edition }: { base: string; items: { key: string; label: string; path: string; icon: string }[]; edition: string }) {
   const path = usePathname();
   const known = new Set(GROUPS.flatMap((g) => g.keys));
+  // The longest matching path wins, so /suppliers/performance does not also light up /suppliers.
+  const matches = (p: string) => (p === "" ? path === base : path === `${base}${p}` || path.startsWith(`${base}${p}/`));
+  const current = items.filter((it) => matches(it.path)).sort((a, b) => b.path.length - a.path.length)[0]?.key;
   const groups = GROUPS.map((g, i) => ({ label: g.label, items: items.filter((it) => g.keys.includes(it.key) || (i === GROUPS.length - 1 && !known.has(it.key))) })).filter((g) => g.items.length);
   return (
     <aside className="hidden md:flex w-[252px] shrink-0 flex-col bg-nav-gradient text-nav-ink relative overflow-hidden">
@@ -36,7 +39,7 @@ export function Sidebar({ base, items, edition }: { base: string; items: { key: 
             <div className="space-y-0.5">
               {g.items.map((i) => {
                 const href = `${base}${i.path}`;
-                const active = i.path === "" ? path === base : path === href || path.startsWith(`${href}/`);
+                const active = i.key === current;
                 const Icon = ICONS[i.icon] ?? LayoutDashboard;
                 return (
                   <Link key={i.key} href={href} aria-current={active ? "page" : undefined}

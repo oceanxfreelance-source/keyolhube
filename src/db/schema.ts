@@ -508,6 +508,19 @@ export const attachments = pgTable("attachments", {
   uploadedBy: text("uploaded_by").notNull(),
   createdAt: ts("created_at").notNull().defaultNow(),
 });
+export const supplierReviews = pgTable("supplier_reviews", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  orgId: uuid("org_id").notNull(),
+  supplierId: uuid("supplier_id").notNull(),
+  poId: uuid("po_id"),
+  requestId: uuid("request_id"),
+  quality: smallint("quality").notNull(),
+  delivery: smallint("delivery").notNull(),
+  service: smallint("service").notNull(),
+  comment: text("comment"),
+  reviewedBy: text("reviewed_by").notNull(),
+  createdAt: ts("created_at").notNull().defaultNow(),
+});
 export const rfqs = pgTable("rfqs", {
   id: uuid("id").primaryKey().defaultRandom(),
   orgId: uuid("org_id").notNull(),

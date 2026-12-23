@@ -1,5 +1,6 @@
 // Reports and dashboards, computed from live data (budget ledger, requests, orders, invoices, payments).
 // Every report runs inside the tenant's row-level security, so it can only ever see the organisation's own data.
+import { computeScorecards } from "@/modules/suppliers/performance";
 import { sql } from "drizzle-orm";
 import { withTenant, type Tx } from "@/db";
 import { ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
@@ -152,6 +153,23 @@ export const REPORTS: Def[] = [
       const out = rs.map((r) => ({ number: r.number, paid_on: r.paid_on, supplier: r.supplier, invoice: r.invoice, invoice_id: r.invoice_id, method: r.method.replace(/_/g, " "), reference: r.reference, status: r.status, amount: m(r.amount).toFixed(2) }));
       return { columns: [{ key: "number", label: "Payment", kind: "text" }, { key: "paid_on", label: "Paid on", kind: "date" }, { key: "supplier", label: "Supplier", kind: "text" }, { key: "invoice", label: "Invoice", kind: "text" }, { key: "method", label: "Method", kind: "text" }, { key: "reference", label: "Reference", kind: "text" }, { key: "status", label: "Status", kind: "text" }, { key: "amount", label: "Amount", kind: "money" }],
         rows: out, totals: { number: "Total (excluding voided)", amount: add(...out.filter((r) => r.status === "recorded").map((r) => r.amount)) }, link: { col: "invoice", path: (r) => `/invoices/${r.invoice_id}` } };
+    },
+  },
+  {
+    key: "supplier-performance", title: "Supplier performance", description: "Scorecards per supplier: on-time delivery, delivery quality, invoice accuracy, price competitiveness, quote response and staff ratings.",
+    perms: [["reports.view"], ["suppliers.view"]], feature: "suppliers", params: ["range"],
+    async run(tx, ctx, p) {
+      const cards = (await computeScorecards(tx, { from: p.from, to: p.to }, ctx.org.timeZone)).filter((c) => c.events > 0 || c.orders > 0 || c.wins > 0)
+        .sort((a, b) => (b.score ?? -1) - (a.score ?? -1) || a.name.localeCompare(b.name));
+      const pct = (c: (typeof cards)[number], k: string) => { const r = c.measures.find((m) => m.key === k)?.rate; return r == null ? "" : String(Math.round(r * 100)); };
+      const council = ctx.org.type === "council";
+      const out = cards.map((c) => ({ supplier: c.name, code: c.code, grade: c.grade ?? "", score: c.score ?? "", onTime: pct(c, "onTime"), quality: pct(c, "quality"), invoices: pct(c, "invoices"), price: pct(c, "price"), response: pct(c, "response"),
+        rating: c.raw.ratingAvg == null ? "" : c.raw.ratingAvg.toFixed(1), ratings: c.raw.ratings, orders: c.orders, spend: m(c.spend).toFixed(2), wins: c.wins }));
+      const cols: Column[] = [{ key: "supplier", label: "Supplier", kind: "text" }, { key: "code", label: "Code", kind: "text" }, { key: "grade", label: "Grade", kind: "text" }, { key: "score", label: "Score (0-100)", kind: "number" },
+        ...(council ? [] : [{ key: "onTime", label: "On-time delivery", kind: "percent" }, { key: "quality", label: "Delivery quality", kind: "percent" }, { key: "invoices", label: "Invoice accuracy", kind: "percent" }] as Column[]),
+        { key: "price", label: "Price competitiveness", kind: "percent" }, { key: "response", label: "Quote response", kind: "percent" }, { key: "rating", label: "Average rating (1-5)", kind: "text" }, { key: "ratings", label: "Ratings", kind: "number" },
+        ...(council ? [{ key: "wins", label: "Quotations selected", kind: "number" }] : [{ key: "orders", label: "Purchase orders", kind: "number" }, { key: "spend", label: "Spend", kind: "money" }]) as Column[]];
+      return { columns: cols, rows: out, note: "Grade A is 85 or more, B 70 or more, C 55 or more, D below 55. A supplier is scored once it has at least 3 recorded deliveries, invoices, quotes or ratings; only measures with data count." };
     },
   },
   {

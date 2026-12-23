@@ -7,6 +7,8 @@ import { getPo, PO_STATUS_LABEL } from "@/modules/orders/service";
 import { INVOICE_STATUS_LABEL, invoicesForPo } from "@/modules/invoices/service";
 import { invoiceTone } from "../../invoices/tone";
 import { listSuppliers } from "@/modules/suppliers/service";
+import { purchaseRatings } from "@/modules/suppliers/performance";
+import { RateSupplier } from "../../suppliers/RateSupplier";
 import { Attachments } from "@/ui/Attachments";
 import { ActionButton } from "@/ui/ConfirmButton";
 import { Card, formatDate, formatDateTime, Money, Notice, PageHeader, StatusBadge } from "@/ui/core";
@@ -30,6 +32,7 @@ export default async function PoPage({ params }: { params: Promise<{ org: string
   const enterInv = can(ctx, "invoices.manage") && !ro && ctx.features.has("invoices") && ["issued", "partially_received", "received", "closed"].includes(po.status);
   const seeInv = ["invoices.manage", "invoices.verify", "payments.record"].some((p) => can(ctx, p));
   const suppliers = manage && po.status === "draft" ? await listSuppliers(ctx, { status: "active" }) : [];
+  const ratings = po.issuedAt && po.status !== "cancelled" ? await purchaseRatings(ctx, { poId: po.id }) : null;
   return (
     <>
       <PageHeader title={`${po.number} · ${supplier.name}`} description={`For ${request.number} · ${request.title}`} crumbs={[{ label: "Purchase orders", href: `${base}/purchase-orders` }, { label: po.number }]}
@@ -84,6 +87,7 @@ export default async function PoPage({ params }: { params: Promise<{ org: string
             <dl className="text-[13px] space-y-2">{([["Supplier", <Link key="s" className="link" href={`${base}/suppliers/${supplier.id}`}>{supplier.name}</Link>], ["Required by", po.deliveryDate ? formatDate(po.deliveryDate, tz) : "—"], ["Payment terms", po.paymentTerms ?? "—"],
               ["Created by", `${d.createdBy} · ${formatDateTime(po.createdAt, tz)}`], ["Approved by", d.approvedBy ? `${d.approvedBy} · ${formatDateTime(po.approvedAt!, tz)}${po.approvalWaived ? " (approvals off)" : ""}` : "—"], ["Issued", d.issuedBy ? `${d.issuedBy} · ${formatDateTime(po.issuedAt!, tz)}` : "—"]] as [string, React.ReactNode][]).map(([k, v]) => <div key={k} className="flex justify-between gap-3"><dt className="text-ink-3">{k}</dt><dd className="text-right">{v}</dd></div>)}</dl>
           </Card>
+          <RateSupplier slug={ctx.org.slug} target={{ poId: po.id }} supplier={{ id: supplier.id, name: supplier.name }} data={ratings} tz={tz} />
           <Attachments slug={ctx.org.slug} type="purchase_order" subjectId={po.id} rows={d.attachments} canUpload={manage} kinds={[{ value: "signed_po", label: "Signed PO" }, { value: "acknowledgement", label: "Supplier acknowledgement" }, { value: "other", label: "Other" }]} />
           {manage && ["draft", "pending_approval", "approved", "issued"].includes(po.status) && d.receipts.length === 0 && <Card title="Cancel purchase order"><GenericForm idPrefix="cpo" cols={1} danger action={cancelPoAction.bind(null, ctx.org.slug, po.id)} submit="Cancel PO" fields={[{ name: "reason", label: "Reason" }]} /></Card>}
           {manage && ["issued", "partially_received", "received"].includes(po.status) && d.receipts.length > 0 && <Card title="Close purchase order" description="Use when nothing more will be delivered."><GenericForm idPrefix="clpo" cols={1} action={closePoAction.bind(null, ctx.org.slug, po.id)} submit="Close PO" fields={[{ name: "reason", label: "Reason" }]} /></Card>}

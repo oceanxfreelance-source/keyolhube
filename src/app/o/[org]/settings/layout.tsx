@@ -13,6 +13,7 @@ export default async function SettingsLayout({ children, params }: { children: R
     ctx.features.has("hr") && can(ctx, "leave.manage") && { href: "/leave", label: "Leave & holidays" },
     ctx.features.has("attendance") && (can(ctx, "attendance.manage") || can(ctx, "settings.manage")) && { href: "/attendance", label: "Attendance" },
     ctx.features.has("payroll") && (can(ctx, "settings.manage") || can(ctx, "payroll.approve")) && { href: "/payroll", label: "Payroll rules" },
+    (can(ctx, "settings.manage") || can(ctx, "payroll.approve")) && { href: "/letterhead", label: "Letterhead" },
   ].filter(Boolean) as { href: string; label: string }[];
   return (
     <>

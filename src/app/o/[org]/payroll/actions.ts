@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { act } from "@/lib/actions";
 import { formToObject } from "@/lib/validation";
 import { loadOrgContext } from "@/modules/access/context";
-import { adjustPayslip, approveRun, cancelRun, createRun, markRunPaid, recalculateRun, savePayrollSettings } from "@/modules/payroll/service";
+import { adjustPayslip, approveRun, cancelRun, createRun, markRunPaid, recalculateRun, saveAutoPrepare, savePayrollSettings } from "@/modules/payroll/service";
 import type { ActionResult } from "@/ui/forms";
 
 const rv = (slug: string) => revalidatePath(`/o/${slug}/payroll`, "layout");
@@ -31,4 +31,7 @@ export async function cancelAction(slug: string, id: string, _p: ActionResult, f
 }
 export async function payrollSettingsAction(slug: string, _p: ActionResult, fd: FormData) {
   return act(async () => { await savePayrollSettings(await loadOrgContext(slug), formToObject(fd)); revalidatePath(`/o/${slug}/settings/payroll`); return "Payroll settings saved."; });
+}
+export async function autoPrepareAction(slug: string, _p: ActionResult, fd: FormData) {
+  return act(async () => { await saveAutoPrepare(await loadOrgContext(slug), formToObject(fd)); rv(slug); return "Saved."; });
 }

@@ -931,6 +931,8 @@ export const payrollSettings = pgTable("payroll_settings", {
   qrSecretEnc: text("qr_secret_enc"),
   qrAllowPrinted: boolean("qr_allow_printed").notNull().default(false),
   qrPrintedVersion: integer("qr_printed_version").notNull().default(1),
+  autoPrepareDay: integer("auto_prepare_day"),
+  autoPrepareUser: text("auto_prepare_user"),
   updatedAt: ts("updated_at").notNull().defaultNow(),
 });
 export type CheckinMethod = "wifi" | "qr" | "wifi_or_qr";
@@ -1010,9 +1012,35 @@ export const payslips = pgTable("payslips", {
   taxDeduction: money("tax_deduction").notNull().default("0"),
   otherDeductions: money("other_deductions").notNull().default("0"),
   otherDeductionsNote: text("other_deductions_note"),
+  recurringDeductions: jsonb("recurring_deductions").$type<{ name: string; amount: string }[]>().notNull().default([]),
+  recurringDeductionsTotal: num("recurring_deductions_total", 18, 2).notNull().default("0"),
   gross: money("gross").notNull(),
   totalDeductions: money("total_deductions").notNull(),
   net: money("net").notNull(),
   createdAt: ts("created_at").notNull().defaultNow(),
   updatedAt: ts("updated_at").notNull().defaultNow(),
+});
+
+export const orgLetterhead = pgTable("org_letterhead", {
+  orgId: uuid("org_id").primaryKey(),
+  headerFileId: uuid("header_file_id"),
+  footerFileId: uuid("footer_file_id"),
+  bankLetterTo: text("bank_letter_to"),
+  debitAccount: text("debit_account"),
+  letterRefPrefix: text("letter_ref_prefix"),
+  preparedTitle: text("prepared_title").notNull().default("Prepared by"),
+  approvedTitle: text("approved_title").notNull().default("Approved by"),
+  updatedAt: ts("updated_at").notNull().defaultNow(),
+});
+export const employeeDeductions = pgTable("employee_deductions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  orgId: uuid("org_id").notNull(),
+  employeeId: uuid("employee_id").notNull(),
+  name: text("name").notNull(),
+  amount: num("amount", 18, 2).notNull(),
+  startMonth: date("start_month").notNull(),
+  endMonth: date("end_month"),
+  active: boolean("active").notNull().default(true),
+  createdBy: text("created_by").notNull(),
+  createdAt: ts("created_at").notNull().defaultNow(),
 });

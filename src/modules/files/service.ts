@@ -54,7 +54,9 @@ export async function readFile(ctx: OrgContext, fileId: string) {
     if (!f) throw new NotFoundError();
     // Organisation logos are visible to every member; any other file only to people who can see a record it is attached to.
     const [org] = await tx.select({ logo: schema.organisations.logoFileId }).from(schema.organisations).where(eq(schema.organisations.id, ctx.org.id));
-    if (org?.logo !== f.id) {
+    const [lh] = await tx.select({ h: schema.orgLetterhead.headerFileId, f: schema.orgLetterhead.footerFileId }).from(schema.orgLetterhead);
+    // Logos and letterhead images are visible to every member.
+    if (org?.logo !== f.id && lh?.h !== f.id && lh?.f !== f.id) {
       const links = await tx.select().from(schema.attachments).where(eq(schema.attachments.fileId, f.id));
       let ok = false;
       for (const l of links) if (await canViewSubject(tx, ctx, l.subjectType, l.subjectId)) { ok = true; break; }

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { safeMessage } from "@/lib/errors";
 import { loadOrgContext } from "@/modules/access/context";
-import { payslipPdf } from "@/modules/payroll/pdf";
+import { payslipPdf } from "@/modules/payroll/documents";
 
 export async function GET(_req: Request, { params }: { params: Promise<{ org: string; id: string }> }) {
   try {

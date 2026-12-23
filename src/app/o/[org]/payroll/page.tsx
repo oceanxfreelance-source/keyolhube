@@ -3,11 +3,11 @@ import Link from "next/link";
 import { Download, Wallet } from "lucide-react";
 import { orgPage } from "@/lib/page";
 import { can } from "@/modules/access/context";
-import { listRuns, monthLabel, myPayslips, payrollMonths, PAYROLL_STATUS_LABEL } from "@/modules/payroll/service";
+import { autoPrepareInfo, listRuns, monthLabel, myPayslips, payrollMonths, PAYROLL_STATUS_LABEL } from "@/modules/payroll/service";
 import { todayIn } from "@/modules/hr/service";
 import { Card, EmptyState, Money, Notice, PageHeader, StatusBadge } from "@/ui/core";
 import { GenericForm } from "@/ui/GenericForm";
-import { createRunAction } from "./actions";
+import { autoPrepareAction, createRunAction } from "./actions";
 
 export const metadata = { title: "Payroll" };
 const tone = (s: string) => (s === "paid" ? "completed" : s === "approved" ? "approved" : s === "draft" ? "draft" : "cancelled");
@@ -18,7 +18,7 @@ export default async function Payroll({ params }: { params: Promise<{ org: strin
   const header = <PageHeader title="Payroll" description="Monthly pay, pension and payslips." crumbs={[{ label: "Overview", href: base }, { label: "Payroll" }]} />;
   if (!ctx.features.has("payroll")) return <>{header}<Card><EmptyState title="Payroll is not part of your plan" /></Card></>;
   const staff = can(ctx, "payroll.prepare") || can(ctx, "payroll.approve") || !!ctx.support;
-  const [mine, runs, used] = await Promise.all([myPayslips(ctx), staff ? listRuns(ctx) : null, staff ? payrollMonths(ctx) : null]);
+  const [mine, runs, used, auto] = await Promise.all([myPayslips(ctx), staff ? listRuns(ctx) : null, staff ? payrollMonths(ctx) : null, staff ? autoPrepareInfo(ctx) : null]);
   const thisMonth = todayIn(ctx.org.timeZone).slice(0, 7);
   const months = Array.from({ length: 14 }, (_, i) => { const d = new Date(`${thisMonth}-01T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() + 1 - i); return d.toISOString().slice(0, 7); }).filter((mm) => !used?.includes(mm));
   return (
@@ -49,6 +49,12 @@ export default async function Payroll({ params }: { params: Promise<{ org: strin
               { name: "notes", label: "Notes (optional)", type: "textarea" },
             ]} />
           </Card> : <Notice>Payroll is prepared by HR or the payroll officer. You can approve it when it is ready.</Notice>}
+          {auto && <Card title="Automatic monthly payroll" description="Each month's payroll is drafted for you on the day you choose, with recurring allowances and deductions already applied. You only review and approve.">
+            {auto.day ? <p className="text-[13px] mb-3">On: drafted on day <b>{auto.day}</b> of each month, in the name of {auto.by ?? "—"}, so someone else approves it.</p> : <p className="text-[13px] text-ink-3 mb-3">Off: payroll is prepared by hand.</p>}
+            {can(ctx, "payroll.prepare") && !ctx.support && <GenericForm idPrefix="auto" cols={1} action={autoPrepareAction.bind(null, ctx.org.slug)} submit="Save" fields={[
+              { name: "day", label: "Draft automatically on", type: "select", defaultValue: auto.day ? String(auto.day) : "", options: [{ value: "", label: "Off" }, ...Array.from({ length: 28 }, (_, i) => ({ value: String(i + 1), label: `Day ${i + 1} of the month` }))] },
+            ]} />}
+          </Card>}
           <Card title="How payroll works here">
             <ol className="list-decimal pl-5 space-y-1.5 text-[13px] text-ink-2">
               <li>Prepare: payslips are calculated for everyone employed in the month.</li>

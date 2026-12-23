@@ -1,7 +1,7 @@
 import { add, fmt } from "@/lib/money";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Download, FileSpreadsheet, Landmark, PiggyBank } from "lucide-react";
+import { FileSpreadsheet, FileText, Landmark, PiggyBank, Printer } from "lucide-react";
 import { orgPage } from "@/lib/page";
 import { NotFoundError } from "@/lib/errors";
 import { getRun, monthLabel, PAYROLL_STATUS_LABEL } from "@/modules/payroll/service";
@@ -21,6 +21,7 @@ export default async function PayrollRun({ params }: { params: Promise<{ org: st
   const d = await getRun(ctx, id).catch((e) => { if (e instanceof NotFoundError) notFound(); throw e; });
   const { run, slips } = d;
   const tz = ctx.org.timeZone, cur = ctx.org.baseCurrency;
+  const doc = (k: string) => `/api/orgs/${ctx.org.slug}/payroll/${run.id}?doc=${k}`;
   const file = (k: string) => `/api/orgs/${ctx.org.slug}/payroll/${run.id}?file=${k}`;
   return (
     <>
@@ -47,7 +48,7 @@ export default async function PayrollRun({ params }: { params: Promise<{ org: st
                 <td className="text-right">{n(s.unpaidDeduction) > 0 ? <><Money v={`-${s.unpaidDeduction}`} /><div className="text-[11px] text-ink-3">{n(s.unpaidLeaveDays) + n(s.absentDays)} d</div></> : "—"}</td>
                 <td className="text-right"><Money v={s.gross} />{n(s.otherEarnings) > 0 && <div className="text-[11px] text-ink-3">incl. {s.otherEarningsNote}</div>}</td>
                 <td className="text-right">{s.pensionEnrolled ? <Money v={s.pensionEmployee} /> : <span className="text-[11.5px] text-ink-3">Not enrolled</span>}</td>
-                <td className="text-right"><Money v={add(s.taxDeduction, s.otherDeductions)} />{s.otherDeductionsNote && <div className="text-[11px] text-ink-3">{s.otherDeductionsNote}</div>}</td>
+                <td className="text-right"><Money v={add(s.taxDeduction, s.otherDeductions, s.recurringDeductionsTotal)} />{[...(s.recurringDeductions ?? []).map((r) => r.name), s.otherDeductionsNote].filter(Boolean).map((t) => <div key={t} className="text-[11px] text-ink-3">{t}</div>)}</td>
                 <td className="text-right font-semibold"><Money v={s.net} /></td>
                 <td className="whitespace-nowrap">
                   <a className="link text-[12.5px]" href={`/api/orgs/${ctx.org.slug}/payslips/${s.id}`} target="_blank" rel="noopener">PDF</a>
@@ -74,13 +75,19 @@ export default async function PayrollRun({ params }: { params: Promise<{ org: st
             {d.canApprove && <div className="mt-4"><ActionButton className="btn btn-primary w-full" label="Approve payroll" confirm={`Approve ${run.runNo}? Net pay ${cur} ${run.net}. Payslips will be frozen and visible to employees.`} action={approveAction.bind(null, ctx.org.slug, run.id)} /></div>}
             {d.canPay && <div className="mt-4"><GenericForm idPrefix="paid" cols={1} action={paidAction.bind(null, ctx.org.slug, run.id)} submit="Mark as paid" fields={[{ name: "reference", label: "Bank transfer reference", placeholder: "e.g. BML batch 2026-12" }]} /></div>}
           </Card>
-          {run.status !== "cancelled" && <Card title="Files">
+          {run.status !== "cancelled" && <Card title="Official documents" description={run.status === "draft" ? "Drafts are watermarked until approved." : "On your letterhead, ready to sign."}>
             <div className="space-y-2">
-              {d.canBank && <a className="btn w-full justify-start" href={file("bank")}><Download size={15} /> Bank transfer file (CSV)</a>}
-              <a className="btn w-full justify-start" href={file("pension")}><Download size={15} /> Pension contributions (CSV)</a>
-              <a className="btn w-full justify-start" href={file("register")}><Download size={15} /> Payroll register (CSV)</a>
+              <a className="btn w-full justify-start" href={doc("salary-sheet")} target="_blank" rel="noopener"><FileText size={15} /> Salary sheet</a>
+              {d.canBank && <a className="btn w-full justify-start" href={doc("bank-letter")} target="_blank" rel="noopener"><Landmark size={15} /> Letter to the bank</a>}
+              <a className="btn w-full justify-start" href={doc("pension")} target="_blank" rel="noopener"><PiggyBank size={15} /> Pension schedule</a>
+              <a className="btn w-full justify-start" href={doc("payslips")} target="_blank" rel="noopener"><Printer size={15} /> All payslips (one per page)</a>
             </div>
-            <p className="text-[12px] text-ink-3 mt-3">Every download is recorded in the audit log. Upload the pension figures to the Maldives Pension Administration Office portal.</p>
+            <details className="mt-4"><summary className="cursor-pointer text-[12.5px] link">Data files (CSV)</summary><div className="mt-2 space-y-1.5 text-[12.5px]">
+              {d.canBank && <a className="link block" href={file("bank")}>Bank transfer file</a>}
+              <a className="link block" href={file("pension")}>Pension contributions</a>
+              <a className="link block" href={file("register")}>Payroll register</a>
+            </div></details>
+            <p className="text-[12px] text-ink-3 mt-3">Set your letterhead in Settings → Letterhead. Every print and download is recorded in the audit log.</p>
           </Card>}
           {d.canCancel && <Card title="Cancel payroll"><GenericForm idPrefix="cancel" cols={1} danger action={cancelAction.bind(null, ctx.org.slug, run.id)} submit="Cancel this payroll" fields={[{ name: "reason", label: "Reason", placeholder: "e.g. Wrong month, prepared again" }]} /></Card>}
         </div>

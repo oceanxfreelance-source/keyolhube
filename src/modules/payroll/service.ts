@@ -1,7 +1,7 @@
 // Monthly payroll. A run is prepared (payslips calculated from employee records, approved leave and
 // attendance), adjusted, approved by a second person, then marked paid. Approved payslips are
 // frozen by the database. Employees see their own payslips once the run is approved.
-import { and, asc, desc, eq, gte, inArray, lte, ne, notInArray } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, lte, ne, notInArray, or } from "drizzle-orm";
 import { z } from "zod";
 import { schema, withTenant, type Tx } from "@/db";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
@@ -63,6 +63,8 @@ async function buildPayslips(tx: Tx, ctx: OrgContext, run: typeof R.$inferSelect
   const holidays = (await tx.select({ d: schema.publicHolidays.holidayDate }).from(schema.publicHolidays).where(and(gte(schema.publicHolidays.holidayDate, b.start), lte(schema.publicHolidays.holidayDate, b.end)))).map((h) => h.d);
   const workingDays = countLeaveDays(b.start, b.end, holidays);
   const allowances = await tx.select().from(schema.employeeAllowances).where(eq(schema.employeeAllowances.active, true));
+  const D = schema.employeeDeductions;
+  const recurring = await tx.select().from(D).where(and(eq(D.active, true), lte(D.startMonth, b.start), or(isNull(D.endMonth), gte(D.endMonth, b.start))));
   const unpaid = await tx.select({ employeeId: schema.leaveRequests.employeeId, start: schema.leaveRequests.startDate, end: schema.leaveRequests.endDate }).from(schema.leaveRequests)
     .innerJoin(schema.leaveTypes, eq(schema.leaveTypes.id, schema.leaveRequests.leaveTypeId))
     .where(and(eq(schema.leaveRequests.status, "approved"), eq(schema.leaveTypes.paid, false), lte(schema.leaveRequests.startDate, b.end), gte(schema.leaveRequests.endDate, b.start)));
@@ -79,6 +81,7 @@ async function buildPayslips(tx: Tx, ctx: OrgContext, run: typeof R.$inferSelect
       calendarDays: b.days, paidDays, workingDays, unpaidLeaveDays: unpaidDays, absentDays: a?.absent ?? 0,
       overtimeHours: adj?.overtimeHours ?? String(a?.overtime ?? 0), overtimeHolidayHours: adj?.overtimeHolidayHours ?? String(a?.holidayOvertime ?? 0),
       otherEarnings: adj?.otherEarnings ?? "0", otherDeductions: adj?.otherDeductions ?? "0", taxDeduction: adj?.taxDeduction ?? "0", pensionEnrolled: e.pensionEnrolled,
+      recurringDeductions: recurring.filter((x) => x.employeeId === e.id).map((x) => ({ name: x.name, amount: x.amount })),
     };
     const c = calculatePayslip(input, rates);
     rows.push({
@@ -87,6 +90,7 @@ async function buildPayslips(tx: Tx, ctx: OrgContext, run: typeof R.$inferSelect
       overtimeHours: input.overtimeHours, overtimeHolidayHours: input.overtimeHolidayHours, overtimePay: c.overtimePay, otherEarnings: input.otherEarnings, otherEarningsNote: adj?.otherEarningsNote ?? null,
       unpaidLeaveDays: String(unpaidDays), absentDays: String(a?.absent ?? 0), unpaidDeduction: c.unpaidDeduction, pensionEnrolled: e.pensionEnrolled, pensionablePay: c.pensionablePay,
       pensionEmployee: c.pensionEmployee, pensionEmployer: c.pensionEmployer, taxDeduction: input.taxDeduction, otherDeductions: input.otherDeductions, otherDeductionsNote: adj?.otherDeductionsNote ?? null,
+      recurringDeductions: input.recurringDeductions, recurringDeductionsTotal: c.recurringDeductionsTotal,
       gross: c.gross, totalDeductions: c.totalDeductions, net: c.net,
     });
   }
@@ -203,7 +207,7 @@ export async function adjustPayslip(ctx: OrgContext, payslipId: string, input: u
       { pensionEmployeeRate: String(settings.pensionEmployeeRate), pensionEmployerRate: String(settings.pensionEmployerRate), overtimeRateNormal: String(settings.overtimeRateNormal), overtimeRateHoliday: String(settings.overtimeRateHoliday), standardHoursMonth: String(settings.standardHoursMonth) });
     // The stored allowances are already pro-rated, so keep the stored basic pay and allowance totals.
     const gross = m(slip.basicPay).plus(slip.allowancesTotal).plus(c.overtimePay).plus(d.otherEarnings).minus(slip.unpaidDeduction);
-    const ded = m(slip.pensionEmployee).plus(d.taxDeduction).plus(d.otherDeductions);
+    const ded = m(slip.pensionEmployee).plus(d.taxDeduction).plus(d.otherDeductions).plus(slip.recurringDeductionsTotal);
     if (gross.minus(ded).lt(0)) throw new ValidationError("Deductions cannot be more than the pay.", { otherDeductions: "Too much" });
     await tx.update(P).set({ overtimeHours: d.overtimeHours, overtimeHolidayHours: d.overtimeHolidayHours, overtimePay: c.overtimePay, otherEarnings: d.otherEarnings, otherEarningsNote: d.otherEarningsNote, otherDeductions: d.otherDeductions, otherDeductionsNote: d.otherDeductionsNote,
       taxDeduction: d.taxDeduction, gross: gross.toFixed(2), totalDeductions: ded.toFixed(2), net: gross.minus(ded).toFixed(2), updatedAt: new Date() }).where(eq(P.id, slip.id));
@@ -300,8 +304,8 @@ export async function payrollFile(ctx: OrgContext, id: string, kind: "bank" | "p
         ["", "Total", "", "", add(...enrolled.map((s) => s.pensionablePay)), add(...enrolled.map((s) => s.pensionEmployee)), add(...enrolled.map((s) => s.pensionEmployer)), add(...enrolled.map((s) => add(s.pensionEmployee, s.pensionEmployer)))]]);
     } else {
       body = csv([["Employee no", "Name", "Department", "Paid days", "Basic pay", "Allowances", "Overtime", "Other earnings", "Unpaid days", "Unpaid deduction", "Gross", "Pension (employee)", "Tax", "Other deductions", "Net", "Pension (employer)"],
-        ...slips.map((s) => [s.employeeNo, s.fullName, s.department ?? "", `${s.paidDays}/${s.calendarDays}`, s.basicPay, s.allowancesTotal, s.overtimePay, s.otherEarnings, Number(s.unpaidLeaveDays) + Number(s.absentDays), s.unpaidDeduction, s.gross, s.pensionEmployee, s.taxDeduction, s.otherDeductions, s.net, s.pensionEmployer]),
-        ["", "Total", "", "", add(...slips.map((s) => s.basicPay)), add(...slips.map((s) => s.allowancesTotal)), add(...slips.map((s) => s.overtimePay)), add(...slips.map((s) => s.otherEarnings)), "", add(...slips.map((s) => s.unpaidDeduction)), run.gross, run.pensionEmployee, add(...slips.map((s) => s.taxDeduction)), add(...slips.map((s) => s.otherDeductions)), run.net, run.pensionEmployer]]);
+        ...slips.map((s) => [s.employeeNo, s.fullName, s.department ?? "", `${s.paidDays}/${s.calendarDays}`, s.basicPay, s.allowancesTotal, s.overtimePay, s.otherEarnings, Number(s.unpaidLeaveDays) + Number(s.absentDays), s.unpaidDeduction, s.gross, s.pensionEmployee, s.taxDeduction, add(s.otherDeductions, s.recurringDeductionsTotal), s.net, s.pensionEmployer]),
+        ["", "Total", "", "", add(...slips.map((s) => s.basicPay)), add(...slips.map((s) => s.allowancesTotal)), add(...slips.map((s) => s.overtimePay)), add(...slips.map((s) => s.otherEarnings)), "", add(...slips.map((s) => s.unpaidDeduction)), run.gross, run.pensionEmployee, add(...slips.map((s) => s.taxDeduction)), add(...slips.map((s) => add(s.otherDeductions, s.recurringDeductionsTotal))), run.net, run.pensionEmployer]]);
     }
     await audit(tx, { orgId: ctx.org.id, actorUserId: ctx.user.id, action: `payroll.${kind}_file_downloaded`, subjectType: "payroll_run", subjectId: run.id, after: { runNo: run.runNo, rows: slips.length }, ...ctx.request });
     return { filename: `${run.runNo}-${kind}.csv`, body, missingBank: kind === "bank" ? body.includes("MISSING") : false };
@@ -312,4 +316,57 @@ export async function payrollFile(ctx: OrgContext, id: string, kind: "bank" | "p
 export async function payrollMonths(ctx: OrgContext) {
   requireSee(ctx);
   return withTenant(ctx.org.id, ctx.user.id, async (tx) => (await tx.select({ p: R.periodStart }).from(R).where(ne(R.status, "cancelled"))).map((r) => r.p.slice(0, 7)));
+}
+
+// ---------------------------------------------------------------- automatic monthly draft
+/** Switch the automatic monthly draft on (day 1–28) or off (""). Drafts are prepared in the caller's name. */
+export async function saveAutoPrepare(ctx: OrgContext, input: unknown) {
+  requireFeature(ctx, "payroll"); requireWrite(ctx, "payroll.prepare");
+  const d = parse(z.object({ day: z.union([z.literal(""), z.coerce.number().int().min(1, "Day 1 to 28").max(28, "Day 1 to 28")]) }), input);
+  return withTenant(ctx.org.id, ctx.user.id, async (tx) => {
+    const before = await payrollSettingsTx(tx);
+    const set = d.day === "" ? { autoPrepareDay: null, autoPrepareUser: null } : { autoPrepareDay: d.day, autoPrepareUser: ctx.user.id };
+    await tx.insert(schema.payrollSettings).values({ orgId: ctx.org.id, pensionEmployeeRate: "7.00", pensionEmployerRate: "7.00", overtimeRateNormal: "1.25", overtimeRateHoliday: "1.50", standardHoursMonth: "208.00", workStart: "08:00", lateAfterMinutes: 15, ...set })
+      .onConflictDoUpdate({ target: schema.payrollSettings.orgId, set: { ...set, updatedAt: new Date() } });
+    await audit(tx, { orgId: ctx.org.id, actorUserId: ctx.user.id, action: "payroll.auto_prepare_changed", subjectType: "payroll_settings", subjectId: ctx.org.id, before: { day: before.autoPrepareDay ?? null }, after: { day: d.day || null }, ...ctx.request });
+  });
+}
+export async function autoPrepareInfo(ctx: OrgContext) {
+  requireSee(ctx);
+  return withTenant(ctx.org.id, ctx.user.id, async (tx) => {
+    const s = await payrollSettingsTx(tx);
+    if (!s.autoPrepareDay || !s.autoPrepareUser) return { day: null, by: null };
+    const [u] = await tx.select({ name: schema.users.name }).from(schema.users).where(eq(schema.users.id, s.autoPrepareUser));
+    return { day: s.autoPrepareDay, by: u?.name ?? null };
+  });
+}
+
+/**
+ * Called once a day by the scheduler. For each organisation whose day has come and that has no
+ * payroll for this month yet (not even a cancelled one), prepare the draft. Each organisation is
+ * handled separately; one failure does not stop the others. Returns a summary without personal data.
+ */
+export async function runAutoPrepare(now = new Date()) {
+  const { withSystem } = await import("@/db");
+  const { sql } = await import("drizzle-orm");
+  const { resolveOrgContext } = await import("@/modules/access/context");
+  const due = (await withSystem((tx) => tx.execute(sql`select * from due_auto_payrolls()`))).rows as { org_id: string; slug: string; time_zone: string; auto_prepare_day: number; user_id: string }[];
+  const out: { org: string; result: string }[] = [];
+  for (const o of due) {
+    try {
+      const today = new Intl.DateTimeFormat("en-CA", { timeZone: o.time_zone, year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+      if (Number(today.slice(8, 10)) < o.auto_prepare_day) { out.push({ org: o.org_id, result: "not yet" }); continue; }
+      const month = today.slice(0, 7);
+      const [user] = await withTenant(o.org_id, o.user_id, (tx) => tx.select({ id: schema.users.id, name: schema.users.name, email: schema.users.email }).from(schema.users).where(eq(schema.users.id, o.user_id)));
+      if (!user) { out.push({ org: o.org_id, result: "user missing" }); continue; }
+      const exists = await withTenant(o.org_id, o.user_id, (tx) => tx.select({ id: R.id }).from(R).where(eq(R.periodStart, `${month}-01`)));
+      if (exists.length) { out.push({ org: o.org_id, result: "already exists" }); continue; }
+      const ctx = await resolveOrgContext(o.slug, user, { ip: null, userAgent: "scheduler" });
+      await createRun(ctx, { month, notes: "Prepared automatically" });
+      out.push({ org: o.org_id, result: "prepared" });
+    } catch (e) {
+      out.push({ org: o.org_id, result: `failed: ${(e as Error).message.slice(0, 120)}` });
+    }
+  }
+  return out;
 }

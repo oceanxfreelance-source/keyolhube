@@ -23,7 +23,7 @@ export type AttendanceStatus = keyof typeof ATTENDANCE_LABEL;
 
 export async function payrollSettingsTx(tx: Tx) {
   const [s] = await tx.select().from(schema.payrollSettings);
-  return s ?? { ...DEFAULT_RATES, workStart: "08:00:00", lateAfterMinutes: 15, checkinMethod: "wifi_or_qr" as const, officeNetworks: [] as { ip: string; label: string }[], qrSecretEnc: null, qrAllowPrinted: false, qrPrintedVersion: 1 };
+  return s ?? { ...DEFAULT_RATES, workStart: "08:00:00", lateAfterMinutes: 15, checkinMethod: "wifi_or_qr" as const, officeNetworks: [] as { ip: string; label: string }[], qrSecretEnc: null, qrAllowPrinted: false, qrPrintedVersion: 1, autoPrepareDay: null as number | null, autoPrepareUser: null as string | null };
 }
 function nowIn(timeZone: string) {
   const p = new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date());

@@ -11,7 +11,7 @@ import { ActionButton } from "@/ui/ConfirmButton";
 import { Avatar, Badge, Card, formatDate, Money, Notice, PageHeader, StatusBadge } from "@/ui/core";
 import { GenericForm } from "@/ui/GenericForm";
 import { RevealBank } from "@/ui/RevealBank";
-import { adjustLeaveAction, allowanceAction, employeeBankAction, employeeStatusAction, revealEmployeeBankAction, saveEmployeeAction, stopAllowanceAction } from "../actions";
+import { adjustLeaveAction, allowanceAction, employeeBankAction, employeeStatusAction, revealEmployeeBankAction, saveEmployeeAction, stopAllowanceAction, deductionAction, stopDeductionAction } from "../actions";
 import { employeeFields } from "../fields";
 
 const tone = (s: string) => (s === "active" ? "active" : s === "on_notice" ? "pending" : "cancelled");
@@ -21,6 +21,12 @@ function Expiry({ date, today, tz }: { date: string | null; today: string; tz: s
   if (!date) return <>—</>;
   const d = daysUntil(date, today);
   return <span className="inline-flex items-center gap-2">{formatDate(date, tz)}{d < 0 ? <Badge tone="red">Expired</Badge> : d <= 60 ? <Badge tone="amber">{`In ${d} days`}</Badge> : null}</span>;
+}
+
+const monthName = (d: string) => new Intl.DateTimeFormat("en-GB", { month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${d.slice(0, 7)}-01T00:00:00Z`));
+function nextMonths(tz: string) {
+  const now = new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit" }).format(new Date()).slice(0, 7);
+  return Array.from({ length: 13 }, (_, i) => { const x = new Date(`${now}-01T00:00:00Z`); x.setUTCMonth(x.getUTCMonth() + i - 1); const v = x.toISOString().slice(0, 7); return { value: v, label: monthName(v) }; }).slice(1);
 }
 
 export default async function EmployeePage({ params }: { params: Promise<{ org: string; id: string }> }) {
@@ -94,12 +100,20 @@ export default async function EmployeePage({ params }: { params: Promise<{ org: 
             <dl className="space-y-2 text-[13.5px]">
               <div className="flex justify-between gap-3"><dt className="text-ink-3">Basic salary</dt><dd><Money v={e.basicSalary} c={ctx.org.baseCurrency} /></dd></div>
               {d.allowances.filter((a) => a.active).map((a) => <div key={a.id} className="flex justify-between gap-3"><dt className="text-ink-3">{a.name}{a.pensionable ? " · pensionable" : ""}</dt><dd className="flex items-center gap-2"><Money v={a.amount} />{salary && <ActionButton className="text-[11.5px] link" label="Stop" confirm={`Stop ${a.name}?`} action={stopAllowanceAction.bind(null, ctx.org.slug, a.id)} />}</dd></div>)}
+              {d.deductions.map((x) => <div key={x.id} className="flex justify-between gap-3"><dt className="text-ink-3">{x.name}<span className="block text-[11.5px]">deduction · {monthName(x.startMonth)}{x.endMonth ? ` – ${monthName(x.endMonth)}` : " onwards"}</span></dt><dd className="flex items-center gap-2 text-danger"><Money v={`-${x.amount}`} />{salary && <ActionButton className="text-[11.5px] link" label="Stop" confirm={`Stop deducting ${x.name}?`} action={stopDeductionAction.bind(null, ctx.org.slug, x.id)} />}</dd></div>)}
               <div className="flex justify-between gap-3"><dt className="text-ink-3">Pension scheme</dt><dd>{e.pensionEnrolled ? "Enrolled (7% + 7%)" : "Not enrolled"}</dd></div>
               <div className="flex justify-between gap-3"><dt className="text-ink-3">Bank account</dt><dd className="num">{e.bankAccountHint ?? "Not recorded"}</dd></div>
             </dl>
             {salary && e.hasBankDetails && <div className="mt-3"><RevealBank action={revealEmployeeBankAction.bind(null, ctx.org.slug, e.id)} /></div>}
             {salary && <details className="mt-4"><summary className="cursor-pointer text-[13px] link">Add a recurring allowance</summary><div className="mt-3">
               <GenericForm idPrefix="alw" cols={1} resetOnSuccess action={allowanceAction.bind(null, ctx.org.slug, e.id)} submit="Add allowance" fields={[{ name: "name", label: "Name", placeholder: "e.g. Island allowance" }, { name: "amount", label: "Monthly amount", type: "money" }, { name: "pensionable", label: "Counts towards pension", type: "checkbox" }]} />
+            </div></details>}
+            {salary && <details className="mt-3"><summary className="cursor-pointer text-[13px] link">Add a recurring deduction (loan, advance…)</summary><div className="mt-3">
+              <GenericForm idPrefix="ded" cols={2} resetOnSuccess action={deductionAction.bind(null, ctx.org.slug, e.id)} submit="Add deduction" fields={[
+                { name: "name", label: "Name", placeholder: "e.g. Housing loan repayment", full: true }, { name: "amount", label: "Every month", type: "money" },
+                { name: "startMonth", label: "First month", type: "select", options: nextMonths(ctx.org.timeZone) },
+                { name: "months", label: "Number of months (blank = until stopped)", type: "number", full: true },
+              ]} />
             </div></details>}
             {salary && <details className="mt-3"><summary className="cursor-pointer text-[13px] link">{e.hasBankDetails ? "Replace bank details" : "Add bank details"}</summary><div className="mt-3">
               <GenericForm idPrefix="ebank" cols={1} resetOnSuccess action={employeeBankAction.bind(null, ctx.org.slug, e.id)} submit="Save bank details" fields={[{ name: "bankName", label: "Bank", placeholder: "e.g. Bank of Maldives" }, { name: "accountName", label: "Account name" }, { name: "accountNumber", label: "Account number" }]} />

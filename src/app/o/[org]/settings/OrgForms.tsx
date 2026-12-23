@@ -62,3 +62,15 @@ export function LogoForm({ action }: { action: A }) {
     )} />
   );
 }
+
+export function ImageUploadForm({ action, label, hint }: { action: A; label: string; hint: string }) {
+  return (
+    <ActionForm action={action} resetOnSuccess render={() => (
+      <div className="flex flex-wrap items-center gap-3">
+        <input type="file" name="image" accept="image/png,image/jpeg" className="text-[13px] text-ink-2 file:mr-3 file:h-9 file:px-3.5 file:rounded-md file:border file:border-solid file:border-line-strong file:bg-surface file:text-ink file:font-medium file:cursor-pointer" aria-label={label} required />
+        <SubmitButton className="btn" pendingText="Uploading…">{label}</SubmitButton>
+        <p className="hint w-full">{hint}</p>
+      </div>
+    )} />
+  );
+}

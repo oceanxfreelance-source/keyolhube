@@ -134,8 +134,9 @@ export async function getEmployee(ctx: OrgContext, id: string) {
     const [mgr] = row.managerId ? await tx.select({ id: E.id, name: E.fullName }).from(E).where(eq(E.id, row.managerId)) : [];
     const reports = await tx.select({ id: E.id, name: E.fullName, jobTitle: E.jobTitle }).from(E).where(and(eq(E.managerId, row.id), ne(E.status, "terminated"))).orderBy(asc(E.fullName));
     const allowances = showSalary ? await tx.select().from(schema.employeeAllowances).where(eq(schema.employeeAllowances.employeeId, row.id)).orderBy(asc(schema.employeeAllowances.createdAt)) : [];
+    const deductions = showSalary ? await tx.select().from(schema.employeeDeductions).where(and(eq(schema.employeeDeductions.employeeId, row.id), eq(schema.employeeDeductions.active, true))).orderBy(asc(schema.employeeDeductions.startMonth)) : [];
     const [member] = row.memberId ? await tx.select({ name: schema.users.name, email: schema.users.email }).from(schema.organisationMembers).innerJoin(schema.users, eq(schema.users.id, schema.organisationMembers.userId)).where(eq(schema.organisationMembers.id, row.memberId)) : [];
-    return { employee: shape(row, showSalary), department: dept?.name ?? null, manager: mgr ?? null, reports, allowances, account: member ?? null, isMe: a.me?.id === row.id, canSalary: can(ctx, "hr.salary") };
+    return { employee: shape(row, showSalary), department: dept?.name ?? null, manager: mgr ?? null, reports, allowances, deductions, account: member ?? null, isMe: a.me?.id === row.id, canSalary: can(ctx, "hr.salary") };
   });
 }
 
@@ -233,6 +234,36 @@ export async function stopAllowance(ctx: OrgContext, allowanceId: string) {
     if (!a) throw new NotFoundError();
     await audit(tx, { orgId: ctx.org.id, actorUserId: ctx.user.id, action: "employee.allowance_stopped", subjectType: "employee", subjectId: a.employeeId, after: { name: a.name }, ...ctx.request });
     return a.employeeId;
+  });
+}
+
+/** A deduction taken every month, e.g. a loan repayment: from the start month, for a number of months or until stopped. */
+export async function addDeduction(ctx: OrgContext, employeeId: string, input: unknown) {
+  requireFeature(ctx, "hr"); requireWrite(ctx, "hr.salary");
+  const d = parse(z.object({
+    name: text(2, 80, "Name"), amount: moneyInput,
+    startMonth: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Choose the first month"),
+    months: z.union([z.literal(""), z.coerce.number().int().min(1, "At least 1").max(360, "At most 360")]).optional(),
+  }), input);
+  if (m(d.amount).lte(0)) throw new ValidationError("Enter an amount above zero.", { amount: "Above zero" });
+  const start = `${d.startMonth}-01`;
+  let end: string | null = null;
+  if (typeof d.months === "number") { const x = new Date(`${start}T00:00:00Z`); x.setUTCMonth(x.getUTCMonth() + d.months - 1); end = x.toISOString().slice(0, 10); }
+  return withTenant(ctx.org.id, ctx.user.id, async (tx) => {
+    const [e] = await tx.select({ id: E.id }).from(E).where(eq(E.id, parse(uuid, employeeId)));
+    if (!e) throw new NotFoundError();
+    const [row] = await tx.insert(schema.employeeDeductions).values({ orgId: ctx.org.id, employeeId: e.id, name: d.name, amount: d.amount, startMonth: start, endMonth: end, createdBy: ctx.user.id }).returning({ id: schema.employeeDeductions.id });
+    await audit(tx, { orgId: ctx.org.id, actorUserId: ctx.user.id, action: "employee.deduction_added", subjectType: "employee", subjectId: e.id, after: { name: d.name, amount: d.amount, from: start, to: end }, ...ctx.request });
+    return row!.id;
+  });
+}
+export async function stopDeduction(ctx: OrgContext, deductionId: string) {
+  requireFeature(ctx, "hr"); requireWrite(ctx, "hr.salary");
+  return withTenant(ctx.org.id, ctx.user.id, async (tx) => {
+    const [r] = await tx.update(schema.employeeDeductions).set({ active: false }).where(eq(schema.employeeDeductions.id, parse(uuid, deductionId))).returning();
+    if (!r) throw new NotFoundError();
+    await audit(tx, { orgId: ctx.org.id, actorUserId: ctx.user.id, action: "employee.deduction_stopped", subjectType: "employee", subjectId: r.employeeId, after: { name: r.name }, ...ctx.request });
+    return r.employeeId;
   });
 }
 

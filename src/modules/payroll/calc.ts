@@ -29,10 +29,12 @@ export type PayslipInput = {
   otherDeductions: string;
   taxDeduction: string;
   pensionEnrolled: boolean;
+  /** Fixed monthly deductions (loan repayments and similar); not pro-rated. */
+  recurringDeductions?: { name: string; amount: string }[];
 };
 export type PayslipAmounts = {
   basicPay: string; allowances: { name: string; amount: string; pensionable: boolean }[]; allowancesTotal: string; overtimePay: string; unpaidDeduction: string;
-  pensionablePay: string; pensionEmployee: string; pensionEmployer: string; gross: string; totalDeductions: string; net: string;
+  pensionablePay: string; pensionEmployee: string; pensionEmployer: string; recurringDeductionsTotal: string; gross: string; totalDeductions: string; net: string;
 };
 
 const r2 = (v: ReturnType<typeof m>) => v.round(2, 1); // half-up to cents
@@ -54,10 +56,12 @@ export function calculatePayslip(i: PayslipInput, rates: PayrollRates = DEFAULT_
   const pensionEmployee = i.pensionEnrolled ? r2(pensionablePay.times(rates.pensionEmployeeRate).div(100)) : m(0);
   const pensionEmployer = i.pensionEnrolled ? r2(pensionablePay.times(rates.pensionEmployerRate).div(100)) : m(0);
   const gross = basicPay.plus(allowancesTotal).plus(overtimePay).plus(i.otherEarnings || 0).minus(unpaid);
-  const totalDeductions = pensionEmployee.plus(i.taxDeduction || 0).plus(i.otherDeductions || 0);
+  const recurring = (i.recurringDeductions ?? []).reduce((t, d) => t.plus(d.amount), m(0));
+  const totalDeductions = pensionEmployee.plus(i.taxDeduction || 0).plus(i.otherDeductions || 0).plus(recurring);
   return {
     basicPay: basicPay.toFixed(2), allowances, allowancesTotal: allowancesTotal.toFixed(2), overtimePay: overtimePay.toFixed(2), unpaidDeduction: unpaid.toFixed(2),
     pensionablePay: pensionablePay.toFixed(2), pensionEmployee: pensionEmployee.toFixed(2), pensionEmployer: pensionEmployer.toFixed(2),
+    recurringDeductionsTotal: recurring.toFixed(2),
     gross: gross.toFixed(2), totalDeductions: totalDeductions.toFixed(2), net: gross.minus(totalDeductions).toFixed(2),
   };
 }

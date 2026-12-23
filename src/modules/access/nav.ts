@@ -8,6 +8,8 @@ export const NAV: NavItem[] = [
   { key: "overview", label: "Overview", path: "", icon: "LayoutDashboard", built: true },
   { key: "employees", label: "Employees", path: "/employees", icon: "Users", features: ["hr"], built: true },
   { key: "leave", label: "Leave", path: "/leave", icon: "CalendarDays", features: ["hr"], built: true },
+  { key: "attendance", label: "Attendance", path: "/attendance", icon: "Clock", features: ["attendance"], built: true },
+  { key: "payroll", label: "Payroll & Payslips", path: "/payroll", icon: "Wallet", features: ["payroll"], built: true },
   { key: "departments", label: "Departments", path: "/departments", icon: "Network", features: ["departments"], built: true },
   { key: "reports", label: "Reports", path: "/reports", icon: "BarChart3", features: ["reports"], permissions: ["reports.view"], built: true },
   { key: "documents", label: "Policies & Documents", path: "/documents", icon: "Files", features: ["documents"], built: true },

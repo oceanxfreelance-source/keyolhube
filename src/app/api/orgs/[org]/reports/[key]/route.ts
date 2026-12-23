@@ -17,7 +17,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ org: str
     const ctx = await loadOrgContext(org);
     if (!ctx.permissions.has("reports.export")) return NextResponse.json({ error: "You do not have permission to export reports." }, { status: 403 });
     const { def, result, params: p, yearLabel } = await runReport(ctx, key, { year: url.searchParams.get("year") ?? undefined, from: url.searchParams.get("from") ?? undefined, to: url.searchParams.get("to") ?? undefined });
-    const period = def.params.includes("year") ? `Financial year ${yearLabel ?? ""}` : def.params.includes("range") ? `${p.from} to ${p.to}` : "Current position";
+    const period = def.params.includes("year") ? `Year ${yearLabel ?? ""}` : def.params.includes("range") ? `${p.from} to ${p.to}` : "Current position";
     const generated = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: ctx.org.timeZone }).format(new Date());
     const body = format === "csv" ? Buffer.from(toCsv(result), "utf8") : format === "xlsx" ? toXlsx(def.title, result) : await toPdf({ org: ctx.org.name, title: def.title, subtitle: period, generated, currency: ctx.org.baseCurrency }, result);
     await withTenant(ctx.org.id, ctx.user.id, (tx) => audit(tx, { orgId: ctx.org.id, actorUserId: ctx.user.id, action: "report.exported", subjectType: "report", subjectId: null, after: { report: def.key, format, rows: result.rows.length, period }, ...ctx.request }));

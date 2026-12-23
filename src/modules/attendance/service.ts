@@ -5,7 +5,7 @@
 import { and, asc, eq, gte, inArray, lte, ne } from "drizzle-orm";
 import { z } from "zod";
 import { schema, withTenant, type Tx } from "@/db";
-import { ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
+import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
 import { optionalText, parse, uuid } from "@/lib/validation";
 import { audit } from "@/modules/audit/audit";
 import { can, type OrgContext } from "@/modules/access/context";
@@ -100,6 +100,9 @@ export async function setAttendance(ctx: OrgContext, input: unknown) {
     const [emp] = await tx.select({ id: schema.employees.id, join: schema.employees.joinDate }).from(schema.employees).where(eq(schema.employees.id, d.employeeId));
     if (!emp) throw new NotFoundError("Employee not found.");
     if (d.workDate < emp.join) throw new ValidationError("That date is before the employee joined.", { workDate: "Before joining" });
+    const [locked] = await tx.select({ id: schema.payrollRuns.id }).from(schema.payrollRuns)
+      .where(and(eq(schema.payrollRuns.periodStart, `${d.workDate.slice(0, 7)}-01`), inArray(schema.payrollRuns.status, ["approved", "paid"])));
+    if (locked) throw new ConflictError("Payroll for this month is approved, so its attendance is locked.");
     const [before] = await tx.select().from(A).where(and(eq(A.employeeId, d.employeeId), eq(A.workDate, d.workDate)));
     const values = { status: d.status, checkIn: d.checkIn, checkOut: d.checkOut, overtimeHours: d.overtimeHours, overtimeHoliday: d.overtimeHoliday, note: d.note, source: "manual" as const, recordedBy: ctx.user.id, updatedAt: new Date() };
     if (before) await tx.update(A).set(values).where(eq(A.id, before.id));

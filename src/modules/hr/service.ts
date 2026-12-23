@@ -216,7 +216,7 @@ export async function setEmployeeStatus(ctx: OrgContext, id: string, input: unkn
 
 export async function addAllowance(ctx: OrgContext, employeeId: string, input: unknown) {
   requireFeature(ctx, "hr"); requireWrite(ctx, "hr.salary");
-  const d = parse(z.object({ name: text(2, 80, "Name"), amount: moneyInput, pensionable: z.union([z.literal("on"), z.boolean()]).optional().transform((v) => v === true || v === "on") }), input);
+  const d = parse(z.object({ name: text(2, 80, "Name"), amount: moneyInput, pensionable: z.union([z.literal("on"), z.literal(""), z.boolean()]).optional().transform((v) => v === true || v === "on") }), input);
   if (m(d.amount).lte(0)) throw new ValidationError("Enter an amount above zero.", { amount: "Above zero" });
   return withTenant(ctx.org.id, ctx.user.id, async (tx) => {
     const [e] = await tx.select({ id: E.id }).from(E).where(eq(E.id, parse(uuid, employeeId)));

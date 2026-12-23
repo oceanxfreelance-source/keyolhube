@@ -1,0 +1,90 @@
+import { add, fmt } from "@/lib/money";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Download, FileSpreadsheet, Landmark, PiggyBank } from "lucide-react";
+import { orgPage } from "@/lib/page";
+import { NotFoundError } from "@/lib/errors";
+import { getRun, monthLabel, PAYROLL_STATUS_LABEL } from "@/modules/payroll/service";
+import { ActionButton } from "@/ui/ConfirmButton";
+import { Card, formatDateTime, Money, Notice, PageHeader, StatCard, StatusBadge } from "@/ui/core";
+import { GenericForm } from "@/ui/GenericForm";
+import { adjustAction, approveAction, cancelAction, paidAction, recalcAction } from "../actions";
+
+const tone = (s: string) => (s === "paid" ? "completed" : s === "approved" ? "approved" : s === "draft" ? "draft" : "cancelled");
+const n = (v: string) => Number(v);
+
+export default async function PayrollRun({ params }: { params: Promise<{ org: string; id: string }> }) {
+  const { org, id } = await params;
+  const ctx = await orgPage(org);
+  if (!ctx.features.has("payroll")) notFound();
+  const base = `/o/${ctx.org.slug}`;
+  const d = await getRun(ctx, id).catch((e) => { if (e instanceof NotFoundError) notFound(); throw e; });
+  const { run, slips } = d;
+  const tz = ctx.org.timeZone, cur = ctx.org.baseCurrency;
+  const file = (k: string) => `/api/orgs/${ctx.org.slug}/payroll/${run.id}?file=${k}`;
+  return (
+    <>
+      <PageHeader title={`Payroll · ${monthLabel(run.periodStart)}`} description={`${run.runNo} · prepared by ${d.preparedBy ?? "—"} on ${formatDateTime(run.createdAt, tz)}`} crumbs={[{ label: "Payroll", href: `${base}/payroll` }, { label: run.runNo }]}
+        actions={<StatusBadge status={tone(run.status)} label={PAYROLL_STATUS_LABEL[run.status]} />} />
+      {run.status === "cancelled" && <div className="mb-4"><Notice tone="red" title="Cancelled">{run.cancelledReason}</Notice></div>}
+      {run.status === "draft" && <div className="mb-4"><Notice title="Draft">Check every payslip, then ask someone with approval rights to approve. Employees cannot see draft payslips.</Notice></div>}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+        <StatCard label="Employees" value={run.employees} icon={Landmark} />
+        <StatCard label="Gross pay" value={<Money v={run.gross} c={cur} />} icon={FileSpreadsheet} tone="violet" />
+        <StatCard label="Net pay to bank" value={<Money v={run.net} c={cur} />} icon={Landmark} tone="teal" />
+        <StatCard label="Pension (employee + employer)" value={<Money v={add(run.pensionEmployee, run.pensionEmployer)} c={cur} />} hint={`Employer cost ${fmt(add(run.gross, run.pensionEmployer), cur)}`} icon={PiggyBank} tone="amber" />
+      </div>
+      <div className="space-y-6">
+        <Card title="Payslips" pad={false}
+          actions={d.canEdit ? <ActionButton label="Recalculate" confirm="Recalculate from the latest employee, leave and attendance records? Manual adjustments are kept." action={recalcAction.bind(null, ctx.org.slug, run.id)} /> : undefined}>
+          <div className="overflow-x-auto"><table className="table"><thead><tr><th>Employee</th><th className="text-right">Days</th><th className="text-right">Basic</th><th className="text-right">Allowances</th><th className="text-right">Overtime</th><th className="text-right">Unpaid</th><th className="text-right">Gross</th><th className="text-right">Pension</th><th className="text-right">Tax / other</th><th className="text-right">Net</th><th></th></tr></thead>
+            <tbody>{slips.map((s) => (
+              <tr key={s.id} className="align-top">
+                <td><Link className="link font-medium" href={`${base}/employees/${s.employeeId}`}>{s.fullName}</Link><div className="text-[11.5px] text-ink-3">{s.employeeNo}{s.department ? ` · ${s.department}` : ""}{s.nationality !== "MV" ? " · expat" : ""}</div></td>
+                <td className="text-right num text-[12.5px]">{s.paidDays}/{s.calendarDays}</td>
+                <td className="text-right"><Money v={s.basicPay} /></td><td className="text-right"><Money v={s.allowancesTotal} /></td>
+                <td className="text-right"><Money v={s.overtimePay} />{n(s.overtimeHours) + n(s.overtimeHolidayHours) > 0 && <div className="text-[11px] text-ink-3">{n(s.overtimeHours) + n(s.overtimeHolidayHours)} h</div>}</td>
+                <td className="text-right">{n(s.unpaidDeduction) > 0 ? <><Money v={`-${s.unpaidDeduction}`} /><div className="text-[11px] text-ink-3">{n(s.unpaidLeaveDays) + n(s.absentDays)} d</div></> : "—"}</td>
+                <td className="text-right"><Money v={s.gross} />{n(s.otherEarnings) > 0 && <div className="text-[11px] text-ink-3">incl. {s.otherEarningsNote}</div>}</td>
+                <td className="text-right">{s.pensionEnrolled ? <Money v={s.pensionEmployee} /> : <span className="text-[11.5px] text-ink-3">Not enrolled</span>}</td>
+                <td className="text-right"><Money v={add(s.taxDeduction, s.otherDeductions)} />{s.otherDeductionsNote && <div className="text-[11px] text-ink-3">{s.otherDeductionsNote}</div>}</td>
+                <td className="text-right font-semibold"><Money v={s.net} /></td>
+                <td className="whitespace-nowrap">
+                  <a className="link text-[12.5px]" href={`/api/orgs/${ctx.org.slug}/payslips/${s.id}`} target="_blank" rel="noopener">PDF</a>
+                  {d.canEdit && <details className="mt-1"><summary className="cursor-pointer text-[12.5px] link">Adjust</summary><div className="mt-2 w-[320px]">
+                    <GenericForm idPrefix={`adj-${s.id.slice(0, 6)}`} cols={2} action={adjustAction.bind(null, ctx.org.slug, s.id)} submit="Save" fields={[
+                      { name: "overtimeHours", label: "Overtime hours", defaultValue: String(n(s.overtimeHours)) }, { name: "overtimeHolidayHours", label: "Holiday overtime hours", defaultValue: String(n(s.overtimeHolidayHours)) },
+                      { name: "otherEarnings", label: "Bonus / other pay", type: "money", defaultValue: n(s.otherEarnings) ? s.otherEarnings : "" }, { name: "otherEarningsNote", label: "For", defaultValue: s.otherEarningsNote, placeholder: "e.g. Service charge" },
+                      { name: "otherDeductions", label: "Other deduction", type: "money", defaultValue: n(s.otherDeductions) ? s.otherDeductions : "" }, { name: "otherDeductionsNote", label: "For", defaultValue: s.otherDeductionsNote, placeholder: "e.g. Salary advance" },
+                      { name: "taxDeduction", label: "Income tax withheld", type: "money", defaultValue: n(s.taxDeduction) ? s.taxDeduction : "", full: true, hint: "Enter the amount you calculated; it is not calculated automatically." },
+                    ]} /></div></details>}
+                </td>
+              </tr>))}</tbody>
+            <tfoot><tr className="font-semibold"><td>Total</td><td></td><td></td><td></td><td></td><td></td><td className="text-right"><Money v={run.gross} /></td><td className="text-right"><Money v={run.pensionEmployee} /></td><td></td><td className="text-right"><Money v={run.net} /></td><td></td></tr></tfoot>
+          </table></div>
+        </Card>
+        <div className="grid md:grid-cols-3 gap-6 items-start">
+          <Card title="Approval">
+            <dl className="space-y-2 text-[13px]">
+              <div><dt className="text-ink-3 text-[12px]">Prepared by</dt><dd>{d.preparedBy}</dd></div>
+              {run.approvedBy && <div><dt className="text-ink-3 text-[12px]">Approved by</dt><dd>{d.approvedBy} · {formatDateTime(run.approvedAt!, tz)}</dd></div>}
+              {run.paidBy && <div><dt className="text-ink-3 text-[12px]">Marked paid by</dt><dd>{d.paidBy} · {formatDateTime(run.paidAt!, tz)}<br /><span className="text-ink-3">Ref. {run.paymentReference}</span></dd></div>}
+            </dl>
+            {d.approveBlockedReason && <p className="mt-3 text-[12.5px] text-amber-700">{d.approveBlockedReason}</p>}
+            {d.canApprove && <div className="mt-4"><ActionButton className="btn btn-primary w-full" label="Approve payroll" confirm={`Approve ${run.runNo}? Net pay ${cur} ${run.net}. Payslips will be frozen and visible to employees.`} action={approveAction.bind(null, ctx.org.slug, run.id)} /></div>}
+            {d.canPay && <div className="mt-4"><GenericForm idPrefix="paid" cols={1} action={paidAction.bind(null, ctx.org.slug, run.id)} submit="Mark as paid" fields={[{ name: "reference", label: "Bank transfer reference", placeholder: "e.g. BML batch 2026-12" }]} /></div>}
+          </Card>
+          {run.status !== "cancelled" && <Card title="Files">
+            <div className="space-y-2">
+              {d.canBank && <a className="btn w-full justify-start" href={file("bank")}><Download size={15} /> Bank transfer file (CSV)</a>}
+              <a className="btn w-full justify-start" href={file("pension")}><Download size={15} /> Pension contributions (CSV)</a>
+              <a className="btn w-full justify-start" href={file("register")}><Download size={15} /> Payroll register (CSV)</a>
+            </div>
+            <p className="text-[12px] text-ink-3 mt-3">Every download is recorded in the audit log. Upload the pension figures to the Maldives Pension Administration Office portal.</p>
+          </Card>}
+          {d.canCancel && <Card title="Cancel payroll"><GenericForm idPrefix="cancel" cols={1} danger action={cancelAction.bind(null, ctx.org.slug, run.id)} submit="Cancel this payroll" fields={[{ name: "reason", label: "Reason", placeholder: "e.g. Wrong month, prepared again" }]} /></Card>}
+        </div>
+      </div>
+    </>
+  );
+}

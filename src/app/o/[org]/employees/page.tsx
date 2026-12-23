@@ -1,0 +1,56 @@
+import Link from "next/link";
+import { CalendarClock, Globe2, UserPlus, Users } from "lucide-react";
+import { orgPage } from "@/lib/page";
+import { can } from "@/modules/access/context";
+import { ALERT_LABEL, EMPLOYEE_STATUS_LABEL, EMPLOYMENT_TYPE_LABEL, employeeFormOptions, hrOverview, listEmployees } from "@/modules/hr/service";
+import { Avatar, Badge, Card, EmptyState, formatDate, PageHeader, StatCard, StatusBadge } from "@/ui/core";
+
+export const metadata = { title: "Employees" };
+const tone = (s: string) => (s === "active" ? "active" : s === "on_notice" ? "pending" : "cancelled");
+
+export default async function Employees({ params, searchParams }: { params: Promise<{ org: string }>; searchParams: Promise<{ q?: string; department?: string; status?: string }> }) {
+  const ctx = await orgPage((await params).org);
+  const sp = await searchParams;
+  const base = `/o/${ctx.org.slug}`;
+  const manage = can(ctx, "hr.manage") && !ctx.support;
+  const header = <PageHeader title="Employees" description="Your people: personal details, documents, job, pay and leave." crumbs={[{ label: "Overview", href: base }, { label: "Employees" }]}
+    actions={manage ? <Link className="btn btn-primary" href={`${base}/employees/new`}><UserPlus size={16} /> Add employee</Link> : undefined} />;
+  if (!ctx.features.has("hr")) return <>{header}<Card><EmptyState title="HR is not part of your plan" /></Card></>;
+  let rows; try { rows = await listEmployees(ctx, { q: sp.q?.slice(0, 100), departmentId: sp.department || undefined, status: sp.status ?? "current" }); } catch { return <>{header}<Card><EmptyState title="You do not have access to employee records">Ask HR to link your user account to your employee record.</EmptyState></Card></>; }
+  const [ov, opts] = await Promise.all([hrOverview(ctx), employeeFormOptions(ctx)]);
+  const tz = ctx.org.timeZone;
+  return (
+    <>
+      {header}
+      <div className="grid sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
+        <StatCard label="Headcount" value={ov.total} hint={`${ov.newJoiners} joined in the last 30 days`} icon={Users} />
+        <StatCard label="Maldivian / expatriate" value={`${ov.locals} / ${ov.expats}`} hint="Current employees" icon={Globe2} tone="teal" />
+        <StatCard label="On leave today" value={ov.onLeave.length} hint={ov.onLeave.slice(0, 3).map((x) => x.name).join(", ") || "Nobody"} icon={CalendarClock} tone="violet" href={`${base}/leave?tab=calendar`} />
+        <StatCard label="Expiring soon" value={ov.alerts.length} hint="Permits, passports, visas, probation, contracts" icon={CalendarClock} tone={ov.alerts.some((a) => a.days < 0) ? "red" : ov.alerts.length ? "amber" : "green"} />
+      </div>
+      {ov.alerts.length > 0 && <div className="mb-6"><Card title="Needs attention" description="Documents expiring and dates coming up. Expired items are shown first." pad={false}>
+        <div className="overflow-x-auto"><table className="table"><thead><tr><th>Employee</th><th>What</th><th>Date</th><th className="text-right">When</th></tr></thead>
+          <tbody>{ov.alerts.slice(0, 10).map((a, i) => <tr key={i}><td><Link className="link" href={`${base}/employees/${a.employeeId}`}>{a.name}</Link></td><td>{ALERT_LABEL[a.kind]}</td><td>{formatDate(a.date, tz)}</td>
+            <td className="text-right"><Badge tone={a.days < 0 ? "red" : a.days <= 14 ? "amber" : "blue"}>{a.days < 0 ? `${-a.days} days ago` : a.days === 0 ? "Today" : `In ${a.days} days`}</Badge></td></tr>)}</tbody></table></div>
+      </Card></div>}
+      <form method="get" className="flex flex-wrap gap-2 mb-3">
+        <input name="q" defaultValue={sp.q} placeholder="Search name, number or job title" className="input max-w-sm" aria-label="Search" />
+        <select name="department" defaultValue={sp.department ?? ""} className="input w-48" aria-label="Department"><option value="">All departments</option>{opts.departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
+        <select name="status" defaultValue={sp.status ?? "current"} className="input w-40" aria-label="Status"><option value="current">Current</option><option value="active">Active</option><option value="on_notice">Serving notice</option><option value="terminated">Left</option><option value="all">Everyone</option></select>
+        <button className="btn">Filter</button>
+      </form>
+      <Card pad={false}>
+        {rows.length === 0 ? <EmptyState icon={<Users size={20} />} title="No employees yet" action={manage ? <Link className="btn btn-primary" href={`${base}/employees/new`}>Add your first employee</Link> : undefined} /> : (
+          <div className="overflow-x-auto"><table className="table"><thead><tr><th>Employee</th><th>Job title</th><th>Department</th><th>Type</th><th>Joined</th><th>Nationality</th><th>Status</th></tr></thead>
+            <tbody>{rows.map((e) => (
+              <tr key={e.id}>
+                <td><Link href={`${base}/employees/${e.id}`} className="flex items-center gap-2.5 group"><Avatar name={e.fullName} size={30} /><span><span className="link font-medium">{e.fullName}</span><span className="block text-[11.5px] text-ink-3 num">{e.employeeNo}</span></span></Link></td>
+                <td>{e.jobTitle ?? "—"}</td><td>{e.department ?? "—"}</td><td className="text-[12.5px]">{EMPLOYMENT_TYPE_LABEL[e.employmentType]}</td><td className="text-[12.5px]">{formatDate(e.joinDate, tz)}</td>
+                <td className="text-[12.5px]">{e.nationality === "MV" ? "Maldivian" : <>Expatriate · {e.nationality}</>}</td>
+                <td><StatusBadge status={tone(e.status)} label={EMPLOYEE_STATUS_LABEL[e.status]} /></td>
+              </tr>))}</tbody></table></div>
+        )}
+      </Card>
+    </>
+  );
+}

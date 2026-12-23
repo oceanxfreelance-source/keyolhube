@@ -23,6 +23,7 @@ export const FEATURES = {
   audit_log: "Audit log",
   fixed_assets: "Fixed asset register",
   stock: "Stock (consumables)",
+  hr: "HR: employees and leave",
   // Business Edition only
   purchase_orders: "Purchase orders",
   invoices: "Supplier invoices",
@@ -81,6 +82,11 @@ export const PERMISSIONS: readonly Permission[] = [
   { key: "suppliers.view", module: "Procurement", description: "View suppliers", feature: "suppliers" },
   { key: "suppliers.manage", module: "Procurement", description: "Create and edit suppliers", feature: "suppliers" },
   { key: "suppliers.bank_details", module: "Procurement", description: "View and edit supplier bank details", feature: "suppliers" },
+  { key: "hr.view", module: "HR", description: "View employee records", feature: "hr" },
+  { key: "hr.manage", module: "HR", description: "Add and edit employees and their documents", feature: "hr" },
+  { key: "hr.salary", module: "HR", description: "View and edit salaries and bank details", feature: "hr" },
+  { key: "leave.approve", module: "HR", description: "Approve or reject leave for anyone", feature: "hr" },
+  { key: "leave.manage", module: "HR", description: "Manage leave types, holidays and balance adjustments", feature: "hr" },
   { key: "suppliers.review", module: "Procurement", description: "Rate suppliers after a purchase", feature: "suppliers" },
   { key: "procurement.process", module: "Procurement", description: "Process approved requests, RFQs and quotations", feature: "rfq" },
   { key: "quotations.decide", module: "Procurement", description: "Record the supplier selection decision", feature: "quotations" },
@@ -110,7 +116,7 @@ type RoleTemplate = { key: string; name: string; description: string; permission
 export const ROLE_TEMPLATES: readonly RoleTemplate[] = [
   { key: "owner", name: "Owner / Administrator", description: "Full control of the organisation", permissions: "*" },
   { key: "manager", name: "Manager", description: "Organisation-wide visibility, reports and approvals when assigned",
-    permissions: ["suppliers.review", "members.view", "audit.view", "budgets.view", "requests.create", "requests.view_all", "approvals.act", "suppliers.view", "po.approve", "quotations.decide", "invoices.verify", "reports.view", "reports.finance", "reports.export", "assets.view", "stock.view"] },
+    permissions: ["hr.view", "leave.approve", "suppliers.review", "members.view", "audit.view", "budgets.view", "requests.create", "requests.view_all", "approvals.act", "suppliers.view", "po.approve", "quotations.decide", "invoices.verify", "reports.view", "reports.finance", "reports.export", "assets.view", "stock.view"] },
   { key: "department_head", name: "Department Head", description: "Department requests, approvals and budgets",
     permissions: ["suppliers.review", "members.view", "budgets.view", "requests.create", "requests.view_department", "approvals.act", "reports.view", "assets.view", "stock.view"] },
   { key: "approver", name: "Approver", description: "Reviews and decides on assigned approvals",
@@ -121,11 +127,12 @@ export const ROLE_TEMPLATES: readonly RoleTemplate[] = [
     permissions: ["suppliers.review", "budgets.view", "requests.create", "requests.view_all", "suppliers.view", "suppliers.bank_details", "invoices.manage", "invoices.verify", "payments.record", "council.finance", "council.references", "reports.view", "reports.finance", "reports.export", "assets.view", "assets.manage", "assets.dispose", "stock.view"] },
   { key: "receiving_officer", name: "Receiving Officer", description: "Records deliveries",
     permissions: ["suppliers.review", "requests.create", "receiving.record", "documents.manage", "stock.view", "stock.manage", "stock.issue"] },
+  { key: "hr_manager", name: "HR Manager", description: "Employee records, leave and payroll", permissions: ["hr.view", "hr.manage", "hr.salary", "leave.approve", "leave.manage", "members.view"] },
   { key: "employee", name: "Employee", description: "Creates and tracks own purchase requests", permissions: ["requests.create"] },
 ];
 
 export type PlanSeed = { key: string; name: string; edition: "council" | "business" | "any"; maxUsers: number | null; sortOrder: number; features: FeatureKey[] };
-const STARTER: FeatureKey[] = ["purchase_requests", "approvals", "budgets", "activity_codes", "departments", "documents", "audit_log"];
+const STARTER: FeatureKey[] = ["purchase_requests", "approvals", "budgets", "activity_codes", "departments", "documents", "audit_log", "hr"];
 const PROFESSIONAL: FeatureKey[] = [...STARTER, "projects", "advanced_workflows", "suppliers", "rfq", "quotations", "reports", "fixed_assets", "stock"];
 const BUSINESS: FeatureKey[] = [...PROFESSIONAL, "purchase_orders", "receiving", "invoices", "three_way_match", "payments", "advanced_reports"];
 export const DEFAULT_PLANS: readonly PlanSeed[] = [

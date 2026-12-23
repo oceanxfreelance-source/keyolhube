@@ -5,6 +5,7 @@ import { schema, withTenant, withUser, type Tx } from "@/db";
 import { ConflictError, ForbiddenError, ValidationError } from "@/lib/errors";
 import { countryCode, currencyCode, optionalText, parse, text, timeZone } from "@/lib/validation";
 import { audit, diff } from "@/modules/audit/audit";
+import { seedLeaveTypes } from "@/modules/hr/service";
 import { DEFAULT_PLAN_FOR, PERMISSIONS, ROLE_TEMPLATES, type OrgType } from "@/modules/access/catalog";
 import type { OrgContext, SessionUser } from "@/modules/access/context";
 import { requireWrite } from "@/modules/access/guards";
@@ -48,6 +49,7 @@ export async function createOrganisation(user: SessionUser, input: unknown, opts
         // From here on act inside the new organisation (row-level security now applies to it).
         await tx.execute(sql`select set_config('app.org_id', ${orgId}, true)`);
         const roleIds = await seedRoles(tx, orgId);
+        await seedLeaveTypes(tx, orgId);
         const [member] = await tx.select({ id: schema.organisationMembers.id }).from(schema.organisationMembers)
           .where(and(eq(schema.organisationMembers.orgId, orgId), eq(schema.organisationMembers.userId, user.id)));
         await tx.insert(schema.memberRoles).values({ orgId, memberId: member!.id, roleId: roleIds.owner! });

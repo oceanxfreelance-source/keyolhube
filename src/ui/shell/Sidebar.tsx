@@ -2,16 +2,17 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  Armchair, Award, BarChart3, Boxes, Building2, CheckSquare, ClipboardList, FileText, Files, FolderKanban, Hash, LayoutDashboard, Network,
+  Armchair, Award, BarChart3, CalendarDays, Users, Boxes, Building2, CheckSquare, ClipboardList, FileText, Files, FolderKanban, Hash, LayoutDashboard, Network,
   PackageCheck, PiggyBank, Receipt, Scale, ScrollText, Settings, Wallet, Workflow, type LucideIcon,
 } from "lucide-react";
 import { BrandLockup } from "../Brand";
 import { cx } from "../core";
 
-const ICONS: Record<string, LucideIcon> = { Armchair, Award, BarChart3, Boxes, Building2, CheckSquare, ClipboardList, FileText, Files, FolderKanban, Hash, LayoutDashboard, Network, PackageCheck, PiggyBank, Receipt, Scale, ScrollText, Settings, Wallet, Workflow };
+const ICONS: Record<string, LucideIcon> = { Armchair, Award, BarChart3, CalendarDays, Users, Boxes, Building2, CheckSquare, ClipboardList, FileText, Files, FolderKanban, Hash, LayoutDashboard, Network, PackageCheck, PiggyBank, Receipt, Scale, ScrollText, Settings, Wallet, Workflow };
 // Sections for the menu; items not listed fall into the last group.
 const GROUPS: { label: string | null; keys: string[] }[] = [
   { label: null, keys: ["overview", "approvals"] },
+  { label: "People", keys: ["employees", "leave"] },
   { label: "Purchasing", keys: ["requests", "procurement", "suppliers", "supplier-performance", "purchase-orders", "receiving"] },
   { label: "Inventory", keys: ["assets", "stock"] },
   { label: "Finance", keys: ["invoices", "payments", "budgets", "reports"] },

@@ -1,0 +1,122 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { orgPage } from "@/lib/page";
+import { NotFoundError } from "@/lib/errors";
+import { can } from "@/modules/access/context";
+import { attachmentsFor } from "@/modules/attachments/service";
+import { EMPLOYEE_STATUS_LABEL, EMPLOYMENT_TYPE_LABEL, employeeFormOptions, getEmployee, LEAVE_STATUS_LABEL, leaveBalances, listLeave, listLeaveTypes, todayIn } from "@/modules/hr/service";
+import { daysUntil, serviceMonths } from "@/modules/hr/days";
+import { Attachments } from "@/ui/Attachments";
+import { ActionButton } from "@/ui/ConfirmButton";
+import { Avatar, Badge, Card, formatDate, Money, Notice, PageHeader, StatusBadge } from "@/ui/core";
+import { GenericForm } from "@/ui/GenericForm";
+import { RevealBank } from "../../suppliers/[id]/Reveal";
+import { adjustLeaveAction, allowanceAction, employeeBankAction, employeeStatusAction, revealEmployeeBankAction, saveEmployeeAction, stopAllowanceAction } from "../actions";
+import { employeeFields } from "../fields";
+
+const tone = (s: string) => (s === "active" ? "active" : s === "on_notice" ? "pending" : "cancelled");
+const leaveTone = (s: string) => (s === "approved" ? "approved" : s === "pending" ? "pending" : s === "rejected" ? "rejected" : "cancelled");
+
+function Expiry({ date, today, tz }: { date: string | null; today: string; tz: string }) {
+  if (!date) return <>—</>;
+  const d = daysUntil(date, today);
+  return <span className="inline-flex items-center gap-2">{formatDate(date, tz)}{d < 0 ? <Badge tone="red">Expired</Badge> : d <= 60 ? <Badge tone="amber">{`In ${d} days`}</Badge> : null}</span>;
+}
+
+export default async function EmployeePage({ params }: { params: Promise<{ org: string; id: string }> }) {
+  const { org, id } = await params;
+  const ctx = await orgPage(org);
+  if (!ctx.features.has("hr")) notFound();
+  const base = `/o/${ctx.org.slug}`;
+  const d = await getEmployee(ctx, id).catch((e) => { if (e instanceof NotFoundError) notFound(); throw e; });
+  const { employee: e } = d;
+  const tz = ctx.org.timeZone, today = todayIn(tz), year = Number(today.slice(0, 4));
+  const manage = can(ctx, "hr.manage") && !ctx.support;
+  const salary = d.canSalary && !ctx.support;
+  const [balances, leave, files, opts, types] = await Promise.all([
+    leaveBalances(ctx, e.id, year), listLeave(ctx, { scope: "all", employeeId: e.id }), attachmentsFor(ctx, "employee", e.id),
+    manage ? employeeFormOptions(ctx, e.id) : Promise.resolve(null), can(ctx, "leave.manage") ? listLeaveTypes(ctx, true) : Promise.resolve([]),
+  ]);
+  const months = serviceMonths(e.joinDate, e.terminationDate ?? today);
+  const row = (k: string, v: React.ReactNode) => <div key={k}><dt className="text-ink-3 text-[12px]">{k}</dt><dd className="mt-0.5">{v ?? "—"}</dd></div>;
+  return (
+    <>
+      <PageHeader title={e.fullName} description={[e.jobTitle, d.department, `${e.employeeNo}`].filter(Boolean).join(" · ")} crumbs={[{ label: "Employees", href: `${base}/employees` }, { label: e.employeeNo }]}
+        actions={<div className="flex items-center gap-2">{d.isMe && <Badge tone="blue">This is you</Badge>}<StatusBadge status={tone(e.status)} label={EMPLOYEE_STATUS_LABEL[e.status]} /></div>} />
+      {e.status === "terminated" && <div className="mb-4"><Notice tone="amber" title={`Left on ${formatDate(e.terminationDate!, tz)}`}>{e.terminationReason}</Notice></div>}
+      <div className="grid lg:grid-cols-3 gap-6 items-start">
+        <div className="lg:col-span-2 space-y-6">
+          <Card>
+            <div className="flex items-center gap-4">
+              <Avatar name={e.fullName} size={56} />
+              <div className="min-w-0"><div className="text-[18px] font-semibold tracking-tight">{e.preferredName ? `${e.fullName} (${e.preferredName})` : e.fullName}</div>
+                <div className="text-[13px] text-ink-2">{e.jobTitle ?? "No job title"}{d.department ? ` · ${d.department}` : ""}{d.manager ? <> · reports to <Link className="link" href={`${base}/employees/${d.manager.id}`}>{d.manager.name}</Link></> : null}</div></div>
+            </div>
+            <dl className="mt-5 grid sm:grid-cols-3 gap-4 text-[13.5px]">
+              {row("Employment", EMPLOYMENT_TYPE_LABEL[e.employmentType])}
+              {row("Joined", `${formatDate(e.joinDate, tz)} · ${Math.floor(months / 12)} yr ${months % 12} mo`)}
+              {row("Probation ends", e.probationEnd ? formatDate(e.probationEnd, tz) : null)}
+              {row("Contract ends", <Expiry date={e.contractEnd} today={today} tz={tz} />)}
+              {row("Nationality", e.nationality === "MV" ? "Maldivian" : `Expatriate (${e.nationality})`)}
+              {row("National ID", e.nationalId)}
+              {row("Email", e.email)}{row("Phone", e.phone)}
+              {row("Emergency contact", e.emergencyContact ? `${e.emergencyContact}${e.emergencyPhone ? ` · ${e.emergencyPhone}` : ""}` : null)}
+            </dl>
+          </Card>
+          <Card title="Documents and expiry dates" description="Expiring documents also appear on the Employees page.">
+            <dl className="grid sm:grid-cols-3 gap-4 text-[13.5px]">
+              {row("Passport", e.passportNo)}{row("Passport expiry", <Expiry date={e.passportExpiry} today={today} tz={tz} />)}{row("Visa expiry", <Expiry date={e.visaExpiry} today={today} tz={tz} />)}
+              {row("Work permit", e.workPermitNo)}{row("Work permit expiry", <Expiry date={e.workPermitExpiry} today={today} tz={tz} />)}{row("Date of birth", e.dateOfBirth ? formatDate(e.dateOfBirth, tz) : null)}
+            </dl>
+          </Card>
+          <Card title={`Leave ${year}`} description="Working days, Sunday to Thursday, excluding public holidays." pad={false}
+            actions={d.isMe ? <Link className="btn btn-sm btn-primary" href={`${base}/leave`}>Request leave</Link> : undefined}>
+            <div className="overflow-x-auto"><table className="table"><thead><tr><th>Type</th><th className="text-right">Entitled</th><th className="text-right">Adjusted</th><th className="text-right">Taken</th><th className="text-right">Pending</th><th className="text-right">Left</th></tr></thead>
+              <tbody>{balances.map((b) => <tr key={b.typeId}><td>{b.name}{!b.eligible && <span className="block text-[11.5px] text-ink-3">{b.reason}</span>}</td><td className="text-right num">{b.remaining == null ? "No limit" : b.entitled}</td><td className="text-right num">{b.adjusted || "—"}</td><td className="text-right num">{b.taken || "—"}</td><td className="text-right num">{b.pending || "—"}</td><td className="text-right num font-semibold">{b.remaining ?? "—"}</td></tr>)}</tbody></table></div>
+            {types.length > 0 && !ctx.support && <details className="px-5 py-4 border-t border-line"><summary className="cursor-pointer text-[13px] link">Adjust a balance (opening balance, carry-over, correction)</summary><div className="mt-3">
+              <GenericForm idPrefix="adj" cols={3} resetOnSuccess action={adjustLeaveAction.bind(null, ctx.org.slug, e.id)} submit="Save adjustment" fields={[
+                { name: "leaveTypeId", label: "Leave type", type: "select", options: types.map((t) => ({ value: t.id, label: t.name })) },
+                { name: "year", label: "Year", type: "number", defaultValue: String(year) },
+                { name: "days", label: "Days (+ or -)", placeholder: "e.g. 5 or -2" },
+                { name: "reason", label: "Reason", full: true, placeholder: "e.g. 6 days carried over from last year" },
+              ]} /></div></details>}
+          </Card>
+          <Card title="Leave history" pad={false}>
+            {leave.length === 0 ? <p className="p-5 text-[13px] text-ink-3">No leave recorded.</p> : (
+              <div className="overflow-x-auto"><table className="table"><thead><tr><th>Type</th><th>From</th><th>To</th><th className="text-right">Days</th><th>Status</th></tr></thead>
+                <tbody>{leave.map((l) => <tr key={l.id}><td>{l.type}</td><td>{formatDate(l.startDate, tz)}</td><td>{formatDate(l.endDate, tz)}</td><td className="text-right num">{Number(l.days)}</td><td><StatusBadge status={leaveTone(l.status)} label={LEAVE_STATUS_LABEL[l.status]} /></td></tr>)}</tbody></table></div>
+            )}
+          </Card>
+          {manage && opts && <Card title="Edit details"><GenericForm idPrefix="emp" cols={3} action={saveEmployeeAction.bind(null, ctx.org.slug, e.id)} submit="Save changes" fields={employeeFields(opts, e, d.canSalary)} /></Card>}
+        </div>
+        <div className="space-y-6">
+          {e.basicSalary != null && <Card title="Pay" description={salary ? "Visible to people with salary access, and to the employee." : "Your pay details."}>
+            <dl className="space-y-2 text-[13.5px]">
+              <div className="flex justify-between gap-3"><dt className="text-ink-3">Basic salary</dt><dd><Money v={e.basicSalary} c={ctx.org.baseCurrency} /></dd></div>
+              {d.allowances.filter((a) => a.active).map((a) => <div key={a.id} className="flex justify-between gap-3"><dt className="text-ink-3">{a.name}{a.pensionable ? " · pensionable" : ""}</dt><dd className="flex items-center gap-2"><Money v={a.amount} />{salary && <ActionButton className="text-[11.5px] link" label="Stop" confirm={`Stop ${a.name}?`} action={stopAllowanceAction.bind(null, ctx.org.slug, a.id)} />}</dd></div>)}
+              <div className="flex justify-between gap-3"><dt className="text-ink-3">Pension scheme</dt><dd>{e.pensionEnrolled ? "Enrolled (7% + 7%)" : "Not enrolled"}</dd></div>
+              <div className="flex justify-between gap-3"><dt className="text-ink-3">Bank account</dt><dd className="num">{e.bankAccountHint ?? "Not recorded"}</dd></div>
+            </dl>
+            {salary && e.hasBankDetails && <div className="mt-3"><RevealBank action={revealEmployeeBankAction.bind(null, ctx.org.slug, e.id)} /></div>}
+            {salary && <details className="mt-4"><summary className="cursor-pointer text-[13px] link">Add a recurring allowance</summary><div className="mt-3">
+              <GenericForm idPrefix="alw" cols={1} resetOnSuccess action={allowanceAction.bind(null, ctx.org.slug, e.id)} submit="Add allowance" fields={[{ name: "name", label: "Name", placeholder: "e.g. Island allowance" }, { name: "amount", label: "Monthly amount", type: "money" }, { name: "pensionable", label: "Counts towards pension", type: "checkbox" }]} />
+            </div></details>}
+            {salary && <details className="mt-3"><summary className="cursor-pointer text-[13px] link">{e.hasBankDetails ? "Replace bank details" : "Add bank details"}</summary><div className="mt-3">
+              <GenericForm idPrefix="ebank" cols={1} resetOnSuccess action={employeeBankAction.bind(null, ctx.org.slug, e.id)} submit="Save bank details" fields={[{ name: "bankName", label: "Bank", placeholder: "e.g. Bank of Maldives" }, { name: "accountName", label: "Account name" }, { name: "accountNumber", label: "Account number" }]} />
+            </div></details>}
+          </Card>}
+          {d.reports.length > 0 && <Card title="Direct reports"><ul className="space-y-2 text-[13.5px]">{d.reports.map((r) => <li key={r.id}><Link className="link" href={`${base}/employees/${r.id}`}>{r.name}</Link>{r.jobTitle && <span className="text-ink-3"> · {r.jobTitle}</span>}</li>)}</ul></Card>}
+          <Card title="User account">{d.account ? <p className="text-[13px]">{d.account.name}<br /><span className="text-ink-3">{d.account.email}</span><br /><span className="text-[12px] text-ink-3">Can sign in, see this record and request leave.</span></p> : <p className="text-[13px] text-ink-3">Not linked. Invite them in Settings → Members, then link the account here to give them self-service.</p>}</Card>
+          {manage && <Card title="Employment status">
+            {e.status !== "terminated" ? <div className="space-y-4">
+              {e.status === "active" ? <GenericForm idPrefix="notice" cols={1} action={employeeStatusAction.bind(null, ctx.org.slug, e.id)} submit="Mark as serving notice" fields={[{ name: "status", type: "hidden", value: "on_notice" }]} />
+                : <GenericForm idPrefix="active" cols={1} action={employeeStatusAction.bind(null, ctx.org.slug, e.id)} submit="Back to active" fields={[{ name: "status", type: "hidden", value: "active" }]} />}
+              <GenericForm idPrefix="term" cols={1} danger action={employeeStatusAction.bind(null, ctx.org.slug, e.id)} submit="Record leaving" fields={[{ name: "status", type: "hidden", value: "terminated" }, { name: "date", label: "Last working day", type: "date" }, { name: "reason", label: "Reason", placeholder: "e.g. Resigned, contract ended" }]} />
+            </div> : <GenericForm idPrefix="rehire" cols={1} action={employeeStatusAction.bind(null, ctx.org.slug, e.id)} submit="Re-activate" fields={[{ name: "status", type: "hidden", value: "active" }]} />}
+          </Card>}
+          <Attachments slug={ctx.org.slug} type="employee" subjectId={e.id} rows={files} canUpload={manage} title="Documents" kinds={[{ value: "contract", label: "Employment contract" }, { value: "id_card", label: "ID card" }, { value: "passport", label: "Passport" }, { value: "work_permit", label: "Work permit" }, { value: "certificate", label: "Certificate" }, { value: "other", label: "Other" }]} />
+        </div>
+      </div>
+    </>
+  );
+}

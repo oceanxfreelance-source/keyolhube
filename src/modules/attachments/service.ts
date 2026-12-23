@@ -5,6 +5,7 @@ import { ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
 import { parse, uuid } from "@/lib/validation";
 import { audit } from "@/modules/audit/audit";
 import type { OrgContext } from "@/modules/access/context";
+import { hrSubjectAccess } from "@/modules/hr/service";
 import { storeFile } from "@/modules/files/service";
 
 export const SUBJECTS = {
@@ -18,6 +19,8 @@ export const SUBJECTS = {
   payment: { view: ["payments.record", "invoices.verify"], write: ["payments.record"] },
   asset: { view: ["assets.view"], write: ["assets.manage"] },
   document: { view: [], write: ["documents.manage"] }, // library documents: every member with the documents feature
+  employee: { view: [], write: ["hr.manage"] }, // checked against the employee record
+  leave_request: { view: [], write: [] }, // the employee themself, their manager, or HR
 } as const;
 export type SubjectType = keyof typeof SUBJECTS;
 const ALLOWED = ["application/pdf", "image/png", "image/jpeg", "image/webp"];
@@ -40,6 +43,7 @@ export async function canViewSubject(tx: Tx, ctx: OrgContext, type: string, id: 
   if (!s) return false;
   if (type === "purchase_request") return requestVisible(tx, ctx, id);
   if (type === "document") return ctx.features.has("documents");
+  if (type === "employee" || type === "leave_request") return ctx.features.has("hr") && hrSubjectAccess(tx, ctx, type, id, false);
   return has(ctx, s.view);
 }
 
@@ -47,7 +51,10 @@ export async function attach(ctx: OrgContext, type: SubjectType, subjectId: stri
   if (ctx.support) throw new ForbiddenError("Support access is read-only.");
   if (!(file instanceof File) || file.size === 0) throw new ValidationError("Choose a file to upload.");
   const id = parse(uuid, subjectId);
-  if (type !== "purchase_request" && !has(ctx, SUBJECTS[type].write)) throw new ForbiddenError();
+  if (type === "employee" || type === "leave_request") {
+    const ok = await withTenant(ctx.org.id, ctx.user.id, (tx) => hrSubjectAccess(tx, ctx, type, id, true));
+    if (!ok) throw new ForbiddenError();
+  } else if (type !== "purchase_request" && !has(ctx, SUBJECTS[type].write)) throw new ForbiddenError();
   const bytes = Buffer.from(await file.arrayBuffer());
   return withTenant(ctx.org.id, ctx.user.id, async (tx) => {
     if (type === "purchase_request" && !(await requestVisible(tx, ctx, id))) throw new NotFoundError();
@@ -80,14 +87,14 @@ export async function removeAttachment(ctx: OrgContext, id: string) {
   });
 }
 
-const SUBJECT_LABEL: Record<SubjectType, string> = { supplier: "Supplier", purchase_request: "Purchase request", rfq: "RFQ", quotation: "Quotation", purchase_order: "Purchase order", goods_receipt: "Goods receipt", invoice: "Invoice", payment: "Payment", asset: "Fixed asset", document: "Library" };
+const SUBJECT_LABEL: Record<SubjectType, string> = { supplier: "Supplier", purchase_request: "Purchase request", rfq: "RFQ", quotation: "Quotation", purchase_order: "Purchase order", goods_receipt: "Goods receipt", invoice: "Invoice", payment: "Payment", asset: "Fixed asset", document: "Library", employee: "Employee", leave_request: "Leave request" };
 
 /** Documents page: the organisation library plus files on records this user may see. */
 export async function documentsOverview(ctx: OrgContext, q = "") {
   if (!ctx.features.has("documents")) throw new NotFoundError();
   return withTenant(ctx.org.id, ctx.user.id, async (tx) => {
     const library = await listAttachments(tx, "document", ctx.org.id);
-    const types = (Object.keys(SUBJECTS) as SubjectType[]).filter((t) => t !== "document" && t !== "purchase_request" && has(ctx, SUBJECTS[t].view) && SUBJECTS[t].view.length > 0);
+    const types = (Object.keys(SUBJECTS) as SubjectType[]).filter((t) => t !== "document" && t !== "purchase_request" && t !== "employee" && t !== "leave_request" && has(ctx, SUBJECTS[t].view) && SUBJECTS[t].view.length > 0);
     const term = q.trim().toLowerCase().slice(0, 100);
     const all = await tx.select({ a: schema.attachments, name: schema.files.originalName, size: schema.files.sizeBytes, by: schema.users.name }).from(schema.attachments)
       .innerJoin(schema.files, eq(schema.files.id, schema.attachments.fileId)).leftJoin(schema.users, eq(schema.users.id, schema.attachments.uploadedBy))

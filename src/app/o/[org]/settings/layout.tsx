@@ -10,6 +10,7 @@ export default async function SettingsLayout({ children, params }: { children: R
     can(ctx, "settings.manage") && { href: "", label: "Organisation" },
     can(ctx, "members.view") && { href: "/members", label: "Members" },
     can(ctx, "members.view") && { href: "/roles", label: "Roles & permissions" },
+    ctx.features.has("hr") && can(ctx, "leave.manage") && { href: "/leave", label: "Leave & holidays" },
   ].filter(Boolean) as { href: string; label: string }[];
   return (
     <>

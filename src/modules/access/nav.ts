@@ -9,6 +9,8 @@ export const NAV: NavItem[] = [
   { key: "requests", label: "Purchase Requests", path: "/requests", icon: "FileText", features: ["purchase_requests"], built: true },
   { key: "approvals", label: "My Approvals", path: "/approvals", icon: "CheckSquare", features: ["approvals"], permissions: ["approvals.act"], built: true },
   { key: "procurement", label: "Procurement", path: "/procurement", icon: "Workflow", features: ["rfq", "council_procurement_tracking"], permissions: ["procurement.process"], built: true },
+  { key: "employees", label: "Employees", path: "/employees", icon: "Users", features: ["hr"], built: true },
+  { key: "leave", label: "Leave", path: "/leave", icon: "CalendarDays", features: ["hr"], built: true },
   { key: "suppliers", label: "Suppliers", path: "/suppliers", icon: "Building2", features: ["suppliers"], permissions: ["suppliers.view"], built: true },
   { key: "supplier-performance", label: "Supplier Performance", path: "/suppliers/performance", icon: "Award", features: ["suppliers"], permissions: ["suppliers.view"], built: true },
   { key: "purchase-orders", label: "Purchase Orders", path: "/purchase-orders", icon: "ClipboardList", features: ["purchase_orders"], built: true, types: ["business", "sole_trader", "other"] },

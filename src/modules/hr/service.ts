@@ -591,3 +591,22 @@ export async function leaveBalanceReport(ctx: OrgContext, year: number) {
     return { year, types: types.map((t) => ({ id: t.id, code: t.code, name: t.name })), rows };
   });
 }
+
+/** Facts for an employment letter. The employee may get their own; HR gets anyone's (salary needs salary access). */
+export async function employmentLetterFacts(ctx: OrgContext, id: string, withSalary: boolean) {
+  requireFeature(ctx, "hr");
+  const eid = parse(uuid, id);
+  return withTenant(ctx.org.id, ctx.user.id, async (tx) => {
+    const a = await access(tx, ctx);
+    const [row] = await tx.select().from(E).where(eq(E.id, eid));
+    if (!row || !sees(a, row.id)) throw new NotFoundError("Employee not found.");
+    const isMe = a.me?.id === row.id;
+    if (!isMe && !can(ctx, "hr.manage")) throw new ForbiddenError("Only HR can issue letters for other employees.");
+    if (withSalary && !salaryVisible(ctx, a, row.id)) throw new ForbiddenError("A letter with salary details needs salary access.");
+    const [dept] = row.departmentId ? await tx.select({ name: schema.departments.name }).from(schema.departments).where(eq(schema.departments.id, row.departmentId)) : [];
+    const allowances = withSalary ? await tx.select({ name: schema.employeeAllowances.name, amount: schema.employeeAllowances.amount }).from(schema.employeeAllowances)
+      .where(and(eq(schema.employeeAllowances.employeeId, row.id), eq(schema.employeeAllowances.active, true))).orderBy(asc(schema.employeeAllowances.createdAt)) : [];
+    const bank = withSalary && row.bankDetailsEnc ? JSON.parse(unseal(row.bankDetailsEnc)) as { bankName: string; accountName: string; accountNumber: string } : null;
+    return { e: row, department: dept?.name ?? null, allowances, bank, isMe };
+  });
+}

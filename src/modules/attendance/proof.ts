@@ -63,3 +63,23 @@ export function verifyCode(code: string | null | undefined, orgId: string, secre
   }
   return { ok: false, reason: "This QR code is not valid." };
 }
+
+// ---------------------------------------------------------------- in-app scanning
+// The QR code holds only "OXHR:<code>", not a web link, so the phone's own camera app cannot use it.
+// When a person opens the scanner inside OceanX HR, the server issues a scan pass for that person,
+// valid for a short time. A QR check-in is accepted only with a valid pass, so a forwarded code,
+// a link or a screenshot sent to someone at home does not work.
+export const QR_PREFIX = "OXHR:";
+export const SCAN_PASS_SECONDS = 120;
+export const scanPass = (orgId: string, userId: string, secret: string, at = Date.now()) => { const t = Math.floor(at / 1000); return `s.${t}.${sign(secret, `${orgId}:scan:${userId}:${t}`)}`; };
+export function verifyScanPass(pass: string | null | undefined, orgId: string, userId: string, secret: string | null, at = Date.now()): boolean {
+  if (!pass || !secret) return false;
+  const m = /^s\.(\d{1,12})\.([A-Za-z0-9_-]{22})$/.exec(pass);
+  if (!m) return false;
+  const t = Number(m[1]), now = Math.floor(at / 1000);
+  if (t > now + 5 || now - t > SCAN_PASS_SECONDS) return false;
+  const want = Buffer.from(sign(secret, `${orgId}:scan:${userId}:${t}`)), got = Buffer.from(m[2]!);
+  return want.length === got.length && timingSafeEqual(want, got);
+}
+/** Reads the code out of a scanned QR payload, or null if it is not an OceanX HR office code. */
+export const codeFromQr = (text: string) => (text.startsWith(QR_PREFIX) ? text.slice(QR_PREFIX.length).trim() : null);

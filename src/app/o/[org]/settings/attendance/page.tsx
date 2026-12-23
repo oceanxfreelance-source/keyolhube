@@ -62,7 +62,7 @@ export default async function AttendanceSettings({ params }: { params: Promise<{
           <p className="text-[12.5px] text-ink-3 mt-3">Open the office screen on a tablet or TV at the entrance, signed in as HR. Its code changes every 30 seconds.</p>
           {s.allowPrinted && <div className="mt-4"><ActionButton className="btn btn-sm" label="Replace printed code" confirm="Make a new printed code? The current poster stops working immediately." action={renewQrAction.bind(null, ctx.org.slug)} /></div>}
         </Card>
-        <Notice title="Good to know">A phone on mobile data is not on the office network, so staff should switch mobile data off or use the QR code. If your office internet provider changes your internet address, add the network again. Every check-in records which way it was made.</Notice>
+        <Notice title="Good to know">The QR code works on any connection, including mobile data, because the code itself proves the person is at the office: it changes every 30 seconds. Wi-Fi swipe only works on the office Wi-Fi, so a phone on mobile data must use the QR code. If your office internet provider changes your internet address, add the network again. Every check-in records which way it was made.</Notice>
       </div>
     </div>
   );

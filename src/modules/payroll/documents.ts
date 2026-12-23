@@ -3,7 +3,8 @@
 // Drafts carry a "DRAFT" watermark; nothing here needs Excel or copying into a letter.
 import { inArray } from "drizzle-orm";
 import { schema, withTenant } from "@/db";
-import { ForbiddenError, NotFoundError } from "@/lib/errors";
+import { ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
+import { xlsx } from "@/lib/xlsx";
 import { add, fmt, m } from "@/lib/money";
 import { unseal } from "@/lib/sealed";
 import { parse, uuid } from "@/lib/validation";
@@ -65,15 +66,55 @@ export async function salarySheetPdf(ctx: OrgContext, id: string) {
   return { bytes: await s.doc.save(), filename: `salary-sheet-${run.periodStart.slice(0, 7)}.pdf` };
 }
 
-export async function bankLetterPdf(ctx: OrgContext, id: string) {
-  if (!can(ctx, "hr.salary")) throw new ForbiddenError("The bank letter shows account numbers, so it needs salary access.");
+type BankInfo = { bankName: string; accountName: string; accountNumber: string };
+const NO_BANK = "No bank details";
+const bankKey = (b: BankInfo | null) => (b?.bankName.trim().replace(/\s+/g, " ") || NO_BANK);
+/** Employees with pay this month, with their decrypted bank details. Needs salary access. */
+async function transferRows(ctx: OrgContext, id: string) {
+  if (!can(ctx, "hr.salary")) throw new ForbiddenError("Transfer sheets show account numbers, so they need salary access.");
   const d = await load(ctx, id);
-  const { run, slips } = d, tz = ctx.org.timeZone, month = monthLabel(run.periodStart);
-  const paid = slips.filter((x) => m(x.net).gt(0));
-  const bank = (eid: string) => { const e = d.emps.get(eid); return e?.enc ? JSON.parse(unseal(e.enc)) as { bankName: string; accountName: string; accountNumber: string } : null; };
-  const s = await letterheadDoc(ctx, { title: `Salary transfer ${month}`, watermark: mark(run.status) });
-  s.text(`Ref: ${d.l.letterRefPrefix ?? ""}${run.runNo}`, s.M, 9.5); s.right(dateStr(run.approvedAt ?? new Date(), tz), s.W - s.M, 9.5); s.y -= 26;
-  for (const line of (d.l.bankLetterTo || "The Manager\nBank of Maldives\nMalé, Republic of Maldives").split(/\r?\n/)) { s.text(line, s.M, 10); s.y -= 13; }
+  const rows = d.slips.filter((x) => m(x.net).gt(0)).map((x) => {
+    const e = d.emps.get(x.employeeId);
+    const b = e?.enc ? JSON.parse(unseal(e.enc)) as BankInfo : null;
+    return { slip: x, bank: b, key: bankKey(b), idNo: e?.nid ?? e?.pp ?? "" };
+  });
+  return { d, rows };
+}
+/** One line per bank: how many people and how much, for the payroll page. */
+export async function transferBanks(ctx: OrgContext, id: string) {
+  const { rows } = await transferRows(ctx, id);
+  const map = new Map<string, { bank: string; count: number; total: string }>();
+  for (const r of rows) { const g = map.get(r.key.toLowerCase()) ?? { bank: r.key, count: 0, total: "0" }; g.count++; g.total = add(g.total, r.slip.net); map.set(r.key.toLowerCase(), g); }
+  return [...map.values()].sort((a, b) => (a.bank === NO_BANK ? 1 : b.bank === NO_BANK ? -1 : b.count - a.count));
+}
+const pick = <T extends { key: string }>(rows: T[], bank?: string | null) => (bank ? rows.filter((r) => r.key.toLowerCase() === bank.toLowerCase()) : rows);
+
+/** Transfer sheet as Excel: every account to credit, for one bank or all. */
+export async function transferSheetXlsx(ctx: OrgContext, id: string, bank?: string | null) {
+  const { d, rows: all } = await transferRows(ctx, id);
+  const rows = pick(all, bank);
+  if (!rows.length) throw new ValidationError("Nobody is paid through that bank this month.");
+  const month = monthLabel(d.run.periodStart);
+  const header = ["#", "Employee no", "Name", "ID / passport", "Bank", "Account name", "Account number", `Amount (${ctx.org.baseCurrency})`, "Narration"];
+  const body = rows.map((r, i) => [String(i + 1), r.slip.employeeNo, r.slip.fullName, r.idNo, r.bank?.bankName ?? "MISSING", r.bank?.accountName ?? "MISSING", r.bank?.accountNumber ?? "MISSING", r.slip.net, `Salary ${month}`]);
+  body.push(["", "", "TOTAL", "", "", "", "", add(...rows.map((r) => r.slip.net)), ""]);
+  await logged(ctx, d.run.id, bank ? "transfer_sheet_bank" : "transfer_sheet");
+  const slug = (bank ?? "all-banks").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  return { bytes: xlsx(`Transfer ${d.run.periodStart.slice(0, 7)}`, header, body, header.map((_, i) => i === 7)), filename: `transfer-${d.run.periodStart.slice(0, 7)}-${slug}.xlsx` };
+}
+
+export async function bankLetterPdf(ctx: OrgContext, id: string, bankFilter?: string | null) {
+  const { d, rows } = await transferRows(ctx, id);
+  const chosen = pick(rows, bankFilter);
+  if (!chosen.length) throw new ValidationError("Nobody is paid through that bank this month.");
+  const { run } = d, tz = ctx.org.timeZone, month = monthLabel(run.periodStart);
+  const paid = chosen.map((r) => r.slip);
+  const banks = new Map(chosen.map((r) => [r.slip.employeeId, r.bank]));
+  const bank = (eid: string) => banks.get(eid) ?? null;
+  const s = await letterheadDoc(ctx, { title: `Salary transfer ${month}${bankFilter ? ` - ${chosen[0]!.key}` : ""}`, watermark: mark(run.status) });
+  s.text(`Ref: ${d.l.letterRefPrefix ?? ""}${run.runNo}${bankFilter ? `/${chosen[0]!.key.split(" ").map((w) => w[0]).join("").toUpperCase()}` : ""}`, s.M, 9.5); s.right(dateStr(run.approvedAt ?? new Date(), tz), s.W - s.M, 9.5); s.y -= 26;
+  const addressee = bankFilter && chosen[0]!.key !== NO_BANK ? `The Manager\n${chosen[0]!.key}` : d.l.bankLetterTo || "The Manager\nBank of Maldives\nMalé, Republic of Maldives";
+  for (const line of addressee.split(/\r?\n/)) { s.text(line, s.M, 10); s.y -= 13; }
   s.y -= 12;
   s.text(`Subject: Salary transfer for ${month}`, s.M, 10.5, s.bold); s.y -= 20;
   const body = `Please debit our account${d.l.debitAccount ? ` no. ${d.l.debitAccount}` : ""} with ${fmt(add(...paid.map((x) => x.net)), ctx.org.baseCurrency)} (${amountInWords(add(...paid.map((x) => x.net)))} only) and credit the salaries of the ${paid.length} employees listed below to their accounts for the month of ${month}.`;
@@ -89,7 +130,7 @@ export async function bankLetterPdf(ctx: OrgContext, id: string) {
   ], paid.length, 8.5);
   s.y -= 6; s.text("Thank you for your assistance.", s.M, 10); s.y -= 4;
   signatures(s, [{ title: d.l.approvedTitle, name: d.approvedBy, date: dateStr(run.approvedAt, tz) }, { title: "Authorised signatory", name: null, date: "" }]);
-  await logged(ctx, run.id, "bank_letter");
+  await logged(ctx, run.id, bankFilter ? "bank_letter_bank" : "bank_letter");
   return { bytes: await s.doc.save(), filename: `bank-letter-${run.periodStart.slice(0, 7)}.pdf` };
 }
 

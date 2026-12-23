@@ -1,7 +1,8 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { resolveOrgContext } from "@/modules/access/context";
 import { saveEmployee } from "@/modules/hr/service";
-import { addOfficeNetwork, checkIn, checkOut, checkinOptions, officeQrCode, removeOfficeNetwork, renewPrintedQr, saveCheckinRules } from "@/modules/attendance/service";
+import { addOfficeNetwork, checkIn, checkOut, checkinOptions, officeQrCode, removeOfficeNetwork, renewPrintedQr, saveCheckinRules, startScan } from "@/modules/attendance/service";
+import { scanPass } from "@/modules/attendance/proof";
 import { ctxFor, ownerQuery } from "./helpers";
 import { setup } from "./fixtures";
 
@@ -45,7 +46,16 @@ describe("office check-in: Wi-Fi and QR", () => {
     const printed = await officeQrCode(await ctxFor(biz.org.slug, biz.hr), "printed");
     await expect(checkIn(home, printed.code)).rejects.toThrow(/Printed QR codes are switched off/);
     const { code } = await officeQrCode(await ctxFor(biz.org.slug, biz.hr), "rotating");
-    expect((await checkIn(home, code)).via).toBe("qr");
+    // Read with the phone's own camera app (no scan pass from the in-app scanner): refused.
+    await expect(checkIn(home, code)).rejects.toThrow(/scanner inside OceanX HR/);
+    // Someone else's pass, or an expired one, does not work either.
+    const otherPass = await startScan(await ctxFor(biz.org.slug, biz.hr));
+    await expect(checkIn(home, code, otherPass)).rejects.toThrow(/scanner inside OceanX HR/);
+    const secret = (await ownerQuery(`select qr_secret_enc from payroll_settings where org_id=$1`, [biz.org.id])).rows[0].qr_secret_enc as string;
+    const { unseal } = await import("@/lib/sealed");
+    await expect(checkIn(home, code, scanPass(biz.org.id, biz.emp.id, unseal(secret), Date.now() - 5 * 60_000))).rejects.toThrow(/scanner inside OceanX HR/);
+    // The in-app scanner on mobile data (not the office network): accepted.
+    expect((await checkIn(home, code, await startScan(home))).via).toBe("qr");
   });
 
   it("supports printed posters only when allowed, and renewing one cancels the old poster", async () => {
@@ -54,8 +64,9 @@ describe("office check-in: Wi-Fi and QR", () => {
     await saveCheckinRules(hr, { method: "wifi_or_qr", allowPrinted: "on" });
     const old = (await officeQrCode(hr, "printed")).code;
     await renewPrintedQr(hr);
-    await expect(checkIn(await at(biz.org.slug, biz.emp, HOME), old)).rejects.toThrow(/replaced/);
-    expect((await checkIn(await at(biz.org.slug, biz.emp, HOME), (await officeQrCode(hr, "printed")).code)).via).toBe("qr");
+    const home = await at(biz.org.slug, biz.emp, HOME);
+    await expect(checkIn(home, old, await startScan(home))).rejects.toThrow(/replaced/);
+    expect((await checkIn(home, (await officeQrCode(hr, "printed")).code, await startScan(home))).via).toBe("qr");
   });
 
   it("keeps the office code and rules away from ordinary staff, and protects the last network", async () => {

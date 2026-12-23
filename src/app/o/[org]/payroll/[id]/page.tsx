@@ -5,6 +5,7 @@ import { FileSpreadsheet, FileText, Landmark, PiggyBank, Printer } from "lucide-
 import { orgPage } from "@/lib/page";
 import { NotFoundError } from "@/lib/errors";
 import { getRun, monthLabel, PAYROLL_STATUS_LABEL } from "@/modules/payroll/service";
+import { transferBanks } from "@/modules/payroll/documents";
 import { ActionButton } from "@/ui/ConfirmButton";
 import { Card, formatDateTime, Money, Notice, PageHeader, StatCard, StatusBadge } from "@/ui/core";
 import { GenericForm } from "@/ui/GenericForm";
@@ -19,6 +20,7 @@ export default async function PayrollRun({ params }: { params: Promise<{ org: st
   if (!ctx.features.has("payroll")) notFound();
   const base = `/o/${ctx.org.slug}`;
   const d = await getRun(ctx, id).catch((e) => { if (e instanceof NotFoundError) notFound(); throw e; });
+  const banks = d.canBank && d.run.status !== "cancelled" ? await transferBanks(ctx, d.run.id) : [];
   const { run, slips } = d;
   const tz = ctx.org.timeZone, cur = ctx.org.baseCurrency;
   const doc = (k: string) => `/api/orgs/${ctx.org.slug}/payroll/${run.id}?doc=${k}`;
@@ -79,6 +81,7 @@ export default async function PayrollRun({ params }: { params: Promise<{ org: st
             <div className="space-y-2">
               <a className="btn w-full justify-start" href={doc("salary-sheet")} target="_blank" rel="noopener"><FileText size={15} /> Salary sheet</a>
               {d.canBank && <a className="btn w-full justify-start" href={doc("bank-letter")} target="_blank" rel="noopener"><Landmark size={15} /> Letter to the bank</a>}
+              {d.canBank && <a className="btn w-full justify-start" href={doc("transfer")}><FileSpreadsheet size={15} /> Transfer sheet, all banks (Excel)</a>}
               <a className="btn w-full justify-start" href={doc("pension")} target="_blank" rel="noopener"><PiggyBank size={15} /> Pension schedule</a>
               <a className="btn w-full justify-start" href={doc("payslips")} target="_blank" rel="noopener"><Printer size={15} /> All payslips (one per page)</a>
             </div>
@@ -91,6 +94,15 @@ export default async function PayrollRun({ params }: { params: Promise<{ org: st
           </Card>}
           {d.canCancel && <Card title="Cancel payroll"><GenericForm idPrefix="cancel" cols={1} danger action={cancelAction.bind(null, ctx.org.slug, run.id)} submit="Cancel this payroll" fields={[{ name: "reason", label: "Reason", placeholder: "e.g. Wrong month, prepared again" }]} /></Card>}
         </div>
+        {banks.length > 0 && <div className="mt-6"><Card pad={false} title="Transfer sheets by bank" description="One sheet and one letter for each bank, with account numbers. Each bank gets only its own customers. Downloads are recorded in the audit log.">
+          <div className="overflow-x-auto"><table className="table"><thead><tr><th>Bank</th><th className="text-right">Employees</th><th className="text-right">Amount</th><th></th></tr></thead>
+            <tbody>{banks.map((b) => (
+              <tr key={b.bank}><td className="font-medium">{b.bank}{b.bank === "No bank details" && <div className="text-[12px] text-danger font-normal">Add their bank details on the employee record before paying.</div>}</td>
+                <td className="text-right num">{b.count}</td><td className="text-right"><Money v={b.total} c={cur} /></td>
+                <td className="text-right whitespace-nowrap">{b.bank !== "No bank details" && <span className="inline-flex gap-1.5">
+                  <a className="btn btn-sm" href={`${doc("transfer")}&bank=${encodeURIComponent(b.bank)}`}><FileSpreadsheet size={14} /> Excel</a>
+                  <a className="btn btn-sm" href={`${doc("bank-letter")}&bank=${encodeURIComponent(b.bank)}`} target="_blank" rel="noopener"><Landmark size={14} /> Letter</a></span>}</td></tr>))}</tbody></table></div>
+        </Card></div>}
       </div>
     </>
   );

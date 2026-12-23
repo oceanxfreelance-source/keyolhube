@@ -16,7 +16,7 @@ import { DEFAULT_RATES, monthBounds } from "@/modules/payroll/calc";
 import { seal, unseal } from "@/lib/sealed";
 import { requireFeature, requireWrite } from "@/modules/access/guards";
 import { dayFigures, type HoursRules } from "./rules";
-import { networkKey, newQrSecret, onOfficeNetwork, printedCode, rotatingCode, verifyCode } from "./proof";
+import { networkKey, newQrSecret, onOfficeNetwork, printedCode, rotatingCode, scanPass, verifyCode, verifyScanPass } from "./proof";
 
 const A = schema.attendanceRecords;
 export const ATTENDANCE_LABEL = { present: "Present", late: "Late", half_day: "Half day", absent: "Absent", off: "Day off" } as const;
@@ -34,21 +34,35 @@ function nowIn(timeZone: string) {
 const mayRecord = (ctx: OrgContext, a: Access, employeeId: string) => !ctx.support && (can(ctx, "attendance.manage") || a.reports.includes(employeeId));
 
 // ---------------------------------------------------------------- check-in rules
-export const CHECKIN_METHOD_LABEL = { wifi_or_qr: "Office Wi-Fi or office QR code", wifi: "Office Wi-Fi only", qr: "Office QR code only" } as const;
+export const CHECKIN_METHOD_LABEL = { wifi_or_qr: "Office Wi-Fi or office QR code", wifi: "Office Wi-Fi only", qr: "Office QR code only (works on mobile data)" } as const;
 type Settings = Awaited<ReturnType<typeof payrollSettingsTx>>;
 
 /** Which way this check-in is proven, or why it is refused. */
-function proveAtOffice(ctx: OrgContext, s: Settings, code?: string | null): "wifi" | "qr" {
+function proveAtOffice(ctx: OrgContext, s: Settings, code?: string | null, pass?: string | null): "wifi" | "qr" {
   const m = s.checkinMethod;
   const wifiOk = (m === "wifi" || m === "wifi_or_qr") && onOfficeNetwork(ctx.request.ip, s.officeNetworks);
   if (wifiOk) return "wifi";
   if (m === "qr" || m === "wifi_or_qr") {
-    const q = verifyCode(code, ctx.org.id, s.qrSecretEnc ? unseal(s.qrSecretEnc) : null, { allowPrinted: s.qrAllowPrinted, printedVersion: s.qrPrintedVersion });
+    const secret = s.qrSecretEnc ? unseal(s.qrSecretEnc) : null;
+    const q = verifyCode(code, ctx.org.id, secret, { allowPrinted: s.qrAllowPrinted, printedVersion: s.qrPrintedVersion });
+    if (q.ok && !verifyScanPass(pass, ctx.org.id, ctx.user.id, secret)) throw new ForbiddenError("Scan the office QR code with the scanner inside OceanX HR (Attendance → Scan office QR), not the phone camera app.");
     if (q.ok) return "qr";
     if (m === "qr" || code) throw new ForbiddenError(q.reason);
   }
   throw new ForbiddenError(m === "wifi" ? "Connect to the office Wi-Fi to check in. Your phone is on a different network (turn off mobile data if it is on)."
     : "Connect to the office Wi-Fi, or scan the QR code at the office, to check in.");
+}
+
+/** A short-lived scan pass for this person, issued when they open the in-app scanner. */
+export async function startScan(ctx: OrgContext) {
+  requireFeature(ctx, "attendance");
+  if (ctx.support) throw new ForbiddenError("Support access is read-only.");
+  return withTenant(ctx.org.id, ctx.user.id, async (tx) => {
+    const s = await payrollSettingsTx(tx);
+    if (s.checkinMethod === "wifi") throw new ForbiddenError("This office checks in by Wi-Fi only.");
+    if (!s.qrSecretEnc) throw new ConflictError("The office QR screen has not been set up yet. Ask HR to open it.");
+    return scanPass(ctx.org.id, ctx.user.id, unseal(s.qrSecretEnc));
+  });
 }
 
 /** What the check-in card should offer this person right now. */
@@ -180,7 +194,7 @@ export async function myAttendanceToday(ctx: OrgContext) {
   });
 }
 
-export async function checkIn(ctx: OrgContext, code?: string | null) {
+export async function checkIn(ctx: OrgContext, code?: string | null, pass?: string | null) {
   requireFeature(ctx, "attendance");
   if (ctx.support) throw new ForbiddenError("Support access is read-only.");
   const today = todayIn(ctx.org.timeZone), time = nowIn(ctx.org.timeZone);
@@ -190,7 +204,7 @@ export async function checkIn(ctx: OrgContext, code?: string | null) {
     const [existing] = await tx.select().from(A).where(and(eq(A.employeeId, a.me.id), eq(A.workDate, today)));
     if (existing?.checkIn) throw new ValidationError(`You already checked in at ${existing.checkIn.slice(0, 5)}.`);
     const s = await payrollSettingsTx(tx);
-    const via = proveAtOffice(ctx, s, code);
+    const via = proveAtOffice(ctx, s, code, pass);
     const status: AttendanceStatus = dayFigures(today, time, null, hoursRules(s), await isHoliday(tx, today)).late ? "late" : "present";
     const proof = { checkInMethod: via, checkInIp: ctx.request.ip };
     if (existing) await tx.update(A).set({ checkIn: time, status, source: "self", ...proof, updatedAt: new Date() }).where(eq(A.id, existing.id));
@@ -200,7 +214,7 @@ export async function checkIn(ctx: OrgContext, code?: string | null) {
   });
 }
 
-export async function checkOut(ctx: OrgContext, code?: string | null) {
+export async function checkOut(ctx: OrgContext, code?: string | null, pass?: string | null) {
   requireFeature(ctx, "attendance");
   if (ctx.support) throw new ForbiddenError("Support access is read-only.");
   const today = todayIn(ctx.org.timeZone), time = nowIn(ctx.org.timeZone);
@@ -211,7 +225,7 @@ export async function checkOut(ctx: OrgContext, code?: string | null) {
     if (!r?.checkIn) throw new ValidationError("Check in first.");
     if (r.checkOut) throw new ValidationError(`You already checked out at ${r.checkOut.slice(0, 5)}.`);
     const s = await payrollSettingsTx(tx);
-    const via = proveAtOffice(ctx, s, code);
+    const via = proveAtOffice(ctx, s, code, pass);
     const ot = autoOvertime(s, r, dayFigures(today, r.checkIn, time, hoursRules(s), await isHoliday(tx, today)));
     await tx.update(A).set({ checkOut: time, checkOutMethod: via, checkOutIp: ctx.request.ip, ...ot, updatedAt: new Date() }).where(eq(A.id, r.id));
     await audit(tx, { orgId: ctx.org.id, actorUserId: ctx.user.id, action: "attendance.checked_out", subjectType: "employee", subjectId: a.me.id, after: { date: today, time, via }, ...ctx.request });

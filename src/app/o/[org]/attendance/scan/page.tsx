@@ -9,7 +9,8 @@ import { CheckinSwipe } from "../CheckinCard";
 export const metadata = { title: "Check in" };
 export const dynamic = "force-dynamic";
 
-// Opened by scanning the office QR code with a phone camera. Nothing happens until the person swipes.
+// Older office QR codes were links to this page. Codes are now read only by the scanner inside
+// OceanX HR, so this page simply opens that scanner; any code in the link is ignored.
 export default async function Scan({ params, searchParams }: { params: Promise<{ org: string }>; searchParams: Promise<{ k?: string }> }) {
   const { org } = await params, { k } = await searchParams;
   const ctx = await loadOrgContext(org).catch((e) => {
@@ -21,8 +22,7 @@ export default async function Scan({ params, searchParams }: { params: Promise<{
     <div className="max-w-md mx-auto pt-4">
       <Card title={me.me ? `Hello, ${me.me.name.split(" ")[0]}` : "Check in"} description={formatDate(me.today, ctx.org.timeZone)}>
         {!me.me ? <Notice>Your account is not linked to an employee record yet. Ask HR to link it.</Notice>
-          : !k ? <Notice tone="amber">No QR code was read. Scan the code on the office screen again.</Notice>
-          : <CheckinSwipe slug={ctx.org.slug} record={me.record} code={k} onWifi={opt.onWifi} needsQr method={opt.method} />}
+          : <CheckinSwipe slug={ctx.org.slug} record={me.record} onWifi={opt.onWifi} needsQr={opt.needsQr} method={opt.method} />}
         <p className="mt-5 text-[12.5px]"><Link className="link" href={`/o/${ctx.org.slug}/attendance`}>Open my attendance</Link></p>
       </Card>
     </div>

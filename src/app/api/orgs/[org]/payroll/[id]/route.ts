@@ -2,9 +2,9 @@ import { NextResponse } from "next/server";
 import { safeMessage } from "@/lib/errors";
 import { loadOrgContext } from "@/modules/access/context";
 import { payrollFile } from "@/modules/payroll/service";
-import { allPayslipsPdf, bankLetterPdf, pensionSchedulePdf, salarySheetPdf } from "@/modules/payroll/documents";
+import { allPayslipsPdf, bankLetterPdf, pensionSchedulePdf, salarySheetPdf, transferSheetXlsx } from "@/modules/payroll/documents";
 
-const DOCS = { "salary-sheet": salarySheetPdf, "bank-letter": bankLetterPdf, pension: pensionSchedulePdf, payslips: allPayslipsPdf } as const;
+const DOCS = { "salary-sheet": salarySheetPdf, pension: pensionSchedulePdf, payslips: allPayslipsPdf } as const;
 const noStore = { "cache-control": "private, no-store", "x-content-type-options": "nosniff" };
 
 export async function GET(req: Request, { params }: { params: Promise<{ org: string; id: string }> }) {
@@ -12,7 +12,15 @@ export async function GET(req: Request, { params }: { params: Promise<{ org: str
     const { org, id } = await params;
     const q = new URL(req.url).searchParams;
     const ctx = await loadOrgContext(org);
-    const doc = q.get("doc");
+    const doc = q.get("doc"), bank = q.get("bank");
+    if (doc === "bank-letter") {
+      const f = await bankLetterPdf(ctx, id, bank);
+      return new NextResponse(new Uint8Array(f.bytes), { headers: { "content-type": "application/pdf", "content-disposition": `inline; filename="${f.filename}"`, ...noStore } });
+    }
+    if (doc === "transfer") {
+      const f = await transferSheetXlsx(ctx, id, bank);
+      return new NextResponse(new Uint8Array(f.bytes), { headers: { "content-type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "content-disposition": `attachment; filename="${f.filename}"`, ...noStore } });
+    }
     if (doc) {
       if (!(doc in DOCS)) return NextResponse.json({ error: "Unknown document." }, { status: 400 });
       const f = await DOCS[doc as keyof typeof DOCS](ctx, id);

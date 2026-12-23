@@ -11,6 +11,8 @@ import { ActionButton } from "@/ui/ConfirmButton";
 import { Avatar, Badge, Card, formatDate, Money, Notice, PageHeader, StatusBadge } from "@/ui/core";
 import { GenericForm } from "@/ui/GenericForm";
 import { RevealBank } from "@/ui/RevealBank";
+import { LETTER_PURPOSE_LABEL } from "@/modules/hr/letters";
+import { FileText } from "lucide-react";
 import { adjustLeaveAction, allowanceAction, employeeBankAction, employeeStatusAction, revealEmployeeBankAction, saveEmployeeAction, stopAllowanceAction, deductionAction, stopDeductionAction, overtimeAction } from "../actions";
 import { employeeFields } from "../fields";
 
@@ -131,6 +133,16 @@ export default async function EmployeePage({ params }: { params: Promise<{ org: 
                 { name: "hourlyAmount", label: `Fixed hourly amount (${ctx.org.baseCurrency}, optional)`, type: "money", defaultValue: e.overtimeHourlyAmount ?? "", hint: "Instead of basic salary ÷ standard hours, e.g. a fixed civil service overtime rate." },
               ]} />
             </div></details>}
+          </Card>}
+          {(d.isMe || can(ctx, "hr.manage")) && <Card title="Employment letter" description="A signed-ready letter on the letterhead, confirming employment. Every letter is logged with its reference number.">
+            <form method="get" action={`/api/orgs/${ctx.org.slug}/employees/${e.id}/letter`} target="_blank" className="space-y-3">
+              <div><label className="label" htmlFor="lt-purpose">What is it for?</label>
+                <select id="lt-purpose" name="purpose" className="input" defaultValue="job">{Object.entries(LETTER_PURPOSE_LABEL).filter(([k]) => k === "job" || e.status !== "terminated").map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></div>
+              <div><label className="label" htmlFor="lt-to">Addressed to (optional)</label>
+                <textarea id="lt-to" name="to" rows={2} maxLength={200} className="input" placeholder={"e.g. The Manager\nBank of Maldives"} />
+                <p className="hint">Leave empty for “To whom it may concern”.</p></div>
+              <button className="btn w-full justify-center" type="submit"><FileText size={15} /> Download letter</button>
+            </form>
           </Card>}
           {d.reports.length > 0 && <Card title="Direct reports"><ul className="space-y-2 text-[13.5px]">{d.reports.map((r) => <li key={r.id}><Link className="link" href={`${base}/employees/${r.id}`}>{r.name}</Link>{r.jobTitle && <span className="text-ink-3"> · {r.jobTitle}</span>}</li>)}</ul></Card>}
           <Card title="User account">{d.account ? <p className="text-[13px]">{d.account.name}<br /><span className="text-ink-3">{d.account.email}</span><br /><span className="text-[12px] text-ink-3">Can sign in, see this record and request leave.</span></p> : <p className="text-[13px] text-ink-3">Not linked. Invite them in Settings → Members, then link the account here to give them self-service.</p>}</Card>

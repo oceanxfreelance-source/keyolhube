@@ -3,7 +3,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { act } from "@/lib/actions";
 import { formToObject } from "@/lib/validation";
-import { ValidationError } from "@/lib/errors";
+import { safeMessage, ValidationError } from "@/lib/errors";
+import { commitImport, previewImport, type ImportPreview } from "@/modules/hr/import";
 import { uploadEmployeePhoto } from "@/modules/files/service";
 import { loadOrgContext } from "@/modules/access/context";
 import { addAllowance, adjustLeave, revealEmployeeBank, saveEmployee, setEmployeeBank, setEmployeeStatus, stopAllowance, addDeduction, stopDeduction, setEmployeeOvertime, setSupervisorRole } from "@/modules/hr/service";
@@ -58,4 +59,21 @@ export async function employeePhotoAction(slug: string, id: string, remove: bool
 }
 export async function supervisorAction(slug: string, id: string, on: boolean): Promise<ActionResult> {
   return act(async () => { await setSupervisorRole(await loadOrgContext(slug), id, on); rv(slug); revalidatePath(`/o/${slug}/leave`); return on ? "They are now a supervisor." : "Supervisor role removed."; });
+}
+
+async function fileBytes(fd: FormData) {
+  const f = fd.get("file");
+  if (!(f instanceof File) || !f.size) throw new ValidationError("Choose an Excel or CSV file.");
+  if (f.size > 5 * 1048576) throw new ValidationError("The file is too large (maximum 5 MB).");
+  return Buffer.from(await f.arrayBuffer());
+}
+export async function previewImportAction(slug: string, fd: FormData): Promise<{ ok: true; preview: ImportPreview } | { ok: false; message: string }> {
+  try { return { ok: true, preview: await previewImport(await loadOrgContext(slug), await fileBytes(fd)) }; }
+  catch (e) { return { ok: false, message: safeMessage(e) }; }
+}
+export async function commitImportAction(slug: string, fd: FormData): Promise<{ ok: boolean; message: string }> {
+  try {
+    const r = await commitImport(await loadOrgContext(slug), await fileBytes(fd)); rv(slug); revalidatePath(`/o/${slug}/departments`);
+    return { ok: true, message: `Imported ${r.imported} employee${r.imported === 1 ? "" : "s"}${r.departments ? ` and created ${r.departments} department${r.departments === 1 ? "" : "s"}` : ""}.` };
+  } catch (e) { return { ok: false, message: safeMessage(e) }; }
 }

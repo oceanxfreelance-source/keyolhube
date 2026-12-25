@@ -180,7 +180,7 @@ export async function saveEmployee(ctx: OrgContext, id: string | null, input: un
   });
 }
 
-const bankSchema = z.object({ bankName: text(2, 120, "Bank name"), accountName: text(2, 160, "Account name"), accountNumber: z.string().trim().regex(/^[A-Za-z0-9 -]{4,40}$/, "Enter a valid account number") });
+export const bankSchema = z.object({ bankName: text(2, 120, "Bank name"), accountName: text(2, 160, "Account name"), accountNumber: z.string().trim().regex(/^[A-Za-z0-9 -]{4,40}$/, "Enter a valid account number") });
 export async function setEmployeeBank(ctx: OrgContext, id: string, input: unknown) {
   requireFeature(ctx, "hr"); requireWrite(ctx, "hr.salary");
   const d = parse(bankSchema, input);

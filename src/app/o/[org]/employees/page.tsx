@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CalendarClock, Globe2, LayoutGrid, List, Mail, Phone, UserPlus, Users } from "lucide-react";
+import { CalendarClock, Globe2, LayoutGrid, List, Mail, Phone, FileUp, UserPlus, Users } from "lucide-react";
 import { orgPage } from "@/lib/page";
 import { can } from "@/modules/access/context";
 import { ALERT_LABEL, EMPLOYEE_STATUS_LABEL, EMPLOYMENT_TYPE_LABEL, employeeFormOptions, hrOverview, listEmployees } from "@/modules/hr/service";
@@ -14,7 +14,7 @@ export default async function Employees({ params, searchParams }: { params: Prom
   const base = `/o/${ctx.org.slug}`;
   const manage = can(ctx, "hr.manage") && !ctx.support;
   const header = <PageHeader title="Employees" description="Your people: personal details, documents, job, pay and leave." crumbs={[{ label: "Overview", href: base }, { label: "Employees" }]}
-    actions={manage ? <Link className="btn btn-primary" href={`${base}/employees/new`}><UserPlus size={16} /> Add employee</Link> : undefined} />;
+    actions={manage ? <><Link className="btn" href={`${base}/employees/import`}><FileUp size={16} /> Import</Link><Link className="btn btn-primary" href={`${base}/employees/new`}><UserPlus size={16} /> Add employee</Link></> : undefined} />;
   if (!ctx.features.has("hr")) return <>{header}<Card><EmptyState title="HR is not part of your plan" /></Card></>;
   let rows; try { rows = await listEmployees(ctx, { q: sp.q?.slice(0, 100), departmentId: sp.department || undefined, status: sp.status ?? "current" }); } catch { return <>{header}<Card><EmptyState title="You do not have access to employee records">Ask HR to link your user account to your employee record.</EmptyState></Card></>; }
   const [ov, opts] = await Promise.all([hrOverview(ctx), employeeFormOptions(ctx)]);

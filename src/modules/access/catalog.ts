@@ -51,6 +51,7 @@ export const PERMISSIONS: readonly Permission[] = [
   { key: "hr.manage", module: "Employees", description: "Add and edit employees and their documents", feature: "hr" },
   { key: "hr.salary", module: "Employees", description: "View and edit salaries, allowances and bank details", feature: "hr" },
   { key: "leave.approve", module: "Leave", description: "Approve or reject anyone's leave", feature: "hr" },
+  { key: "leave.approve_team", module: "Leave", description: "Approve or reject leave for the employees they supervise", feature: "hr" },
   { key: "leave.manage", module: "Leave", description: "Manage leave types, holidays and balance adjustments", feature: "hr" },
   { key: "attendance.manage", module: "Attendance", description: "Record and correct attendance and overtime for anyone", feature: "attendance" },
   { key: "payroll.prepare", module: "Payroll", description: "Prepare monthly payroll and edit payslips", feature: "payroll" },
@@ -65,13 +66,14 @@ type RoleTemplate = { key: string; name: string; description: string; permission
 export const ROLE_TEMPLATES: readonly RoleTemplate[] = [
   { key: "owner", name: "Owner / Administrator", description: "Full control of the organisation", permissions: "*" },
   { key: "hr_manager", name: "HR Manager", description: "Employee records, leave, attendance and payroll preparation",
-    permissions: ["members.view", "departments.manage", "hr.view", "hr.manage", "hr.salary", "leave.approve", "leave.manage", "attendance.manage", "payroll.prepare", "reports.view", "reports.export", "documents.manage", "audit.view"] },
+    permissions: ["members.view", "departments.manage", "hr.view", "hr.manage", "hr.salary", "leave.approve", "leave.approve_team", "leave.manage", "attendance.manage", "payroll.prepare", "reports.view", "reports.export", "documents.manage", "audit.view"] },
   { key: "payroll_officer", name: "Payroll Officer", description: "Prepares payroll; cannot approve their own run",
     permissions: ["hr.view", "hr.salary", "attendance.manage", "payroll.prepare", "reports.view", "reports.export"] },
   { key: "manager", name: "Manager", description: "Sees everyone, approves leave and payroll",
-    permissions: ["members.view", "hr.view", "leave.approve", "payroll.approve", "reports.view", "reports.export", "audit.view"] },
+    permissions: ["members.view", "hr.view", "leave.approve", "leave.approve_team", "payroll.approve", "reports.view", "reports.export", "audit.view"] },
   { key: "department_head", name: "Department Head", description: "Approves leave and attendance for their direct reports",
-    permissions: ["members.view", "reports.view"] },
+    permissions: ["members.view", "reports.view", "leave.approve_team"] },
+  { key: "supervisor", name: "Supervisor", description: "Approves leave for the employees they supervise", permissions: ["leave.approve_team"] },
   { key: "employee", name: "Employee", description: "Self-service: own record, leave, attendance and payslips", permissions: [] },
 ];
 

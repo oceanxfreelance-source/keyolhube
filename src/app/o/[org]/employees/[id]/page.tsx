@@ -4,7 +4,7 @@ import { orgPage } from "@/lib/page";
 import { NotFoundError } from "@/lib/errors";
 import { can } from "@/modules/access/context";
 import { attachmentsFor } from "@/modules/attachments/service";
-import { EMPLOYEE_STATUS_LABEL, EMPLOYMENT_TYPE_LABEL, employeeFormOptions, getEmployee, LEAVE_STATUS_LABEL, OVERTIME_POLICY_LABEL, leaveBalances, listLeave, listLeaveTypes, todayIn } from "@/modules/hr/service";
+import { EMPLOYEE_STATUS_LABEL, EMPLOYMENT_TYPE_LABEL, employeeFormOptions, getEmployee, supervisorInfo, LEAVE_STATUS_LABEL, OVERTIME_POLICY_LABEL, leaveBalances, listLeave, listLeaveTypes, todayIn } from "@/modules/hr/service";
 import { daysUntil, serviceMonths } from "@/modules/hr/days";
 import { Attachments } from "@/ui/Attachments";
 import { ActionButton } from "@/ui/ConfirmButton";
@@ -13,7 +13,7 @@ import { GenericForm } from "@/ui/GenericForm";
 import { RevealBank } from "@/ui/RevealBank";
 import { LETTER_PURPOSE_LABEL } from "@/modules/hr/letters";
 import { FileText } from "lucide-react";
-import { adjustLeaveAction, allowanceAction, employeeBankAction, employeeStatusAction, revealEmployeeBankAction, saveEmployeeAction, stopAllowanceAction, deductionAction, stopDeductionAction, overtimeAction } from "../actions";
+import { adjustLeaveAction, allowanceAction, employeeBankAction, employeeStatusAction, revealEmployeeBankAction, saveEmployeeAction, stopAllowanceAction, deductionAction, stopDeductionAction, overtimeAction, supervisorAction } from "../actions";
 import { employeeFields } from "../fields";
 import { PhotoPicker } from "./PhotoPicker";
 
@@ -42,9 +42,10 @@ export default async function EmployeePage({ params }: { params: Promise<{ org: 
   const tz = ctx.org.timeZone, today = todayIn(tz), year = Number(today.slice(0, 4));
   const manage = can(ctx, "hr.manage") && !ctx.support;
   const salary = d.canSalary && !ctx.support;
-  const [balances, leave, files, opts, types] = await Promise.all([
+  const manageHr = manage;
+  const [balances, leave, files, opts, types, sv] = await Promise.all([
     leaveBalances(ctx, e.id, year), listLeave(ctx, { scope: "all", employeeId: e.id }), attachmentsFor(ctx, "employee", e.id),
-    manage ? employeeFormOptions(ctx, e.id) : Promise.resolve(null), can(ctx, "leave.manage") ? listLeaveTypes(ctx, true) : Promise.resolve([]),
+    manage ? employeeFormOptions(ctx, e.id) : Promise.resolve(null), can(ctx, "leave.manage") ? listLeaveTypes(ctx, true) : Promise.resolve([]), supervisorInfo(ctx, e.id),
   ]);
   const months = serviceMonths(e.joinDate, e.terminationDate ?? today);
   const row = (k: string, v: React.ReactNode) => <div key={k}><dt className="text-ink-3 text-[12px]">{k}</dt><dd className="mt-0.5">{v ?? "—"}</dd></div>;
@@ -59,7 +60,7 @@ export default async function EmployeePage({ params }: { params: Promise<{ org: 
             <div className="flex items-center gap-4">
               <PhotoPicker slug={ctx.org.slug} id={e.id} name={e.fullName} src={e.photoFileId ? `/api/orgs/${ctx.org.slug}/files/${e.photoFileId}` : null} editable={!ctx.support && (d.isMe || can(ctx, "hr.manage"))} />
               <div className="min-w-0"><div className="text-[18px] font-semibold tracking-tight">{e.preferredName ? `${e.fullName} (${e.preferredName})` : e.fullName}</div>
-                <div className="text-[13px] text-ink-2">{e.jobTitle ?? "No job title"}{d.department ? ` · ${d.department}` : ""}{d.manager ? <> · reports to <Link className="link" href={`${base}/employees/${d.manager.id}`}>{d.manager.name}</Link></> : null}</div></div>
+                <div className="text-[13px] text-ink-2">{e.jobTitle ?? "No job title"}{d.department ? ` · ${d.department}` : ""}{d.manager ? <> · supervisor <Link className="link" href={`${base}/employees/${d.manager.id}`}>{d.manager.name}</Link></> : null}</div></div>
             </div>
             <dl className="mt-5 grid sm:grid-cols-3 gap-4 text-[13.5px]">
               {row("Employment", EMPLOYMENT_TYPE_LABEL[e.employmentType])}
@@ -93,7 +94,7 @@ export default async function EmployeePage({ params }: { params: Promise<{ org: 
           <Card title="Leave history" pad={false}>
             {leave.length === 0 ? <p className="p-5 text-[13px] text-ink-3">No leave recorded.</p> : (
               <div className="overflow-x-auto"><table className="table"><thead><tr><th>Type</th><th>From</th><th>To</th><th className="text-right">Days</th><th>Status</th></tr></thead>
-                <tbody>{leave.map((l) => <tr key={l.id}><td>{l.type}</td><td>{formatDate(l.startDate, tz)}</td><td>{formatDate(l.endDate, tz)}</td><td className="text-right num">{Number(l.days)}</td><td><StatusBadge status={leaveTone(l.status)} label={LEAVE_STATUS_LABEL[l.status]} /></td></tr>)}</tbody></table></div>
+                <tbody>{leave.map((l) => <tr key={l.id}><td>{l.type}</td><td>{formatDate(l.startDate, tz)}</td><td>{formatDate(l.endDate, tz)}</td><td className="text-right num">{Number(l.days)}</td><td><StatusBadge status={leaveTone(l.status)} label={LEAVE_STATUS_LABEL[l.status]} />{l.waitingFor && <div className="text-[11.5px] text-ink-3 mt-1">Waiting for {l.waitingFor}</div>}</td></tr>)}</tbody></table></div>
             )}
           </Card>
           {manage && opts && <Card title="Edit details"><GenericForm idPrefix="emp" cols={3} action={saveEmployeeAction.bind(null, ctx.org.slug, e.id)} submit="Save changes" fields={employeeFields(opts, e, d.canSalary)} /></Card>}
@@ -145,7 +146,21 @@ export default async function EmployeePage({ params }: { params: Promise<{ org: 
               <button className="btn w-full justify-center" type="submit"><FileText size={15} /> Download letter</button>
             </form>
           </Card>}
-          {d.reports.length > 0 && <Card title="Direct reports"><ul className="space-y-2 text-[13.5px]">{d.reports.map((r) => <li key={r.id}><Link className="link" href={`${base}/employees/${r.id}`}>{r.name}</Link>{r.jobTitle && <span className="text-ink-3"> · {r.jobTitle}</span>}</li>)}</ul></Card>}
+          <Card title="Supervisor and leave approval">
+            <div className="text-[13px] space-y-3">
+              <div><div className="text-ink-3 text-[12px]">{d.isMe ? "Your leave is approved by" : "Their leave is approved by"}</div>
+                {sv.approver.kind === "supervisor" ? <div className="font-medium"><Link className="link" href={`${base}/employees/${sv.approver.employeeId}`}>{sv.approver.name}</Link> <span className="text-ink-3 font-normal">(supervisor)</span></div>
+                  : <div><span className="font-medium">HR</span>{sv.approver.supervisor && <span className="block text-[12px] text-warning">{sv.approver.supervisor} is set as supervisor but {sv.approver.reason === "no_account" ? "has no user account yet" : "does not have the Supervisor role yet"}.</span>}</div>}</div>
+              <div className="pt-3 border-t border-line"><div className="flex items-center justify-between gap-2"><span className="text-ink-3 text-[12px]">Supervisor role</span>{sv.isSupervisor ? <Badge tone="green">{sv.hasSupervisorRole ? "Supervisor" : "Can approve team leave"}</Badge> : <Badge tone="neutral">Not a supervisor</Badge>}</div>
+                {manageHr && (!sv.hasAccount ? <p className="mt-1.5 text-[12px] text-ink-3">To make them a supervisor, invite them first and link their user account on this record.</p>
+                  : <div className="mt-2">{sv.hasSupervisorRole
+                    ? <ActionButton label="Remove Supervisor role" confirm={`Remove the Supervisor role from ${e.fullName}? Their team's leave will go to HR.`} action={supervisorAction.bind(null, ctx.org.slug, e.id, false)} />
+                    : <ActionButton className="btn btn-sm btn-primary" label="Make supervisor" action={supervisorAction.bind(null, ctx.org.slug, e.id, true)} />}</div>)}</div>
+              {sv.team.length > 0 && <div className="pt-3 border-t border-line"><div className="text-ink-3 text-[12px] mb-1.5">Supervises {sv.team.length}</div>
+                <ul className="space-y-1.5">{sv.team.map((r) => <li key={r.id}><Link className="link" href={`${base}/employees/${r.id}`}>{r.name}</Link>{r.jobTitle && <span className="text-ink-3"> · {r.jobTitle}</span>}</li>)}</ul></div>}
+              {manageHr && sv.hasSupervisorRole && sv.team.length === 0 && <p className="text-[12px] text-ink-3">Nobody is assigned to them yet. Open an employee, choose Edit, and set their Supervisor.</p>}
+            </div>
+          </Card>
           <Card title="User account">{d.account ? <p className="text-[13px]">{d.account.name}<br /><span className="text-ink-3">{d.account.email}</span><br /><span className="text-[12px] text-ink-3">Can sign in, see this record and request leave.</span></p> : <p className="text-[13px] text-ink-3">Not linked. Invite them in Settings → Members, then link the account here to give them self-service.</p>}</Card>
           {manage && <Card title="Employment status">
             {e.status !== "terminated" ? <div className="space-y-4">

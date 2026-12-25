@@ -25,7 +25,7 @@ export function employeeFields(o: Opts, e: Partial<EmployeeView> = {}, canSalary
     { name: "address", label: "Address", type: "textarea", defaultValue: e.address, full: true },
     { name: "departmentId", label: "Department", type: "select", defaultValue: e.departmentId ?? "", options: [none("No department"), ...o.departments.map((d) => ({ value: d.id, label: d.name }))] },
     { name: "jobTitle", label: "Job title", defaultValue: e.jobTitle },
-    { name: "managerId", label: "Reports to", type: "select", defaultValue: e.managerId ?? "", options: [none("Nobody"), ...o.managers.map((d) => ({ value: d.id, label: d.name }))] },
+    { name: "managerId", label: "Supervisor (approves their leave)", type: "select", defaultValue: e.managerId ?? "", options: [none("No supervisor (HR approves)"), ...o.managers.map((d) => ({ value: d.id, label: d.name }))] },
     { name: "employmentType", label: "Employment type", type: "select", defaultValue: e.employmentType ?? "permanent", options: [{ value: "permanent", label: "Permanent" }, { value: "contract", label: "Fixed-term contract" }, { value: "part_time", label: "Part time" }, { value: "intern", label: "Intern" }, { value: "casual", label: "Casual" }] },
     { name: "joinDate", label: "Joined on", type: "date", defaultValue: e.joinDate },
     { name: "probationEnd", label: "Probation ends", type: "date", defaultValue: e.probationEnd },

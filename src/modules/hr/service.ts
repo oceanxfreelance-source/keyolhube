@@ -9,6 +9,7 @@ import { m } from "@/lib/money";
 import { seal, unseal } from "@/lib/sealed";
 import { optionalText, parse, text, uuid } from "@/lib/validation";
 import { audit } from "@/modules/audit/audit";
+import { notifyMembers } from "@/modules/notifications/notify";
 import type { OrgContext } from "@/modules/access/context";
 import { can } from "@/modules/access/context";
 import { requireFeature, requirePermission, requireWrite } from "@/modules/access/guards";
@@ -450,7 +451,11 @@ export async function requestLeave(ctx: OrgContext, input: unknown) {
     if (bal && bal.remaining != null && days > bal.remaining) throw new ValidationError(`Only ${bal.remaining} day(s) of ${type.name.toLowerCase()} left this year; this request is ${days}.`, { endDate: "More than the balance" });
     try {
       const [r] = await tx.insert(schema.leaveRequests).values({ orgId: ctx.org.id, employeeId: emp.id, leaveTypeId: type.id, startDate: d.startDate, endDate: d.endDate, days: String(days), reason: d.reason, requestedBy: ctx.user.id }).returning({ id: schema.leaveRequests.id });
-      await audit(tx, { orgId: ctx.org.id, actorUserId: ctx.user.id, action: "leave.requested", subjectType: "leave_request", subjectId: r!.id, after: { employee: emp.employeeNo, type: type.code, from: d.startDate, to: d.endDate, days }, ...ctx.request });
+      const approver = await leaveApproverTx(tx, emp);
+      await audit(tx, { orgId: ctx.org.id, actorUserId: ctx.user.id, action: "leave.requested", subjectType: "leave_request", subjectId: r!.id, after: { employee: emp.employeeNo, type: type.code, from: d.startDate, to: d.endDate, days, approver: approver.kind === "supervisor" ? approver.name : "HR" }, ...ctx.request });
+      // Tell whoever decides it: the supervisor, or HR when there is no supervisor who can approve.
+      const to = approver.kind === "supervisor" ? [approver.memberId] : await membersWith(tx, "leave.approve");
+      await notifyMembers(tx, ctx.org.id, to.filter((m) => m !== emp.memberId), { type: "leave.requested", title: `${emp.fullName} requested ${days} day${days === 1 ? "" : "s"} of ${type.name.toLowerCase()}`, body: `${d.startDate}${d.endDate !== d.startDate ? ` to ${d.endDate}` : ""}${d.reason ? `: ${d.reason.slice(0, 120)}` : ""}`, link: `/o/${ctx.org.slug}/leave?tab=approvals` });
       return r!.id;
     } catch (e) {
       if (`${(e as Error).message} ${(e as { cause?: Error }).cause?.message ?? ""}`.includes("overlaps")) throw new ConflictError("These dates overlap another leave request.");
@@ -459,10 +464,66 @@ export async function requestLeave(ctx: OrgContext, input: unknown) {
   });
 }
 
-/** Can the current user decide this employee's leave? Anyone with leave.approve, or their direct manager. Never their own. */
+/** Can the current user decide this employee's leave? HR (leave.approve), or their supervisor if HR has
+ *  given that supervisor the Supervisor role (leave.approve_team). Never their own. */
 function mayDecide(ctx: OrgContext, a: Access, employeeId: string) {
   if (a.me?.id === employeeId) return false;
-  return can(ctx, "leave.approve") || a.reports.includes(employeeId);
+  return can(ctx, "leave.approve") || (can(ctx, "leave.approve_team") && a.reports.includes(employeeId));
+}
+
+// ---------------------------------------------------------------- supervisors
+/** Active members holding a permission through any of their roles. */
+async function membersWith(tx: Tx, permission: string, memberIds?: string[]) {
+  if (memberIds && !memberIds.length) return [];
+  const rows = await tx.execute(sql`select distinct m.id from organisation_members m join member_roles mr on mr.member_id = m.id join role_permissions rp on rp.role_id = mr.role_id
+    where m.status = 'active' and rp.permission_key = ${permission} ${memberIds ? sql`and m.id in (${sql.join(memberIds.map((x) => sql`${x}`), sql`, `)})` : sql``}`);
+  return (rows.rows as { id: string }[]).map((r) => r.id);
+}
+export type LeaveApprover = { kind: "supervisor"; employeeId: string; name: string; memberId: string } | { kind: "hr"; reason: "none" | "no_account" | "no_role"; supervisor: string | null };
+/** Who decides this employee's leave: their supervisor if they have an account and the Supervisor role, otherwise HR. */
+async function leaveApproverTx(tx: Tx, emp: Pick<Emp, "managerId">): Promise<LeaveApprover> {
+  if (!emp.managerId) return { kind: "hr", reason: "none", supervisor: null };
+  const [sup] = await tx.select({ id: E.id, name: E.fullName, memberId: E.memberId, status: E.status }).from(E).where(eq(E.id, emp.managerId));
+  if (!sup || sup.status === "terminated") return { kind: "hr", reason: "none", supervisor: null };
+  if (!sup.memberId) return { kind: "hr", reason: "no_account", supervisor: sup.name };
+  if (!(await membersWith(tx, "leave.approve_team", [sup.memberId])).length) return { kind: "hr", reason: "no_role", supervisor: sup.name };
+  return { kind: "supervisor", employeeId: sup.id, name: sup.name, memberId: sup.memberId };
+}
+
+/** HR gives or takes away the Supervisor role for an employee's user account. */
+export async function setSupervisorRole(ctx: OrgContext, employeeId: string, on: boolean) {
+  requireFeature(ctx, "hr"); requireWrite(ctx, "hr.manage");
+  return withTenant(ctx.org.id, ctx.user.id, async (tx) => {
+    const [e] = await tx.select().from(E).where(eq(E.id, parse(uuid, employeeId)));
+    if (!e) throw new NotFoundError("Employee not found.");
+    if (!e.memberId) throw new ValidationError("This employee has no user account yet. Invite them and link the account first.");
+    if (on && e.status === "terminated") throw new ValidationError("This employee has left.");
+    const [role] = await tx.select({ id: schema.roles.id }).from(schema.roles).where(and(eq(schema.roles.key, "supervisor"), eq(schema.roles.isSystem, true)));
+    if (!role) throw new ConflictError("The Supervisor role is missing. Contact support.");
+    const MR = schema.memberRoles;
+    const [has] = await tx.select({ id: MR.id }).from(MR).where(and(eq(MR.memberId, e.memberId), eq(MR.roleId, role.id)));
+    if (on && !has) await tx.insert(MR).values({ orgId: ctx.org.id, memberId: e.memberId, roleId: role.id });
+    if (!on && has) await tx.delete(MR).where(eq(MR.id, has.id));
+    if (on === !!has) return;
+    await audit(tx, { orgId: ctx.org.id, actorUserId: ctx.user.id, action: on ? "employee.supervisor_granted" : "employee.supervisor_removed", subjectType: "employee", subjectId: e.id, after: { employee: e.employeeNo }, ...ctx.request });
+    await notifyMembers(tx, ctx.org.id, [e.memberId], on
+      ? { type: "supervisor.granted", title: "You are now a supervisor", body: "Leave requests from the people you supervise will come to you for approval.", link: `/o/${ctx.org.slug}/leave?tab=approvals` }
+      : { type: "supervisor.removed", title: "Your supervisor role was removed", body: "Leave requests from your team now go to HR." });
+  });
+}
+
+/** For the employee profile: their supervisor role and team, and who approves their own leave. */
+export async function supervisorInfo(ctx: OrgContext, employeeId: string) {
+  requireFeature(ctx, "hr");
+  return withTenant(ctx.org.id, ctx.user.id, async (tx) => {
+    const a = await access(tx, ctx);
+    const [e] = await tx.select().from(E).where(eq(E.id, parse(uuid, employeeId)));
+    if (!e || !sees(a, e.id)) throw new NotFoundError();
+    const team = await tx.select({ id: E.id, name: E.fullName, jobTitle: E.jobTitle }).from(E).where(and(eq(E.managerId, e.id), ne(E.status, "terminated"))).orderBy(asc(E.fullName));
+    const isSupervisor = !!e.memberId && (await membersWith(tx, "leave.approve_team", [e.memberId])).length > 0;
+    const [role] = e.memberId ? await tx.select({ id: schema.roles.id }).from(schema.memberRoles).innerJoin(schema.roles, eq(schema.roles.id, schema.memberRoles.roleId)).where(and(eq(schema.memberRoles.memberId, e.memberId), eq(schema.roles.key, "supervisor"))) : [];
+    return { hasAccount: !!e.memberId, isSupervisor, hasSupervisorRole: !!role, team, approver: await leaveApproverTx(tx, e) };
+  });
 }
 async function pendingForMe(tx: Tx, ctx: OrgContext, a: Access) {
   const rows = await tx.select({ id: schema.leaveRequests.id, employeeId: schema.leaveRequests.employeeId }).from(schema.leaveRequests).where(eq(schema.leaveRequests.status, "pending"));
@@ -479,11 +540,13 @@ export async function decideLeave(ctx: OrgContext, id: string, input: unknown) {
     const [l] = await tx.select().from(schema.leaveRequests).where(eq(schema.leaveRequests.id, parse(uuid, id))).for("update");
     if (!l) throw new NotFoundError("Leave request not found.");
     if (a.me?.id === l.employeeId) throw new ForbiddenError("You cannot approve or reject your own leave.");
-    if (!mayDecide(ctx, a, l.employeeId)) throw new ForbiddenError("Only the employee's manager or someone with leave approval rights can decide this.");
+    if (!mayDecide(ctx, a, l.employeeId)) throw new ForbiddenError("Only the employee's supervisor (with the Supervisor role) or HR can decide this.");
     if (l.status !== "pending") throw new ConflictError("This request has already been decided.");
     const status = d.decision === "approve" ? "approved" : "rejected";
     await tx.update(schema.leaveRequests).set({ status, decidedBy: ctx.user.id, decidedAt: new Date(), decisionNote: d.note }).where(eq(schema.leaveRequests.id, l.id));
     await audit(tx, { orgId: ctx.org.id, actorUserId: ctx.user.id, action: `leave.${status}`, subjectType: "leave_request", subjectId: l.id, after: { note: d.note }, ...ctx.request });
+    const [emp] = await tx.select({ memberId: E.memberId }).from(E).where(eq(E.id, l.employeeId));
+    if (emp?.memberId) await notifyMembers(tx, ctx.org.id, [emp.memberId], { type: `leave.${status}`, title: `Your leave from ${l.startDate} was ${status} by ${ctx.user.name}`, body: d.note ?? undefined, link: `/o/${ctx.org.slug}/leave` });
   });
 }
 
@@ -503,7 +566,7 @@ export async function cancelLeave(ctx: OrgContext, id: string, reason: string) {
   });
 }
 
-export type LeaveRow = { id: string; employeeId: string; employee: string; employeeNo: string; type: string; startDate: string; endDate: string; days: string; status: keyof typeof LEAVE_STATUS_LABEL; reason: string | null; decisionNote: string | null; decidedBy: string | null; createdAt: Date; canDecide: boolean; canCancel: boolean };
+export type LeaveRow = { id: string; employeeId: string; employee: string; employeeNo: string; type: string; startDate: string; endDate: string; days: string; status: keyof typeof LEAVE_STATUS_LABEL; reason: string | null; decisionNote: string | null; decidedBy: string | null; createdAt: Date; canDecide: boolean; canCancel: boolean; waitingFor: string | null };
 export async function listLeave(ctx: OrgContext, f: { scope: "mine" | "team" | "all"; status?: string; year?: number; employeeId?: string }) {
   requireFeature(ctx, "hr");
   const today = todayIn(ctx.org.timeZone);
@@ -520,7 +583,14 @@ export async function listLeave(ctx: OrgContext, f: { scope: "mine" | "team" | "
     const decider = sql<string | null>`(select name from users u where u.id = ${L.decidedBy})`;
     const rows = await tx.select({ l: L, employee: E.fullName, employeeNo: E.employeeNo, type: schema.leaveTypes.name, decider }).from(L).innerJoin(E, eq(E.id, L.employeeId)).innerJoin(schema.leaveTypes, eq(schema.leaveTypes.id, L.leaveTypeId))
       .where(c.length ? and(...c) : undefined).orderBy(desc(L.startDate)).limit(300);
-    return rows.map((r): LeaveRow => ({ id: r.l.id, employeeId: r.l.employeeId, employee: r.employee, employeeNo: r.employeeNo, type: r.type, startDate: r.l.startDate, endDate: r.l.endDate, days: r.l.days, status: r.l.status, reason: r.l.reason, decisionNote: r.l.decisionNote, decidedBy: r.decider, createdAt: r.l.createdAt,
+    // Who each pending request is waiting for.
+    const waiting = new Map<string, string>();
+    for (const empId of new Set(rows.filter((r) => r.l.status === "pending").map((r) => r.l.employeeId))) {
+      const [emp] = await tx.select({ managerId: E.managerId }).from(E).where(eq(E.id, empId));
+      const ap = await leaveApproverTx(tx, { managerId: emp?.managerId ?? null });
+      waiting.set(empId, ap.kind === "supervisor" ? `${ap.name} (supervisor)` : "HR");
+    }
+    return rows.map((r): LeaveRow => ({ waitingFor: r.l.status === "pending" ? waiting.get(r.l.employeeId) ?? "HR" : null, id: r.l.id, employeeId: r.l.employeeId, employee: r.employee, employeeNo: r.employeeNo, type: r.type, startDate: r.l.startDate, endDate: r.l.endDate, days: r.l.days, status: r.l.status, reason: r.l.reason, decisionNote: r.l.decisionNote, decidedBy: r.decider, createdAt: r.l.createdAt,
       canDecide: !ctx.support && r.l.status === "pending" && mayDecide(ctx, a, r.l.employeeId),
       canCancel: !ctx.support && ["pending", "approved"].includes(r.l.status) && (can(ctx, "hr.manage") || (a.me?.id === r.l.employeeId && (r.l.status === "pending" || r.l.startDate > today))) }));
   });
@@ -551,7 +621,7 @@ export async function leaveFormOptions(ctx: OrgContext) {
     const types = await tx.select().from(schema.leaveTypes).where(eq(schema.leaveTypes.active, true)).orderBy(asc(schema.leaveTypes.sortOrder));
     const employees = can(ctx, "hr.manage") ? await tx.select({ id: E.id, name: E.fullName, no: E.employeeNo }).from(E).where(ne(E.status, "terminated")).orderBy(asc(E.fullName)) : [];
     const balances = a.me ? await balancesTx(tx, a.me, Number(todayIn(ctx.org.timeZone).slice(0, 4)), todayIn(ctx.org.timeZone)) : [];
-    return { me: a.me ? { id: a.me.id, name: a.me.fullName, gender: a.me.gender } : null, types, employees, balances, team: a.reports.length > 0 || can(ctx, "leave.approve"), all: a.all || can(ctx, "leave.approve") };
+    return { me: a.me ? { id: a.me.id, name: a.me.fullName, gender: a.me.gender } : null, types, employees, balances, team: (a.reports.length > 0 && can(ctx, "leave.approve_team")) || can(ctx, "leave.approve"), all: a.all || can(ctx, "leave.approve") };
   });
 }
 

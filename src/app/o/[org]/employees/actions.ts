@@ -6,7 +6,7 @@ import { formToObject } from "@/lib/validation";
 import { ValidationError } from "@/lib/errors";
 import { uploadEmployeePhoto } from "@/modules/files/service";
 import { loadOrgContext } from "@/modules/access/context";
-import { addAllowance, adjustLeave, revealEmployeeBank, saveEmployee, setEmployeeBank, setEmployeeStatus, stopAllowance, addDeduction, stopDeduction, setEmployeeOvertime } from "@/modules/hr/service";
+import { addAllowance, adjustLeave, revealEmployeeBank, saveEmployee, setEmployeeBank, setEmployeeStatus, stopAllowance, addDeduction, stopDeduction, setEmployeeOvertime, setSupervisorRole } from "@/modules/hr/service";
 import type { ActionResult } from "@/ui/forms";
 
 const rv = (slug: string) => revalidatePath(`/o/${slug}/employees`, "layout");
@@ -55,4 +55,7 @@ export async function employeePhotoAction(slug: string, id: string, remove: bool
     await uploadEmployeePhoto(await loadOrgContext(slug), id, remove ? null : (f as File)); rv(slug);
     return remove ? "Photo removed." : "Photo updated.";
   });
+}
+export async function supervisorAction(slug: string, id: string, on: boolean): Promise<ActionResult> {
+  return act(async () => { await setSupervisorRole(await loadOrgContext(slug), id, on); rv(slug); revalidatePath(`/o/${slug}/leave`); return on ? "They are now a supervisor." : "Supervisor role removed."; });
 }

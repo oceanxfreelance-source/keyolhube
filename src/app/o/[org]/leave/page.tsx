@@ -2,7 +2,7 @@ import Link from "next/link";
 import { CalendarDays, ChevronLeft, ChevronRight, FileSpreadsheet } from "lucide-react";
 import { orgPage } from "@/lib/page";
 import { can } from "@/modules/access/context";
-import { LEAVE_STATUS_LABEL, leaveBalanceReport, leaveCalendar, leaveFormOptions, listLeave, todayIn, type LeaveRow } from "@/modules/hr/service";
+import { supervisorInfo, LEAVE_STATUS_LABEL, leaveBalanceReport, leaveCalendar, leaveFormOptions, listLeave, todayIn, type LeaveRow } from "@/modules/hr/service";
 import { WEEKEND } from "@/modules/hr/days";
 import { ActionButton } from "@/ui/ConfirmButton";
 import { Card, cx, EmptyState, formatDate, Notice, PageHeader, StatusBadge } from "@/ui/core";
@@ -15,12 +15,31 @@ const leaveTone = (s: string) => (s === "approved" ? "approved" : s === "pending
 function LeaveTable({ rows, slug, base, tz, showEmployee, decide }: { rows: LeaveRow[]; slug: string; base: string; tz: string; showEmployee: boolean; decide?: boolean }) {
   if (rows.length === 0) return <EmptyState icon={<CalendarDays size={20} />} title={decide ? "Nothing waiting for you" : "No leave here"} />;
   return (
-    <div className="overflow-x-auto"><table className="table"><thead><tr>{showEmployee && <th>Employee</th>}<th>Type</th><th>From</th><th>To</th><th className="text-right">Days</th><th>Status</th><th></th></tr></thead>
+    <>
+    {/* Phones: one card per request, with the decision buttons underneath. */}
+    <ul className="sm:hidden divide-y divide-line">{rows.map((l) => (
+      <li key={l.id} className="px-4 py-3.5 space-y-2">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">{showEmployee && <Link className="link font-medium block" href={`${base}/employees/${l.employeeId}`}>{l.employee}</Link>}
+            <div className={showEmployee ? "text-[13px] text-ink-2" : "font-medium"}>{l.type} · <span className="num">{Number(l.days)} day{Number(l.days) === 1 ? "" : "s"}</span></div>
+            <div className="text-[12.5px] text-ink-3">{formatDate(l.startDate, tz)}{l.endDate !== l.startDate && <> – {formatDate(l.endDate, tz)}</>}</div></div>
+          <StatusBadge status={leaveTone(l.status)} label={LEAVE_STATUS_LABEL[l.status]} />
+        </div>
+        {l.reason && <p className="text-[12.5px] text-ink-2">“{l.reason}”</p>}
+        {(l.waitingFor || l.decidedBy) && <p className="text-[11.5px] text-ink-3">{l.waitingFor ? `Waiting for ${l.waitingFor}` : `by ${l.decidedBy}`}</p>}
+        {l.decisionNote && l.status === "rejected" && <p className="text-[11.5px] text-danger">{l.decisionNote}</p>}
+        {l.canDecide && <div className="space-y-2 pt-1">
+          <GenericForm idPrefix={`apm-${l.id.slice(0, 6)}`} cols={1} action={decideLeaveAction.bind(null, slug, l.id)} submit="Approve" fields={[{ name: "decision", type: "hidden", value: "approve" }]} />
+          <details><summary className="cursor-pointer text-[13px] link">Reject…</summary><div className="mt-2"><GenericForm idPrefix={`rjm-${l.id.slice(0, 6)}`} cols={1} danger action={decideLeaveAction.bind(null, slug, l.id)} submit="Reject" fields={[{ name: "decision", type: "hidden", value: "reject" }, { name: "note", label: "Reason" }]} /></div></details>
+        </div>}
+        {!l.canDecide && l.canCancel && <ActionButton label="Cancel" confirm="Cancel this leave?" action={cancelLeaveAction.bind(null, slug, l.id)} />}
+      </li>))}</ul>
+    <div className="max-sm:hidden overflow-x-auto"><table className="table"><thead><tr>{showEmployee && <th>Employee</th>}<th>Type</th><th>From</th><th>To</th><th className="text-right">Days</th><th>Status</th><th></th></tr></thead>
       <tbody>{rows.map((l) => (
         <tr key={l.id} className="align-top">
           {showEmployee && <td><Link className="link font-medium" href={`${base}/employees/${l.employeeId}`}>{l.employee}</Link><div className="text-[11.5px] text-ink-3 num">{l.employeeNo}</div></td>}
           <td>{l.type}{l.reason && <div className="text-[12px] text-ink-3 max-w-xs">{l.reason}</div>}</td><td>{formatDate(l.startDate, tz)}</td><td>{formatDate(l.endDate, tz)}</td><td className="text-right num">{Number(l.days)}</td>
-          <td><StatusBadge status={leaveTone(l.status)} label={LEAVE_STATUS_LABEL[l.status]} />{l.decidedBy && <div className="text-[11.5px] text-ink-3 mt-1">by {l.decidedBy}</div>}{l.decisionNote && l.status === "rejected" && <div className="text-[11.5px] text-danger mt-0.5 max-w-xs">{l.decisionNote}</div>}</td>
+          <td><StatusBadge status={leaveTone(l.status)} label={LEAVE_STATUS_LABEL[l.status]} />{l.decidedBy && <div className="text-[11.5px] text-ink-3 mt-1">by {l.decidedBy}</div>}{l.waitingFor && <div className="text-[11.5px] text-ink-3 mt-1">Waiting for {l.waitingFor}</div>}{l.decisionNote && l.status === "rejected" && <div className="text-[11.5px] text-danger mt-0.5 max-w-xs">{l.decisionNote}</div>}</td>
           <td className="min-w-[220px]">
             {l.canDecide && <div className="space-y-2">
               <GenericForm idPrefix={`ap-${l.id.slice(0, 6)}`} cols={1} action={decideLeaveAction.bind(null, slug, l.id)} submit="Approve" fields={[{ name: "decision", type: "hidden", value: "approve" }]} />
@@ -29,6 +48,7 @@ function LeaveTable({ rows, slug, base, tz, showEmployee, decide }: { rows: Leav
             {!l.canDecide && l.canCancel && <ActionButton label="Cancel" confirm="Cancel this leave?" action={cancelLeaveAction.bind(null, slug, l.id)} />}
           </td>
         </tr>))}</tbody></table></div>
+    </>
   );
 }
 
@@ -81,7 +101,7 @@ export default async function Leave({ params, searchParams }: { params: Promise<
         {tabs.map((t) => <Link key={t.key} href={`${base}/leave?tab=${t.key}`} aria-current={tab === t.key ? "page" : undefined} className={cx("px-3.5 py-2.5 text-[14px] border-b-2 -mb-px whitespace-nowrap", tab === t.key ? "border-accent text-ink font-medium" : "border-transparent text-ink-2 hover:text-ink")}>{t.label}</Link>)}
       </nav>
       {tab === "mine" && opts.me && <MyLeave />}
-      {tab === "approvals" && <Card pad={false} title="Waiting for your decision" description="Requests from people who report to you, or everyone if you have leave approval rights. You never decide your own leave.">
+      {tab === "approvals" && <Card pad={false} title="Waiting for your decision" description="Requests from the people you supervise, or from everyone if you are in HR. You never decide your own leave.">
         <LeaveTable rows={(await listLeave(ctx, { scope: "team", status: "pending" })).filter((l) => l.canDecide)} slug={ctx.org.slug} base={base} tz={tz} showEmployee decide /></Card>}
       {tab === "all" && <>
         <form method="get" className="flex gap-2 mb-3"><input type="hidden" name="tab" value="all" /><select name="status" defaultValue={sp.status ?? ""} className="input w-56" aria-label="Status"><option value="">Any status</option>{Object.entries(LEAVE_STATUS_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select><button className="btn">Filter</button></form>
@@ -100,7 +120,7 @@ export default async function Leave({ params, searchParams }: { params: Promise<
   );
 
   async function MyLeave() {
-    const mine = await listLeave(ctx, { scope: "mine", year });
+    const [mine, sv] = await Promise.all([listLeave(ctx, { scope: "mine", year }), supervisorInfo(ctx, opts.me!.id)]);
     return (
       <div className="grid lg:grid-cols-3 gap-6 items-start">
         <div className="lg:col-span-2 space-y-6">
@@ -113,12 +133,12 @@ export default async function Leave({ params, searchParams }: { params: Promise<
           </div>
           <Card title={`My requests ${year}`} pad={false}><LeaveTable rows={mine} slug={ctx.org.slug} base={base} tz={tz} showEmployee={false} /></Card>
         </div>
-        <Card title="Request leave" description="Count is in working days (Sunday to Thursday), excluding public holidays.">
+        <Card title="Request leave" description={`Goes to ${sv.approver.kind === "supervisor" ? `${sv.approver.name}, your supervisor,` : "HR"} for approval. Counted in working days (Sunday to Thursday), excluding public holidays.`}>
           {ctx.support ? <Notice>Support access is read-only.</Notice> : <GenericForm idPrefix="lv" cols={1} resetOnSuccess action={requestLeaveAction.bind(null, ctx.org.slug)} submit="Send request" fields={[
             { name: "leaveTypeId", label: "Leave type", type: "select", options: opts.types.filter((t) => !t.gender || !opts.me!.gender || t.gender === opts.me!.gender).map((t) => ({ value: t.id, label: `${t.name}${t.requiresDocument ? " (certificate needed)" : ""}` })) },
             { name: "startDate", label: "First day", type: "date" }, { name: "endDate", label: "Last day", type: "date" },
             { name: "halfDay", label: "Half day (one-day leave only)", type: "checkbox" },
-            { name: "reason", label: "Note for your manager (optional)", type: "textarea" },
+            { name: "reason", label: "Note for your supervisor (optional)", type: "textarea" },
           ]} />}
         </Card>
       </div>

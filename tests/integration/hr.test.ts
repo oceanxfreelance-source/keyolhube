@@ -53,7 +53,7 @@ describe("HR: employees and leave", () => {
     const b = (await leaveBalances(staff, staffId, 2027)).find((x) => x.code === "ANNUAL")!;
     expect([b.entitled, b.pending, b.remaining]).toEqual([30, 6, 24]);
     await expect(decideLeave(staff, id, { decision: "approve" })).rejects.toThrow(/own leave/);
-    await expect(decideLeave(await ctxFor(biz.org.slug, biz.outsider), id, { decision: "approve" })).rejects.toThrow(/manager/);
+    await expect(decideLeave(await ctxFor(biz.org.slug, biz.outsider), id, { decision: "approve" })).rejects.toThrow(/supervisor/);
     await decideLeave(boss, id, { decision: "approve" });
     const after = (await leaveBalances(staff, staffId, 2027)).find((x) => x.code === "ANNUAL")!;
     expect([after.taken, after.pending, after.remaining]).toEqual([6, 0, 24]);

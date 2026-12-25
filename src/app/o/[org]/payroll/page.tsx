@@ -5,6 +5,7 @@ import { orgPage } from "@/lib/page";
 import { can } from "@/modules/access/context";
 import { autoPrepareInfo, listRuns, monthLabel, myPayslips, payrollMonths, PAYROLL_STATUS_LABEL } from "@/modules/payroll/service";
 import { todayIn } from "@/modules/hr/service";
+import { listSettlements, SETTLEMENT_STATUS_LABEL } from "@/modules/hr/settlement";
 import { Card, EmptyState, Money, Notice, PageHeader, StatusBadge } from "@/ui/core";
 import { GenericForm } from "@/ui/GenericForm";
 import { autoPrepareAction, createRunAction } from "./actions";
@@ -18,7 +19,7 @@ export default async function Payroll({ params }: { params: Promise<{ org: strin
   const header = <PageHeader title="Payroll" description="Monthly pay, pension and payslips." crumbs={[{ label: "Overview", href: base }, { label: "Payroll" }]} />;
   if (!ctx.features.has("payroll")) return <>{header}<Card><EmptyState title="Payroll is not part of your plan" /></Card></>;
   const staff = can(ctx, "payroll.prepare") || can(ctx, "payroll.approve") || !!ctx.support;
-  const [mine, runs, used, auto] = await Promise.all([myPayslips(ctx), staff ? listRuns(ctx) : null, staff ? payrollMonths(ctx) : null, staff ? autoPrepareInfo(ctx) : null]);
+  const [mine, runs, used, auto, leavers] = await Promise.all([myPayslips(ctx), staff ? listRuns(ctx) : null, staff ? payrollMonths(ctx) : null, staff ? autoPrepareInfo(ctx) : null, staff ? listSettlements(ctx) : null]);
   const thisMonth = todayIn(ctx.org.timeZone).slice(0, 7);
   const months = Array.from({ length: 14 }, (_, i) => { const d = new Date(`${thisMonth}-01T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() + 1 - i); return d.toISOString().slice(0, 7); }).filter((mm) => !used?.includes(mm));
   return (
@@ -33,6 +34,11 @@ export default async function Payroll({ params }: { params: Promise<{ org: strin
                   <td className="text-right"><Money v={r.gross} /></td><td className="text-right font-semibold"><Money v={r.net} /></td><td className="text-right"><Money v={add(r.pensionEmployee, r.pensionEmployer)} /></td>
                   <td><StatusBadge status={tone(r.status)} label={PAYROLL_STATUS_LABEL[r.status]} /></td></tr>)}</tbody></table></div>
             )}
+          </Card>}
+          {leavers && leavers.length > 0 && <Card title="Final settlements" description="Leavers' final pay. Start one from the employee's profile." pad={false}>
+            <div className="overflow-x-auto"><table className="table"><thead><tr><th>Employee</th><th>Last working day</th><th className="text-right">Net payable</th><th>Status</th></tr></thead>
+              <tbody>{leavers.map((x) => <tr key={x.id}><td><Link className="link font-medium" href={`${base}/employees/${x.employeeId}/settlement`}>{x.name}</Link><div className="text-[11.5px] text-ink-3 num">{x.employeeNo}</div></td>
+                <td>{x.lastWorkingDay}</td><td className="text-right font-semibold"><Money v={x.net} /></td><td><StatusBadge status={x.status === "paid" ? "approved" : x.status === "approved" ? "active" : "pending"} label={SETTLEMENT_STATUS_LABEL[x.status]} /></td></tr>)}</tbody></table></div>
           </Card>}
           <Card title="My payslips" pad={false}>
             {mine === null ? <p className="p-5 text-[13px] text-ink-3">Your user account is not linked to an employee record, so there are no payslips to show.</p> : mine.length === 0 ? <p className="p-5 text-[13px] text-ink-3">No payslips yet. They appear here once a payroll is approved.</p> : (

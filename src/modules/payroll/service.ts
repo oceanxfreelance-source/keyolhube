@@ -12,6 +12,7 @@ import { audit } from "@/modules/audit/audit";
 import { can, type OrgContext } from "@/modules/access/context";
 import { requireFeature, requireWrite } from "@/modules/access/guards";
 import { attendanceTotalsTx, payrollSettingsTx } from "@/modules/attendance/service";
+import { settledInMonthTx } from "@/modules/hr/settlement";
 import { hrAccess, todayIn } from "@/modules/hr/service";
 import { countLeaveDays } from "@/modules/hr/days";
 import { calculatePayslip, monthBounds, paidDaysInMonth, type PayrollRates } from "./calc";
@@ -58,6 +59,9 @@ async function buildPayslips(tx: Tx, ctx: OrgContext, run: typeof R.$inferSelect
   const E = schema.employees;
   const emps = (await tx.select({ e: E, dept: schema.departments.name }).from(E).leftJoin(schema.departments, eq(schema.departments.id, E.departmentId)).where(lte(E.joinDate, b.end)).orderBy(asc(E.employeeNo)))
     .filter((r) => !r.e.terminationDate || r.e.terminationDate >= b.start);
+  // Leavers whose last month is paid in their final settlement are not paid again here.
+  const settled = await settledInMonthTx(tx, b.start);
+  emps.splice(0, emps.length, ...emps.filter((r) => !settled.has(r.e.id)));
   const holidays = (await tx.select({ d: schema.publicHolidays.holidayDate }).from(schema.publicHolidays).where(and(gte(schema.publicHolidays.holidayDate, b.start), lte(schema.publicHolidays.holidayDate, b.end)))).map((h) => h.d);
   const workingDays = countLeaveDays(b.start, b.end, holidays);
   const allowances = await tx.select().from(schema.employeeAllowances).where(eq(schema.employeeAllowances.active, true));

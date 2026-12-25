@@ -1079,3 +1079,31 @@ export const attendanceAmendments = pgTable("attendance_amendments", {
   decisionNote: text("decision_note"),
   createdAt: ts("created_at").notNull().defaultNow(),
 });
+
+export type SettlementLine = { kind: "earning" | "deduction"; code: string; label: string; amount: string; auto: boolean; note?: string | null };
+export type SettlementStatus = "draft" | "approved" | "paid" | "cancelled";
+export const finalSettlements = pgTable("final_settlements", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  orgId: uuid("org_id").notNull(),
+  employeeId: uuid("employee_id").notNull(),
+  lastWorkingDay: date("last_working_day").notNull(),
+  reason: text("reason").notNull(),
+  status: text("status").$type<SettlementStatus>().notNull().default("draft"),
+  includesFinalSalary: boolean("includes_final_salary").notNull().default(false),
+  noticeDaysInLieu: text("notice_days_in_lieu").notNull().default("0"),
+  lines: jsonb("lines").$type<SettlementLine[]>().notNull().default([]),
+  totalEarnings: money("total_earnings").notNull().default("0"),
+  totalDeductions: money("total_deductions").notNull().default("0"),
+  net: money("net").notNull().default("0"),
+  employerPension: money("employer_pension").notNull().default("0"),
+  notes: text("notes"),
+  preparedBy: text("prepared_by").notNull(),
+  approvedBy: text("approved_by"),
+  approvedAt: ts("approved_at"),
+  paidBy: text("paid_by"),
+  paidAt: ts("paid_at"),
+  paymentReference: text("payment_reference"),
+  cancelledReason: text("cancelled_reason"),
+  createdAt: ts("created_at").notNull().defaultNow(),
+  updatedAt: ts("updated_at").notNull().defaultNow(),
+});

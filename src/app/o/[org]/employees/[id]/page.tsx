@@ -12,7 +12,7 @@ import { Badge, Card, formatDate, Money, Notice, PageHeader, StatusBadge } from 
 import { GenericForm } from "@/ui/GenericForm";
 import { RevealBank } from "@/ui/RevealBank";
 import { LETTER_PURPOSE_LABEL } from "@/modules/hr/letters";
-import { FileText } from "lucide-react";
+import { Receipt, FileText } from "lucide-react";
 import { adjustLeaveAction, allowanceAction, employeeBankAction, employeeStatusAction, revealEmployeeBankAction, saveEmployeeAction, stopAllowanceAction, deductionAction, stopDeductionAction, overtimeAction, supervisorAction } from "../actions";
 import { employeeFields } from "../fields";
 import { PhotoPicker } from "./PhotoPicker";
@@ -136,6 +136,9 @@ export default async function EmployeePage({ params }: { params: Promise<{ org: 
               ]} />
             </div></details>}
           </Card>}
+          {ctx.features.has("payroll") && (can(ctx, "payroll.prepare") || can(ctx, "payroll.approve")) && <Card title="Leaving" description={e.status === "terminated" ? `Last working day ${formatDate(e.terminationDate!, tz)}.` : "Final pay when they leave: last salary, unused leave, notice pay, loan balances."}>
+            <Link className="btn w-full justify-center" href={`${base}/employees/${e.id}/settlement`}><Receipt size={15} /> Final settlement</Link></Card>}
+          {d.isMe && e.status === "terminated" && <Link className="btn w-full justify-center" href={`${base}/employees/${e.id}/settlement`}><Receipt size={15} /> My final settlement</Link>}
           {(d.isMe || can(ctx, "hr.manage")) && <Card title="Employment letter" description="A signed-ready letter on the letterhead, confirming employment. Every letter is logged with its reference number.">
             <form method="get" action={`/api/orgs/${ctx.org.slug}/employees/${e.id}/letter`} target="_blank" className="space-y-3">
               <div><label className="label" htmlFor="lt-purpose">What is it for?</label>

@@ -838,6 +838,7 @@ export const employees = pgTable("employees", {
   address: text("address"),
   emergencyContact: text("emergency_contact"),
   emergencyPhone: text("emergency_phone"),
+  photoFileId: uuid("photo_file_id"),
   departmentId: uuid("department_id"),
   jobTitle: text("job_title"),
   managerId: uuid("manager_id"),

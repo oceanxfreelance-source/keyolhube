@@ -119,7 +119,9 @@ export function Notice({ tone = "blue", title, children }: { tone?: "blue" | "am
   );
 }
 
-export function Avatar({ name, size = 28 }: { name: string; size?: number }) {
+export function Avatar({ name, size = 28, src }: { name: string; size?: number; src?: string | null }) {
+  // eslint-disable-next-line @next/next/no-img-element
+  if (src) return <img src={src} alt="" width={size} height={size} className="rounded-full object-cover shrink-0 bg-surface-2" style={{ width: size, height: size }} />;
   const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("");
   return <span className="inline-grid place-items-center rounded-full bg-accent-soft text-accent font-semibold shrink-0" style={{ width: size, height: size, fontSize: size * 0.4 }}>{initials || "?"}</span>;
 }

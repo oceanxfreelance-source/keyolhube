@@ -3,6 +3,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { act } from "@/lib/actions";
 import { formToObject } from "@/lib/validation";
+import { ValidationError } from "@/lib/errors";
+import { uploadEmployeePhoto } from "@/modules/files/service";
 import { loadOrgContext } from "@/modules/access/context";
 import { addAllowance, adjustLeave, revealEmployeeBank, saveEmployee, setEmployeeBank, setEmployeeStatus, stopAllowance, addDeduction, stopDeduction, setEmployeeOvertime } from "@/modules/hr/service";
 import type { ActionResult } from "@/ui/forms";
@@ -45,4 +47,12 @@ export async function stopDeductionAction(slug: string, deductionId: string): Pr
 }
 export async function overtimeAction(slug: string, id: string, _p: ActionResult, fd: FormData) {
   return act(async () => { await setEmployeeOvertime(await loadOrgContext(slug), id, formToObject(fd)); rv(slug); return "Overtime arrangement saved. It applies from the next payroll calculation."; });
+}
+export async function employeePhotoAction(slug: string, id: string, remove: boolean, fd: FormData | null): Promise<ActionResult> {
+  return act(async () => {
+    const f = fd?.get("photo");
+    if (!remove && !(f instanceof File && f.size)) throw new ValidationError("Choose a photo.");
+    await uploadEmployeePhoto(await loadOrgContext(slug), id, remove ? null : (f as File)); rv(slug);
+    return remove ? "Photo removed." : "Photo updated.";
+  });
 }

@@ -5,7 +5,7 @@ import { and, eq, isNull } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { schema, withTenant, type Tx } from "@/db";
 import { sha256 } from "@/lib/crypto";
-import { NotFoundError, ValidationError } from "@/lib/errors";
+import { ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
 import { audit } from "@/modules/audit/audit";
 import type { OrgContext } from "@/modules/access/context";
 import { requireWrite } from "@/modules/access/guards";
@@ -47,6 +47,22 @@ export async function uploadLogo(ctx: OrgContext, file: File) {
   });
 }
 
+/** Set an employee's profile photo. HR can set anyone's; staff can set their own. */
+export async function uploadEmployeePhoto(ctx: OrgContext, employeeId: string, file: File | null) {
+  if (ctx.support) throw new ForbiddenError("Support access is read-only.");
+  const bytes = file ? Buffer.from(await file.arrayBuffer()) : null;
+  return withTenant(ctx.org.id, ctx.user.id, async (tx) => {
+    const [e] = await tx.select({ id: schema.employees.id, memberId: schema.employees.memberId, photo: schema.employees.photoFileId }).from(schema.employees).where(eq(schema.employees.id, employeeId));
+    if (!e) throw new NotFoundError("Employee not found.");
+    const self = !!ctx.memberId && e.memberId === ctx.memberId;
+    if (!self && !ctx.permissions.has("hr.manage")) throw new ForbiddenError("Only HR can change someone else's photo.");
+    const row = bytes ? await storeFile(tx, ctx, { name: file!.name, bytes }, ["image/png", "image/jpeg", "image/webp"], 3 * 1048576) : null;
+    await tx.update(schema.employees).set({ photoFileId: row?.id ?? null, updatedAt: new Date() }).where(eq(schema.employees.id, e.id));
+    if (e.photo) await tx.update(schema.files).set({ deletedAt: new Date() }).where(eq(schema.files.id, e.photo));
+    await audit(tx, { orgId: ctx.org.id, actorUserId: ctx.user.id, action: row ? "employee.photo_changed" : "employee.photo_removed", subjectType: "employee", subjectId: e.id, before: { fileId: e.photo ?? null }, after: { fileId: row?.id ?? null }, ...ctx.request });
+  });
+}
+
 /** Read a file the caller is allowed to see. Row-level security limits this to the caller's organisation. */
 export async function readFile(ctx: OrgContext, fileId: string) {
   return withTenant(ctx.org.id, ctx.user.id, async (tx) => {
@@ -55,8 +71,10 @@ export async function readFile(ctx: OrgContext, fileId: string) {
     // Organisation logos are visible to every member; any other file only to people who can see a record it is attached to.
     const [org] = await tx.select({ logo: schema.organisations.logoFileId }).from(schema.organisations).where(eq(schema.organisations.id, ctx.org.id));
     const [lh] = await tx.select({ h: schema.orgLetterhead.headerFileId, f: schema.orgLetterhead.footerFileId }).from(schema.orgLetterhead);
+    // Employee photos are visible to every member, like a staff directory.
+    const [photo] = await tx.select({ id: schema.employees.id }).from(schema.employees).where(eq(schema.employees.photoFileId, f.id));
     // Logos and letterhead images are visible to every member.
-    if (org?.logo !== f.id && lh?.h !== f.id && lh?.f !== f.id) {
+    if (org?.logo !== f.id && lh?.h !== f.id && lh?.f !== f.id && !photo) {
       const links = await tx.select().from(schema.attachments).where(eq(schema.attachments.fileId, f.id));
       let ok = false;
       for (const l of links) if (await canViewSubject(tx, ctx, l.subjectType, l.subjectId)) { ok = true; break; }

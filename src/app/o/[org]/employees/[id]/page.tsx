@@ -8,13 +8,14 @@ import { EMPLOYEE_STATUS_LABEL, EMPLOYMENT_TYPE_LABEL, employeeFormOptions, getE
 import { daysUntil, serviceMonths } from "@/modules/hr/days";
 import { Attachments } from "@/ui/Attachments";
 import { ActionButton } from "@/ui/ConfirmButton";
-import { Avatar, Badge, Card, formatDate, Money, Notice, PageHeader, StatusBadge } from "@/ui/core";
+import { Badge, Card, formatDate, Money, Notice, PageHeader, StatusBadge } from "@/ui/core";
 import { GenericForm } from "@/ui/GenericForm";
 import { RevealBank } from "@/ui/RevealBank";
 import { LETTER_PURPOSE_LABEL } from "@/modules/hr/letters";
 import { FileText } from "lucide-react";
 import { adjustLeaveAction, allowanceAction, employeeBankAction, employeeStatusAction, revealEmployeeBankAction, saveEmployeeAction, stopAllowanceAction, deductionAction, stopDeductionAction, overtimeAction } from "../actions";
 import { employeeFields } from "../fields";
+import { PhotoPicker } from "./PhotoPicker";
 
 const tone = (s: string) => (s === "active" ? "active" : s === "on_notice" ? "pending" : "cancelled");
 const leaveTone = (s: string) => (s === "approved" ? "approved" : s === "pending" ? "pending" : s === "rejected" ? "rejected" : "cancelled");
@@ -56,7 +57,7 @@ export default async function EmployeePage({ params }: { params: Promise<{ org: 
         <div className="lg:col-span-2 space-y-6">
           <Card>
             <div className="flex items-center gap-4">
-              <Avatar name={e.fullName} size={56} />
+              <PhotoPicker slug={ctx.org.slug} id={e.id} name={e.fullName} src={e.photoFileId ? `/api/orgs/${ctx.org.slug}/files/${e.photoFileId}` : null} editable={!ctx.support && (d.isMe || can(ctx, "hr.manage"))} />
               <div className="min-w-0"><div className="text-[18px] font-semibold tracking-tight">{e.preferredName ? `${e.fullName} (${e.preferredName})` : e.fullName}</div>
                 <div className="text-[13px] text-ink-2">{e.jobTitle ?? "No job title"}{d.department ? ` · ${d.department}` : ""}{d.manager ? <> · reports to <Link className="link" href={`${base}/employees/${d.manager.id}`}>{d.manager.name}</Link></> : null}</div></div>
             </div>

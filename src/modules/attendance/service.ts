@@ -15,7 +15,8 @@ import { WEEKEND } from "@/modules/hr/days";
 import { DEFAULT_RATES, monthBounds } from "@/modules/payroll/calc";
 import { seal, unseal } from "@/lib/sealed";
 import { requireFeature, requireWrite } from "@/modules/access/guards";
-import { dayFigures, type HoursRules } from "./rules";
+import { isOvernight, dayFigures, type HoursRules } from "./rules";
+import { rosterDayTx, rosterDaysTx } from "./roster";
 import { networkKey, newQrSecret, onOfficeNetwork, printedCode, rotatingCode, scanPass, verifyCode, verifyScanPass } from "./proof";
 
 const A = schema.attendanceRecords;
@@ -205,7 +206,7 @@ export async function checkIn(ctx: OrgContext, code?: string | null, pass?: stri
     if (existing?.checkIn) throw new ValidationError(`You already checked in at ${existing.checkIn.slice(0, 5)}.`);
     const s = await payrollSettingsTx(tx);
     const via = proveAtOffice(ctx, s, code, pass);
-    const status: AttendanceStatus = dayFigures(today, time, null, hoursRules(s), await isHoliday(tx, today)).late ? "late" : "present";
+    const status: AttendanceStatus = dayFigures(today, time, null, hoursRules(s), await isHoliday(tx, today), await rosterDayTx(tx, a.me.id, today)).late ? "late" : "present";
     const proof = { checkInMethod: via, checkInIp: ctx.request.ip };
     if (existing) await tx.update(A).set({ checkIn: time, status, source: "self", ...proof, updatedAt: new Date() }).where(eq(A.id, existing.id));
     else await tx.insert(A).values({ orgId: ctx.org.id, employeeId: a.me.id, workDate: today, status, checkIn: time, source: "self", ...proof, recordedBy: ctx.user.id });
@@ -221,14 +222,22 @@ export async function checkOut(ctx: OrgContext, code?: string | null, pass?: str
   return withTenant(ctx.org.id, ctx.user.id, async (tx) => {
     const a = await hrAccess(tx, ctx);
     if (!a.me) throw new ValidationError("Your user account is not linked to an employee record.");
-    const [r] = await tx.select().from(A).where(and(eq(A.employeeId, a.me.id), eq(A.workDate, today)));
+    let [r] = await tx.select().from(A).where(and(eq(A.employeeId, a.me.id), eq(A.workDate, today)));
+    let day = today;
+    if (!r?.checkIn) {
+      // A night shift that started yesterday ends this morning.
+      const y = new Date(`${today}T00:00:00Z`); y.setUTCDate(y.getUTCDate() - 1); const yd = y.toISOString().slice(0, 10);
+      const [open] = await tx.select().from(A).where(and(eq(A.employeeId, a.me.id), eq(A.workDate, yd)));
+      if (open?.checkIn && !open.checkOut && isOvernight(await rosterDayTx(tx, a.me.id, yd))) { r = open; day = yd; }
+    }
     if (!r?.checkIn) throw new ValidationError("Check in first.");
     if (r.checkOut) throw new ValidationError(`You already checked out at ${r.checkOut.slice(0, 5)}.`);
     const s = await payrollSettingsTx(tx);
     const via = proveAtOffice(ctx, s, code, pass);
-    const ot = autoOvertime(s, r, dayFigures(today, r.checkIn, time, hoursRules(s), await isHoliday(tx, today)));
-    await tx.update(A).set({ checkOut: time, checkOutMethod: via, checkOutIp: ctx.request.ip, ...ot, updatedAt: new Date() }).where(eq(A.id, r.id));
-    await audit(tx, { orgId: ctx.org.id, actorUserId: ctx.user.id, action: "attendance.checked_out", subjectType: "employee", subjectId: a.me.id, after: { date: today, time, via }, ...ctx.request });
+    const f = dayFigures(day, r.checkIn.slice(0, 5), time, hoursRules(s), await isHoliday(tx, day), await rosterDayTx(tx, a.me.id, day));
+    const ot = autoOvertime(s, r, f);
+    await tx.update(A).set({ checkOut: time, checkOutMethod: via, checkOutIp: ctx.request.ip, overnight: day !== today, ...ot, updatedAt: new Date() }).where(eq(A.id, r.id));
+    await audit(tx, { orgId: ctx.org.id, actorUserId: ctx.user.id, action: "attendance.checked_out", subjectType: "employee", subjectId: a.me.id, after: { date: day, time, via, overnight: day !== today }, ...ctx.request });
     return { time, via };
   });
 }
@@ -248,7 +257,6 @@ export async function setAttendance(ctx: OrgContext, input: unknown) {
   requireFeature(ctx, "attendance");
   const d = parse(attendanceSchema, input);
   if (d.overtimeHours && Number(d.overtimeHours) > 16) throw new ValidationError("Overtime above 16 hours in a day is not allowed.", { overtimeHours: "Too many hours" });
-  if (d.checkIn && d.checkOut && d.checkOut < d.checkIn) throw new ValidationError("Check-out is before check-in.", { checkOut: "Before check-in" });
   if (d.workDate > todayIn(ctx.org.timeZone)) throw new ValidationError("Attendance cannot be recorded for a future date.", { workDate: "In the future" });
   return withTenant(ctx.org.id, ctx.user.id, async (tx) => {
     const a = await hrAccess(tx, ctx);
@@ -262,11 +270,14 @@ export async function setAttendance(ctx: OrgContext, input: unknown) {
     if (locked) throw new ConflictError("Payroll for this month is approved, so its attendance is locked.");
     const [before] = await tx.select().from(A).where(and(eq(A.employeeId, d.employeeId), eq(A.workDate, d.workDate)));
     const st = await payrollSettingsTx(tx);
-    const f = dayFigures(d.workDate, d.checkIn, d.checkOut, hoursRules(st), await isHoliday(tx, d.workDate));
+    const roster = await rosterDayTx(tx, d.employeeId, d.workDate);
+    const overnight = !!(d.checkIn && d.checkOut && d.checkOut < d.checkIn);
+    if (overnight && !isOvernight(roster)) throw new ValidationError("Check-out is before check-in. For a night shift, roster them on a shift that runs past midnight.", { checkOut: "Before check-in" });
+    const f = dayFigures(d.workDate, d.checkIn, d.checkOut, hoursRules(st), await isHoliday(tx, d.workDate), roster);
     const ot = d.overtimeHours != null
       ? { overtimeHours: d.overtimeHours, overtimeHoliday: d.overtimeHoliday, overtimeSource: "manual" as const }
       : st.autoOvertime ? { overtimeHours: f.overtimeHours, overtimeHoliday: f.holiday, overtimeSource: "auto" as const } : { overtimeHours: "0", overtimeHoliday: false, overtimeSource: "manual" as const };
-    const values = { status: d.status, checkIn: d.checkIn, checkOut: d.checkOut, ...ot, note: d.note, source: "manual" as const, recordedBy: ctx.user.id, updatedAt: new Date() };
+    const values = { status: d.status, checkIn: d.checkIn, checkOut: d.checkOut, overnight, ...ot, note: d.note, source: "manual" as const, recordedBy: ctx.user.id, updatedAt: new Date() };
     if (before) await tx.update(A).set(values).where(eq(A.id, before.id));
     else await tx.insert(A).values({ orgId: ctx.org.id, employeeId: d.employeeId, workDate: d.workDate, ...values });
     await audit(tx, { orgId: ctx.org.id, actorUserId: ctx.user.id, action: before ? "attendance.corrected" : "attendance.recorded", subjectType: "employee", subjectId: d.employeeId,
@@ -373,11 +384,13 @@ export async function decideAmendment(ctx: OrgContext, id: string, input: unknow
       const st = await payrollSettingsTx(tx);
       const [r] = await tx.select().from(A).where(and(eq(A.employeeId, x.employeeId), eq(A.workDate, x.workDate)));
       const checkIn = x.checkIn ?? r?.checkIn ?? null, checkOut = x.checkOut ?? r?.checkOut ?? null;
-      const f = dayFigures(x.workDate, checkIn?.slice(0, 5) ?? null, checkOut?.slice(0, 5) ?? null, hoursRules(st), await isHoliday(tx, x.workDate));
+      const roster = await rosterDayTx(tx, x.employeeId, x.workDate);
+      const f = dayFigures(x.workDate, checkIn?.slice(0, 5) ?? null, checkOut?.slice(0, 5) ?? null, hoursRules(st), await isHoliday(tx, x.workDate), roster);
+      const overnight = !!(checkIn && checkOut && checkOut < checkIn && f.overnight);
       const status: AttendanceStatus = f.offDay ? (r?.status === "off" ? "off" : "present") : f.late ? "late" : "present";
       const ot = autoOvertime(st, r, f);
-      if (r) await tx.update(A).set({ checkIn, checkOut, status, ...ot, updatedAt: new Date() }).where(eq(A.id, r.id));
-      else await tx.insert(A).values({ orgId: ctx.org.id, employeeId: x.employeeId, workDate: x.workDate, status, checkIn, checkOut, ...ot, source: "manual", note: "Time correction", recordedBy: ctx.user.id });
+      if (r) await tx.update(A).set({ checkIn, checkOut, overnight, status, ...ot, updatedAt: new Date() }).where(eq(A.id, r.id));
+      else await tx.insert(A).values({ orgId: ctx.org.id, employeeId: x.employeeId, workDate: x.workDate, status, checkIn, checkOut, overnight, ...ot, source: "manual", note: "Time correction", recordedBy: ctx.user.id });
     }
     await tx.update(AM).set({ status: d.decision === "approve" ? "approved" : "rejected", decidedBy: ctx.user.id, decidedAt: new Date(), decisionNote: d.note }).where(eq(AM.id, x.id));
     await audit(tx, { orgId: ctx.org.id, actorUserId: ctx.user.id, action: d.decision === "approve" ? "attendance.amendment_approved" : "attendance.amendment_rejected", subjectType: "employee", subjectId: x.employeeId,
@@ -441,17 +454,18 @@ export async function attendanceSummary(ctx: OrgContext, month: string, departme
     const leave = empIds.length ? await tx.select({ e: L.employeeId, s: L.startDate, t: L.endDate, days: L.days }).from(L).where(and(inArray(L.employeeId, empIds), eq(L.status, "approved"), lte(L.startDate, b.end), gte(L.endDate, b.start))) : [];
     const ams = empIds.length ? await tx.select({ e: AM.employeeId }).from(AM).where(and(inArray(AM.employeeId, empIds), eq(AM.status, "approved"), gte(AM.workDate, b.start), lte(AM.workDate, b.end))) : [];
     const last = today < b.end ? today : b.end;
+    const roster = await rosterDaysTx(tx, empIds, b.start, b.end);
     const rows: SummaryRow[] = emps.map((e) => {
       const from = e.join > b.start ? e.join : b.start, to = e.left && e.left < last ? e.left : last;
       const days: string[] = [];
-      for (const d = new Date(`${from}T00:00:00Z`); d.toISOString().slice(0, 10) <= to; d.setUTCDate(d.getUTCDate() + 1)) { const k = d.toISOString().slice(0, 10); if (!WEEKEND.includes(d.getUTCDay()) && !holidays.has(k)) days.push(k); }
+      for (const d = new Date(`${from}T00:00:00Z`); d.toISOString().slice(0, 10) <= to; d.setUTCDate(d.getUTCDate() + 1)) { const k = d.toISOString().slice(0, 10), rd = roster.get(`${e.id}:${k}`); if (rd ? rd !== "off" && !holidays.has(k) : !WEEKEND.includes(d.getUTCDay()) && !holidays.has(k)) days.push(k); }
       const mine = recs.filter((r) => r.employeeId === e.id);
       const leaveDates = new Set<string>();
       for (const l of leave.filter((x) => x.e === e.id)) for (const k of days) if (k >= l.s && k <= l.t) leaveDates.add(k);
       const row: SummaryRow = { employeeId: e.id, name: e.name, no: e.no, department: e.dept, workingDays: days.length, present: 0, late: 0, lateMinutes: 0, halfDays: 0, absent: 0, leaveDays: leaveDates.size, notRecorded: 0,
         workedMinutes: 0, earlyLeaveMinutes: 0, missingCheckout: 0, overtime: 0, holidayOvertime: 0, amendments: ams.filter((x) => x.e === e.id).length };
       for (const r of mine) {
-        const f = dayFigures(r.workDate, r.checkIn?.slice(0, 5) ?? null, r.checkOut?.slice(0, 5) ?? null, rules, holidays.has(r.workDate));
+        const f = dayFigures(r.workDate, r.checkIn?.slice(0, 5) ?? null, r.checkOut?.slice(0, 5) ?? null, rules, holidays.has(r.workDate), roster.get(`${e.id}:${r.workDate}`));
         row.workedMinutes += f.workedMinutes;
         if (r.overtimeHoliday) row.holidayOvertime += Number(r.overtimeHours); else row.overtime += Number(r.overtimeHours);
         if (r.status === "off") continue;

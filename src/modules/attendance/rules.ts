@@ -15,21 +15,34 @@ export const DEFAULT_HOURS: HoursRules = { workStart: "08:00", workEnd: "14:00",
 export const toMinutes = (t: string) => { const [h, m] = t.split(":"); return Number(h) * 60 + Number(m); };
 export const hhmm = (mins: number) => `${Math.floor(mins / 60)}h${mins % 60 ? ` ${String(mins % 60).padStart(2, "0")}m` : ""}`;
 
-export type DayFigures = { workedMinutes: number; lateMinutes: number; earlyLeaveMinutes: number; overtimeHours: string; holiday: boolean; offDay: boolean; late: boolean };
+export type DayFigures = { workedMinutes: number; lateMinutes: number; earlyLeaveMinutes: number; overtimeHours: string; holiday: boolean; offDay: boolean; late: boolean; overnight: boolean };
 
-export function dayFigures(date: string, checkIn: string | null, checkOut: string | null, rules: HoursRules, isPublicHoliday = false): DayFigures {
+/** A rostered day: a shift (start and end, end before start = past midnight) or "off". */
+export type RosterDay = { start: string; end: string; breakMinutes: number } | "off" | null | undefined;
+export const isOvernight = (r: RosterDay) => !!r && r !== "off" && toMinutes(r.end) <= toMinutes(r.start);
+
+// On a rostered shift: late and early leave are measured against the shift, and overtime is time
+// worked beyond the shift's length. A rostered off day is the employee's rest day (paid like a
+// Friday). Without a roster entry, the office hours and the Friday/Saturday weekend apply.
+export function dayFigures(date: string, checkIn: string | null, checkOut: string | null, rules: HoursRules, isPublicHoliday = false, roster?: RosterDay): DayFigures {
   const wd = new Date(`${date}T00:00:00Z`).getUTCDay();
-  const offDay = WEEKEND.includes(wd) || isPublicHoliday;
-  const holiday = wd === 5 || isPublicHoliday;
-  const start = toMinutes(rules.workStart), end = toMinutes(rules.workEnd);
-  const inM = checkIn ? toMinutes(checkIn) : null, outM = checkOut ? toMinutes(checkOut) : null;
+  const shift = roster && roster !== "off" ? roster : null;
+  const offDay = roster === "off" || isPublicHoliday || (!roster && WEEKEND.includes(wd));
+  const holiday = isPublicHoliday || roster === "off" || (!roster && wd === 5);
+  const overnight = isOvernight(roster);
+  const start = toMinutes(shift ? shift.start : rules.workStart);
+  const end = toMinutes(shift ? shift.end : rules.workEnd) + (overnight ? 1440 : 0);
+  const inM = checkIn ? toMinutes(checkIn) : null;
+  let outM = checkOut ? toMinutes(checkOut) : null;
+  if (outM != null && inM != null && outM < inM && overnight) outM += 1440;
   const lateMinutes = !offDay && inM != null ? Math.max(0, inM - start) : 0;
   const late = lateMinutes > rules.lateAfterMinutes;
   const earlyLeaveMinutes = !offDay && outM != null ? Math.max(0, end - outM) : 0;
   const workedMinutes = inM != null && outM != null && outM > inM ? outM - inM : 0;
-  let ot = offDay ? workedMinutes : Math.max(0, workedMinutes - Math.round(Number(rules.overtimeAfterHours) * 60));
+  const normal = shift ? end - start : Math.round(Number(rules.overtimeAfterHours) * 60);
+  let ot = offDay ? workedMinutes : Math.max(0, workedMinutes - normal);
   if (ot < rules.overtimeMinMinutes) ot = 0;
   const step = Math.max(1, rules.overtimeRoundMinutes);
   ot = Math.floor(ot / step) * step;
-  return { workedMinutes, lateMinutes: late ? lateMinutes : 0, earlyLeaveMinutes, overtimeHours: (ot / 60).toFixed(2), holiday, offDay, late };
+  return { workedMinutes: shift && workedMinutes ? Math.max(0, workedMinutes - (offDay ? 0 : shift.breakMinutes)) : workedMinutes, lateMinutes: late ? lateMinutes : 0, earlyLeaveMinutes, overtimeHours: (ot / 60).toFixed(2), holiday, offDay, late, overnight };
 }

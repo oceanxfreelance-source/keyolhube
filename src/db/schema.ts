@@ -963,6 +963,7 @@ export const attendanceRecords = pgTable("attendance_records", {
   checkInIp: text("check_in_ip"),
   checkOutIp: text("check_out_ip"),
   overtimeSource: text("overtime_source").$type<"auto" | "manual">().notNull().default("manual"),
+  overnight: boolean("overnight").notNull().default(false),
   recordedBy: text("recorded_by").notNull(),
   updatedAt: ts("updated_at").notNull().defaultNow(),
   createdAt: ts("created_at").notNull().defaultNow(),
@@ -1107,3 +1108,26 @@ export const finalSettlements = pgTable("final_settlements", {
   createdAt: ts("created_at").notNull().defaultNow(),
   updatedAt: ts("updated_at").notNull().defaultNow(),
 });
+
+export type ShiftColor = "blue" | "green" | "amber" | "violet" | "rose" | "slate";
+export const shifts = pgTable("shifts", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  orgId: uuid("org_id").notNull(),
+  code: text("code").notNull(),
+  name: text("name").notNull(),
+  startTime: text("start_time").notNull(),
+  endTime: text("end_time").notNull(),
+  breakMinutes: integer("break_minutes").notNull().default(0),
+  color: text("color").$type<ShiftColor>().notNull().default("blue"),
+  active: boolean("active").notNull().default(true),
+  createdAt: ts("created_at").notNull().defaultNow(),
+});
+export const rosterEntries = pgTable("roster_entries", {
+  orgId: uuid("org_id").notNull(),
+  employeeId: uuid("employee_id").notNull(),
+  workDate: date("work_date").notNull(),
+  shiftId: uuid("shift_id"),
+  note: text("note"),
+  updatedBy: text("updated_by").notNull(),
+  updatedAt: ts("updated_at").notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.orgId, t.employeeId, t.workDate] })]);

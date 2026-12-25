@@ -7,13 +7,18 @@ import { ActionButton } from "@/ui/ConfirmButton";
 import { WEEKEND } from "@/modules/hr/days";
 import { Badge, Card, cx, EmptyState, formatDate, Notice, PageHeader, StatusBadge } from "@/ui/core";
 import { GenericForm } from "@/ui/GenericForm";
-import { cancelAmendmentAction, decideAmendmentAction, requestAmendmentAction, setAttendanceAction } from "./actions";
+import { can } from "@/modules/access/context";
+import { listDepartments } from "@/modules/departments/service";
+import { myRoster, rosterWeek, shiftHours, SHIFT_COLORS, SHIFT_TEMPLATES } from "@/modules/attendance/roster";
+import { RosterGrid } from "./RosterGrid";
+import { SHIFT_CLASS } from "@/modules/attendance/shift-colors";
+import { cancelAmendmentAction, copyWeekAction, decideAmendmentAction, requestAmendmentAction, saveRosterAction, saveShiftAction, setAttendanceAction, shiftActiveAction, shiftTemplateAction } from "./actions";
 import { CheckinSwipe } from "./CheckinCard";
 
 export const metadata = { title: "Attendance" };
 const CELL: Record<string, { t: string; c: string }> = { present: { t: "P", c: "bg-success-soft text-success" }, late: { t: "L", c: "bg-warning-soft text-warning" }, half_day: { t: "½", c: "bg-warning-soft text-warning" }, absent: { t: "A", c: "bg-danger-soft text-danger" }, off: { t: "O", c: "bg-surface-2 text-ink-3" } };
 
-export default async function Attendance({ params, searchParams }: { params: Promise<{ org: string }>; searchParams: Promise<{ month?: string; tab?: string }> }) {
+export default async function Attendance({ params, searchParams }: { params: Promise<{ org: string }>; searchParams: Promise<{ month?: string; tab?: string; week?: string; dept?: string }> }) {
   const ctx = await orgPage((await params).org);
   const base = `/o/${ctx.org.slug}`;
   const header = <PageHeader title="Attendance" description="Check in and out, and keep daily attendance and overtime for payroll." crumbs={[{ label: "Overview", href: base }, { label: "Attendance" }]} />;
@@ -29,7 +34,8 @@ export default async function Attendance({ params, searchParams }: { params: Pro
   const others = g.employees.filter((e) => e.id !== me.me?.id);
   const [team, mineAm] = await Promise.all([others.length ? listAmendments(ctx, "team", "pending") : [], me.me ? listAmendments(ctx, "mine") : []]);
   const waiting = team.filter((a) => a.canDecide);
-  const tabs = [{ key: "me", label: "My attendance", show: !!me.me }, { key: "month", label: "Month", show: others.length > 0 }, { key: "summary", label: "Summary", show: true },
+  const manageRoster = can(ctx, "attendance.manage");
+  const tabs = [{ key: "me", label: "My attendance", show: !!me.me }, { key: "roster", label: "Roster", show: !!me.me || manageRoster }, { key: "month", label: "Month", show: others.length > 0 }, { key: "summary", label: "Summary", show: true },
     { key: "corrections", label: `Time corrections${waiting.length ? ` (${waiting.length})` : ""}`, show: !!me.me || others.length > 0 }].filter((t) => t.show);
   const tab = tabs.find((t) => t.key === sp.tab)?.key ?? tabs[0]!.key;
   const mq = sp.month ? `&month=${sp.month}` : "";
@@ -40,6 +46,7 @@ export default async function Attendance({ params, searchParams }: { params: Pro
         {tabs.map((t) => <Link key={t.key} href={`${base}/attendance?tab=${t.key}${mq}`} aria-current={tab === t.key ? "page" : undefined} className={cx("px-3.5 py-2.5 text-[14px] border-b-2 -mb-px whitespace-nowrap", tab === t.key ? "border-accent text-ink font-medium" : "border-transparent text-ink-2 hover:text-ink")}>{t.label}</Link>)}
       </nav>
       {tab === "summary" && <Summary />}
+      {tab === "roster" && <Roster />}
       {tab === "corrections" && <Corrections />}
       {tab === "me" && me.me && <div className="grid md:grid-cols-3 gap-6 mb-6">
         <Card title="Today" description={formatDate(me.today, tz)}>
@@ -104,6 +111,59 @@ export default async function Attendance({ params, searchParams }: { params: Pro
       {!me.me && others.length === 0 && <Card><EmptyState title="Nothing to show">Ask HR to link your user account to your employee record to check in and out.</EmptyState></Card>}
     </>
   );
+
+  async function Roster() {
+    const [w, depts, mine] = await Promise.all([rosterWeek(ctx, sp.week ?? "", manageRoster ? sp.dept || undefined : undefined), manageRoster ? listDepartments(ctx) : [], myRoster(ctx, 14)]);
+    const step = (n: number) => { const d = new Date(`${w.start}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+    const dq = sp.dept ? `&dept=${sp.dept}` : "";
+    const title = `Week of ${new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${w.start}T00:00:00Z`))}`;
+    const activeShifts = w.shifts.filter((x) => x.active);
+    return (
+      <div className="space-y-6">
+        {!manageRoster && mine && <Card title="My shifts" description="The next two weeks. You are notified when your roster changes." pad={false}>
+          {mine.length === 0 ? <p className="p-5 text-[13px] text-ink-3">No shifts rostered. Your office hours apply.</p> : <ul className="divide-y divide-line">{mine.map((r) => (
+            <li key={r.date} className="px-5 py-3 flex items-center justify-between gap-3"><span className="text-[14px]">{formatDate(r.date, tz)}</span>
+              {r.shift ? <span className={cx("rounded-md px-2.5 py-1 text-[13px] font-semibold", SHIFT_CLASS[r.shift.color])}>{r.shift.name} · {r.shift.start}–{r.shift.end}</span> : <span className="rounded-md px-2.5 py-1 text-[13px] font-semibold bg-surface-2 text-ink-3">Off</span>}</li>))}</ul>}
+        </Card>}
+        <Card pad={false} title={title} description={manageRoster ? "Give each person a shift or an off day. Lateness and overtime follow the shift; an off day is their weekly rest day. Days left empty follow the office hours." : undefined}
+          actions={<div className="flex items-center gap-1">
+            <Link className="btn btn-sm" aria-label="Previous week" href={`${base}/attendance?tab=roster&week=${step(-7)}${dq}`}><ChevronLeft size={15} /></Link>
+            <Link className="btn btn-sm" href={`${base}/attendance?tab=roster${dq}`}>This week</Link>
+            <Link className="btn btn-sm" aria-label="Next week" href={`${base}/attendance?tab=roster&week=${step(7)}${dq}`}><ChevronRight size={15} /></Link></div>}>
+          {manageRoster && <div className="px-5 py-3 border-b border-line flex items-center gap-3 flex-wrap">
+            <form className="flex items-center gap-2" method="get"><input type="hidden" name="tab" value="roster" /><input type="hidden" name="week" value={w.start} />
+              <select name="dept" defaultValue={sp.dept ?? ""} className="input py-1.5 text-[13px] w-auto"><option value="">All departments</option>{depts.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
+              <button className="btn btn-sm">Show</button></form>
+            {w.editable && <ActionButton label="Copy last week" confirm="Copy last week's shifts to everyone who has nothing rostered this week?" action={copyWeekAction.bind(null, ctx.org.slug, w.start)} />}
+            <a className="btn btn-sm" href={`/api/orgs/${ctx.org.slug}/attendance/roster?week=${w.start}${dq}`} target="_blank" rel="noreferrer"><FileText size={14} /> Print roster</a>
+          </div>}
+          {activeShifts.length === 0 && manageRoster ? <div className="p-5 space-y-3"><p className="text-[13.5px] text-ink-2">Start with ready-made shifts, or add your own below.</p>
+            <div className="flex flex-wrap gap-2">{Object.entries(SHIFT_TEMPLATES).map(([k, t]) => <ActionButton key={k} className="btn" label={`${t.label} shifts`} action={shiftTemplateAction.bind(null, ctx.org.slug, k)} />)}</div></div>
+            : w.employees.length === 0 ? <EmptyState title="Nobody to roster" /> :
+            <RosterGrid days={w.days} employees={w.employees} shifts={w.shifts} cells={w.cells} editable={w.editable} today={me.today} save={saveRosterAction.bind(null, ctx.org.slug, w.start)} />}
+        </Card>
+        {manageRoster && <div className="grid lg:grid-cols-2 gap-6 items-start">
+          <Card title="Shifts" pad={false}>
+            {w.shifts.length === 0 ? <p className="p-5 text-[13px] text-ink-3">No shifts yet.</p> : <table className="table"><thead><tr><th>Code</th><th>Name</th><th>Time</th><th className="text-right">Hours</th><th></th></tr></thead>
+              <tbody>{w.shifts.map((x) => <tr key={x.id} className={x.active ? "" : "opacity-50"}><td><span className={cx("rounded px-2 py-0.5 text-[12.5px] font-semibold", SHIFT_CLASS[x.color])}>{x.code}</span></td><td>{x.name}</td>
+                <td className="num">{x.startTime.slice(0, 5)}–{x.endTime.slice(0, 5)}{x.endTime < x.startTime && <span className="text-[11px] text-ink-3 ml-1">next day</span>}{x.breakMinutes > 0 && <div className="text-[11px] text-ink-3">{x.breakMinutes} min break</div>}</td>
+                <td className="text-right num">{shiftHours(x).toFixed(1)}</td>
+                <td className="text-right">{!ctx.support && <ActionButton label={x.active ? "Retire" : "Restore"} action={shiftActiveAction.bind(null, ctx.org.slug, x.id, !x.active)} />}</td></tr>)}</tbody></table>}
+            {activeShifts.length > 0 && !ctx.support && <div className="px-5 py-3 border-t border-line flex flex-wrap gap-2 items-center"><span className="text-[12.5px] text-ink-3">Add a ready-made set:</span>
+              {Object.entries(SHIFT_TEMPLATES).map(([k, t]) => <ActionButton key={k} label={t.label} action={shiftTemplateAction.bind(null, ctx.org.slug, k)} />)}</div>}
+          </Card>
+          {!ctx.support && <Card title="Add a shift" description="A shift that ends before it starts runs past midnight; staff can check out the next morning.">
+            <GenericForm idPrefix="sh" cols={2} resetOnSuccess action={saveShiftAction.bind(null, ctx.org.slug)} submit="Add shift" fields={[
+              { name: "code", label: "Code", placeholder: "M", maxLength: 4, required: true }, { name: "name", label: "Name", placeholder: "Morning", required: true },
+              { name: "startTime", label: "Starts", placeholder: "06:00", required: true }, { name: "endTime", label: "Ends", placeholder: "14:00", required: true },
+              { name: "breakMinutes", label: "Unpaid break (minutes)", type: "number", defaultValue: "30" },
+              { name: "color", label: "Colour", type: "select", options: SHIFT_COLORS.map((c) => ({ value: c, label: c[0]!.toUpperCase() + c.slice(1) })) },
+            ]} />
+          </Card>}
+        </div>}
+      </div>
+    );
+  }
 
   async function Summary() {
     const sm = await attendanceSummary(ctx, sp.month ?? "");

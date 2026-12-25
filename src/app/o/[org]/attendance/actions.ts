@@ -5,6 +5,7 @@ import { formToObject } from "@/lib/validation";
 import { loadOrgContext } from "@/modules/access/context";
 import { addOfficeNetwork, cancelAmendment, checkIn, checkOut, decideAmendment, removeOfficeNetwork, renewPrintedQr, requestAmendment, saveCheckinRules, saveOfficeHours, setAttendance, startScan } from "@/modules/attendance/service";
 import { safeMessage } from "@/lib/errors";
+import { addShiftTemplate, copyPreviousWeek, saveRosterWeek, saveShift, setShiftActive } from "@/modules/attendance/roster";
 import type { ActionResult } from "@/ui/forms";
 
 const rv = (slug: string) => { revalidatePath(`/o/${slug}/attendance`); revalidatePath(`/o/${slug}`); };
@@ -44,4 +45,21 @@ export async function cancelAmendmentAction(slug: string, id: string): Promise<A
 }
 export async function startScanAction(slug: string): Promise<{ ok: true; pass: string } | { ok: false; message: string }> {
   try { return { ok: true, pass: await startScan(await loadOrgContext(slug)) }; } catch (e) { return { ok: false, message: safeMessage(e) }; }
+}
+
+const rvRoster = (slug: string) => revalidatePath(`/o/${slug}/attendance`);
+export async function saveRosterAction(slug: string, week: string, cells: Record<string, string>): Promise<ActionResult> {
+  return act(async () => { const n = await saveRosterWeek(await loadOrgContext(slug), week, cells); rvRoster(slug); return n ? `Roster saved · ${n} change${n === 1 ? "" : "s"}. Staff have been notified.` : "No changes."; });
+}
+export async function copyWeekAction(slug: string, week: string): Promise<ActionResult> {
+  return act(async () => { const n = await copyPreviousWeek(await loadOrgContext(slug), week); rvRoster(slug); return `Copied ${n} shifts from last week.`; });
+}
+export async function saveShiftAction(slug: string, _p: ActionResult, fd: FormData): Promise<ActionResult> {
+  return act(async () => { await saveShift(await loadOrgContext(slug), null, formToObject(fd)); rvRoster(slug); return "Shift added."; });
+}
+export async function shiftTemplateAction(slug: string, key: string): Promise<ActionResult> {
+  return act(async () => { const n = await addShiftTemplate(await loadOrgContext(slug), key); rvRoster(slug); return n ? `Added ${n} shifts.` : "You already have these shifts."; });
+}
+export async function shiftActiveAction(slug: string, id: string, active: boolean): Promise<ActionResult> {
+  return act(async () => { await setShiftActive(await loadOrgContext(slug), id, active); rvRoster(slug); return active ? "Shift restored." : "Shift retired."; });
 }

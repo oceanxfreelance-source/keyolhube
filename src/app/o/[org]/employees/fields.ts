@@ -33,6 +33,7 @@ export function employeeFields(o: Opts, e: Partial<EmployeeView> = {}, canSalary
     { name: "memberId", label: "User account (for self-service)", type: "select", defaultValue: e.memberId ?? "", hint: "Lets the employee sign in, see their record and request leave.", options: [none("Not linked"), ...o.members.map((m) => ({ value: m.id, label: `${m.name} (${m.email})` }))] },
     ...(canSalary ? [
       { name: "basicSalary", label: "Basic salary (monthly)", type: "money" as const, defaultValue: e.basicSalary ?? "", hint: "Pension is calculated on the basic salary." },
+      { name: "serviceChargePoints", label: "Service charge points", type: "text" as const, defaultValue: e.serviceChargePoints != null ? String(Number(e.serviceChargePoints)) : "1", hint: "Their share of service charge: 1 standard, 1.5 supervisor, 0.5 trainee, 0 not eligible." },
       { name: "pensionEnrolled", label: "Enrolled in the Maldives Retirement Pension Scheme", type: "checkbox" as const, defaultChecked: e.pensionEnrolled ?? true, hint: "Required for Maldivians; optional for expatriates." },
     ] : []),
   ];

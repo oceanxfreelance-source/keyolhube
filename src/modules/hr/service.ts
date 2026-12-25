@@ -104,6 +104,8 @@ export const employeeSchema = z.object({
   probationEnd: optDate, contractEnd: optDate,
   basicSalary: z.union([z.literal(""), moneyInput]).optional(),
   pensionEnrolled: z.union([z.literal("on"), z.literal("true"), z.literal(""), z.literal("false"), z.boolean()]).optional().transform((v) => v === true || v === "on" || v === "true"),
+  // Share of service charge relative to others (1 = standard, 0 = not eligible).
+  serviceChargePoints: z.union([z.literal(""), z.string().trim().regex(/^(10(\.0{1,2})?|\d(\.\d{1,2})?)$/, "0 to 10, e.g. 1 or 1.5")]).optional().transform((v) => v || undefined),
 });
 
 export async function listEmployees(ctx: OrgContext, f: { q?: string; departmentId?: string; status?: string } = {}) {
@@ -159,8 +161,8 @@ export async function saveEmployee(ctx: OrgContext, id: string | null, input: un
       let cur: string | null = d.managerId; const seen = new Set<string>();
       while (cur && !seen.has(cur)) { if (cur === id) throw new ValidationError("That would create a reporting loop.", { managerId: "Reporting loop" }); seen.add(cur); cur = (await tx.select({ m: E.managerId }).from(E).where(eq(E.id, cur)))[0]?.m ?? null; }
     }
-    const { basicSalary, ...rest } = d;
-    const values = { ...rest, ...(can(ctx, "hr.salary") ? { basicSalary: basicSalary || before?.basicSalary || "0" } : {}) };
+    const { basicSalary, serviceChargePoints, ...rest } = d;
+    const values = { ...rest, ...(can(ctx, "hr.salary") ? { basicSalary: basicSalary || before?.basicSalary || "0", ...(serviceChargePoints ? { serviceChargePoints } : {}) } : {}) };
     try {
       if (before) {
         await tx.update(E).set({ ...values, updatedAt: new Date() }).where(eq(E.id, before.id));

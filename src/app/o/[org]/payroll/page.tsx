@@ -1,6 +1,6 @@
 import { add } from "@/lib/money";
 import Link from "next/link";
-import { Download, Wallet } from "lucide-react";
+import { Download, HandCoins, Wallet } from "lucide-react";
 import { orgPage } from "@/lib/page";
 import { can } from "@/modules/access/context";
 import { autoPrepareInfo, listRuns, monthLabel, myPayslips, payrollMonths, PAYROLL_STATUS_LABEL } from "@/modules/payroll/service";
@@ -49,6 +49,7 @@ export default async function Payroll({ params }: { params: Promise<{ org: strin
           </Card>
         </div>
         {staff && <div className="space-y-6">
+          <Link href={`${base}/payroll/service-charge`} className="card p-4 flex items-center gap-3 hover:border-accent"><HandCoins size={20} className="text-accent" /><div><div className="font-semibold text-[14px]">Service charge</div><div className="text-[12.5px] text-ink-3">Share it by days worked or points, then pay it with salaries.</div></div></Link>
           {can(ctx, "payroll.prepare") && !ctx.support ? <Card title="Prepare payroll" description="Payslips are calculated from employee records, approved leave and attendance. You can adjust them before approval.">
             <GenericForm idPrefix="run" cols={1} action={createRunAction.bind(null, ctx.org.slug)} submit="Prepare payroll" fields={[
               { name: "month", label: "Month", type: "select", options: months.map((mm) => ({ value: mm, label: monthLabel(`${mm}-01`) })), defaultValue: months.includes(thisMonth) ? thisMonth : months[0] },

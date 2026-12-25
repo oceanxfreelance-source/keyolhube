@@ -48,6 +48,7 @@ export async function salarySheetPdf(ctx: OrgContext, id: string) {
     { h: "Basic", w: 56, right: true, v: (i) => n(slips[i]!.basicPay), total: n(add(...slips.map((x) => x.basicPay))) },
     { h: "Allowances", w: 56, right: true, v: (i) => n(slips[i]!.allowancesTotal), total: n(add(...slips.map((x) => x.allowancesTotal))) },
     { h: "Overtime", w: 50, right: true, v: (i) => n(slips[i]!.overtimePay), total: n(add(...slips.map((x) => x.overtimePay))) },
+    ...(slips.some((x) => m(x.serviceCharge).gt(0)) ? [{ h: "Service chg", w: 52, right: true, v: (i: number) => n(slips[i]!.serviceCharge), total: n(add(...slips.map((x) => x.serviceCharge))) }] : []),
     { h: "Other pay", w: 50, right: true, v: (i) => n(slips[i]!.otherEarnings), total: n(add(...slips.map((x) => x.otherEarnings))) },
     { h: "Unpaid", w: 48, right: true, v: (i) => n(slips[i]!.unpaidDeduction), total: n(add(...slips.map((x) => x.unpaidDeduction))) },
     { h: "Gross", w: 60, right: true, v: (i) => n(slips[i]!.gross), total: n(run.gross) },
@@ -170,6 +171,7 @@ function drawPayslip(s: Sheet, ctx: OrgContext, x: Slip, run: { periodStart: str
   const colW = (s.W - 2 * s.M - 20) / 2, xL = s.M, xR = s.M + colW + 20;
   const earn: [string, string][] = [["Basic pay", x.basicPay], ...x.allowances.filter((a) => m(a.amount).gt(0)).map((a) => [a.name, a.amount] as [string, string])];
   if (m(x.overtimePay).gt(0)) earn.push([`Overtime (${Number(x.overtimeHours)}h + ${Number(x.overtimeHolidayHours)}h holiday)`, x.overtimePay]);
+  if (m(x.serviceCharge).gt(0)) earn.push(["Service charge", x.serviceCharge]);
   if (m(x.otherEarnings).gt(0)) earn.push([x.otherEarningsNote ?? "Other earnings", x.otherEarnings]);
   if (m(x.unpaidDeduction).gt(0)) earn.push([`Unpaid days (${Number(x.unpaidLeaveDays) + Number(x.absentDays)})`, `-${x.unpaidDeduction}`]);
   const ded: [string, string][] = [];

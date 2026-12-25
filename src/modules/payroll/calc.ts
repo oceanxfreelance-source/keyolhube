@@ -34,6 +34,8 @@ export type PayslipInput = {
   recurringDeductions?: { name: string; amount: string }[];
   /** The employee's overtime arrangement; the organisation's rates when absent. */
   overtime?: EmployeeOvertime;
+  /** Service charge share for the month; added to gross pay, not pensionable. */
+  serviceCharge?: string;
 };
 export type EmployeeOvertime = { policy: "default" | "custom" | "none"; rateNormal?: string | null; rateHoliday?: string | null; hourlyAmount?: string | null };
 
@@ -72,7 +74,7 @@ export function calculatePayslip(i: PayslipInput, rates: PayrollRates = DEFAULT_
   const pensionablePay = basicPay.minus(unpaid).plus(pensionableAllowances);
   const pensionEmployee = i.pensionEnrolled ? r2(pensionablePay.times(rates.pensionEmployeeRate).div(100)) : m(0);
   const pensionEmployer = i.pensionEnrolled ? r2(pensionablePay.times(rates.pensionEmployerRate).div(100)) : m(0);
-  const gross = basicPay.plus(allowancesTotal).plus(overtimePay).plus(i.otherEarnings || 0).minus(unpaid);
+  const gross = basicPay.plus(allowancesTotal).plus(overtimePay).plus(i.otherEarnings || 0).plus(i.serviceCharge || 0).minus(unpaid);
   const recurring = (i.recurringDeductions ?? []).reduce((t, d) => t.plus(d.amount), m(0));
   const totalDeductions = pensionEmployee.plus(i.taxDeduction || 0).plus(i.otherDeductions || 0).plus(recurring);
   return {

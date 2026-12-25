@@ -1,5 +1,6 @@
 import { add, fmt } from "@/lib/money";
 import Link from "next/link";
+import { fmt as fmtMoney } from "@/lib/money";
 import { notFound } from "next/navigation";
 import { FileSpreadsheet, FileText, Landmark, PiggyBank, Printer } from "lucide-react";
 import { orgPage } from "@/lib/page";
@@ -48,7 +49,7 @@ export default async function PayrollRun({ params }: { params: Promise<{ org: st
                 <td className="text-right"><Money v={s.basicPay} /></td><td className="text-right"><Money v={s.allowancesTotal} /></td>
                 <td className="text-right"><Money v={s.overtimePay} />{n(s.overtimeHours) + n(s.overtimeHolidayHours) > 0 && <div className="text-[11px] text-ink-3">{n(s.overtimeHours) + n(s.overtimeHolidayHours)} h</div>}</td>
                 <td className="text-right">{n(s.unpaidDeduction) > 0 ? <><Money v={`-${s.unpaidDeduction}`} /><div className="text-[11px] text-ink-3">{n(s.unpaidLeaveDays) + n(s.absentDays)} d</div></> : "—"}</td>
-                <td className="text-right"><Money v={s.gross} />{n(s.otherEarnings) > 0 && <div className="text-[11px] text-ink-3">incl. {s.otherEarningsNote}</div>}</td>
+                <td className="text-right"><Money v={s.gross} />{n(s.serviceCharge) > 0 && <div className="text-[11px] text-ink-3">incl. service charge {fmtMoney(s.serviceCharge)}</div>}{n(s.otherEarnings) > 0 && <div className="text-[11px] text-ink-3">incl. {s.otherEarningsNote}</div>}</td>
                 <td className="text-right">{s.pensionEnrolled ? <Money v={s.pensionEmployee} /> : <span className="text-[11.5px] text-ink-3">Not enrolled</span>}</td>
                 <td className="text-right"><Money v={add(s.taxDeduction, s.otherDeductions, s.recurringDeductionsTotal)} />{[...(s.recurringDeductions ?? []).map((r) => r.name), s.otherDeductionsNote].filter(Boolean).map((t) => <div key={t} className="text-[11px] text-ink-3">{t}</div>)}</td>
                 <td className="text-right font-semibold"><Money v={s.net} /></td>

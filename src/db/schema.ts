@@ -851,6 +851,7 @@ export const employees = pgTable("employees", {
   terminationReason: text("termination_reason"),
   basicSalary: money("basic_salary").notNull(),
   pensionEnrolled: boolean("pension_enrolled").notNull().default(true),
+  serviceChargePoints: text("service_charge_points").notNull().default("1"),
   overtimePolicy: text("overtime_policy").$type<OvertimePolicy>().notNull().default("default"),
   overtimeRateNormal: _numeric("overtime_rate_normal", { precision: 4, scale: 2 }),
   overtimeRateHoliday: _numeric("overtime_rate_holiday", { precision: 4, scale: 2 }),
@@ -1012,6 +1013,7 @@ export const payslips = pgTable("payslips", {
   overtimeHours: num("overtime_hours", 6, 2).notNull().default("0"),
   overtimeHolidayHours: num("overtime_holiday_hours", 6, 2).notNull().default("0"),
   overtimePay: money("overtime_pay").notNull().default("0"),
+  serviceCharge: money("service_charge").notNull().default("0"),
   otherEarnings: money("other_earnings").notNull().default("0"),
   otherEarningsNote: text("other_earnings_note"),
   unpaidLeaveDays: num("unpaid_leave_days", 5, 1).notNull().default("0"),
@@ -1131,3 +1133,35 @@ export const rosterEntries = pgTable("roster_entries", {
   updatedBy: text("updated_by").notNull(),
   updatedAt: ts("updated_at").notNull().defaultNow(),
 }, (t) => [primaryKey({ columns: [t.orgId, t.employeeId, t.workDate] })]);
+
+export type ServiceChargeStatus = "draft" | "approved" | "cancelled";
+export const serviceChargeMonths = pgTable("service_charge_months", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  orgId: uuid("org_id").notNull(),
+  periodStart: date("period_start").notNull(),
+  amount: money("amount").notNull(),
+  basis: text("basis").$type<"attendance" | "employed">().notNull(),
+  weighting: text("weighting").$type<"equal" | "points">().notNull(),
+  includePaidLeave: boolean("include_paid_leave").notNull().default(true),
+  minDays: integer("min_days").notNull().default(0),
+  excludeProbation: boolean("exclude_probation").notNull().default(false),
+  status: text("status").$type<ServiceChargeStatus>().notNull().default("draft"),
+  distributed: money("distributed").notNull().default("0"),
+  people: integer("people").notNull().default(0),
+  notes: text("notes"),
+  preparedBy: text("prepared_by").notNull(),
+  approvedBy: text("approved_by"),
+  approvedAt: ts("approved_at"),
+  cancelledReason: text("cancelled_reason"),
+  createdAt: ts("created_at").notNull().defaultNow(),
+  updatedAt: ts("updated_at").notNull().defaultNow(),
+});
+export const serviceChargeShares = pgTable("service_charge_shares", {
+  orgId: uuid("org_id").notNull(),
+  monthId: uuid("month_id").notNull(),
+  employeeId: uuid("employee_id").notNull(),
+  days: text("days").notNull().default("0"),
+  points: text("points").notNull().default("0"),
+  amount: money("amount").notNull().default("0"),
+  excludedReason: text("excluded_reason"),
+}, (t) => [primaryKey({ columns: [t.monthId, t.employeeId] })]);

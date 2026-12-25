@@ -13,6 +13,7 @@ import { can, type OrgContext } from "@/modules/access/context";
 import { requireFeature, requireWrite } from "@/modules/access/guards";
 import { attendanceTotalsTx, payrollSettingsTx } from "@/modules/attendance/service";
 import { settledInMonthTx } from "@/modules/hr/settlement";
+import { serviceChargeForPayrollTx } from "./service-charge";
 import { hrAccess, todayIn } from "@/modules/hr/service";
 import { countLeaveDays } from "@/modules/hr/days";
 import { calculatePayslip, monthBounds, paidDaysInMonth, type PayrollRates } from "./calc";
@@ -61,6 +62,7 @@ async function buildPayslips(tx: Tx, ctx: OrgContext, run: typeof R.$inferSelect
     .filter((r) => !r.e.terminationDate || r.e.terminationDate >= b.start);
   // Leavers whose last month is paid in their final settlement are not paid again here.
   const settled = await settledInMonthTx(tx, b.start);
+  const serviceCharge = await serviceChargeForPayrollTx(tx, b.start);
   emps.splice(0, emps.length, ...emps.filter((r) => !settled.has(r.e.id)));
   const holidays = (await tx.select({ d: schema.publicHolidays.holidayDate }).from(schema.publicHolidays).where(and(gte(schema.publicHolidays.holidayDate, b.start), lte(schema.publicHolidays.holidayDate, b.end)))).map((h) => h.d);
   const workingDays = countLeaveDays(b.start, b.end, holidays);
@@ -86,12 +88,13 @@ async function buildPayslips(tx: Tx, ctx: OrgContext, run: typeof R.$inferSelect
       overtime: { policy: e.overtimePolicy, rateNormal: e.overtimeRateNormal, rateHoliday: e.overtimeRateHoliday, hourlyAmount: e.overtimeHourlyAmount },
       otherEarnings: adj?.otherEarnings ?? "0", otherDeductions: adj?.otherDeductions ?? "0", taxDeduction: adj?.taxDeduction ?? "0", pensionEnrolled: e.pensionEnrolled,
       recurringDeductions: recurring.filter((x) => x.employeeId === e.id).map((x) => ({ name: x.name, amount: x.amount })),
+      serviceCharge: serviceCharge.get(e.id) ?? "0",
     };
     const c = calculatePayslip(input, rates);
     rows.push({
       orgId: ctx.org.id, runId: run.id, employeeId: e.id, employeeNo: e.employeeNo, fullName: e.fullName, jobTitle: e.jobTitle, department: dept, nationality: e.nationality, bankAccountHint: e.bankAccountHint,
       calendarDays: b.days, paidDays, workingDays, basicSalary: e.basicSalary, basicPay: c.basicPay, allowances: c.allowances, allowancesTotal: c.allowancesTotal,
-      overtimeHours: input.overtimeHours, overtimeHolidayHours: input.overtimeHolidayHours, overtimePay: c.overtimePay, otherEarnings: input.otherEarnings, otherEarningsNote: adj?.otherEarningsNote ?? null,
+      overtimeHours: input.overtimeHours, overtimeHolidayHours: input.overtimeHolidayHours, overtimePay: c.overtimePay, serviceCharge: m(input.serviceCharge).toFixed(2), otherEarnings: input.otherEarnings, otherEarningsNote: adj?.otherEarningsNote ?? null,
       unpaidLeaveDays: String(unpaidDays), absentDays: String(a?.absent ?? 0), unpaidDeduction: c.unpaidDeduction, pensionEnrolled: e.pensionEnrolled, pensionablePay: c.pensionablePay,
       pensionEmployee: c.pensionEmployee, pensionEmployer: c.pensionEmployer, taxDeduction: input.taxDeduction, otherDeductions: input.otherDeductions, otherDeductionsNote: adj?.otherDeductionsNote ?? null,
       recurringDeductions: input.recurringDeductions, recurringDeductionsTotal: c.recurringDeductionsTotal,
@@ -214,7 +217,7 @@ export async function adjustPayslip(ctx: OrgContext, payslipId: string, input: u
       overtime: slip.overtimeHourly != null ? { policy: slip.overtimePolicy === "none" ? "none" : "custom", hourlyAmount: slip.overtimeHourly, rateNormal: slip.overtimeRateNormal, rateHoliday: slip.overtimeRateHoliday } : undefined },
       { pensionEmployeeRate: String(settings.pensionEmployeeRate), pensionEmployerRate: String(settings.pensionEmployerRate), overtimeRateNormal: String(settings.overtimeRateNormal), overtimeRateHoliday: String(settings.overtimeRateHoliday), standardHoursMonth: String(settings.standardHoursMonth) });
     // The stored allowances are already pro-rated, so keep the stored basic pay and allowance totals.
-    const gross = m(slip.basicPay).plus(slip.allowancesTotal).plus(c.overtimePay).plus(d.otherEarnings).minus(slip.unpaidDeduction);
+    const gross = m(slip.basicPay).plus(slip.allowancesTotal).plus(c.overtimePay).plus(d.otherEarnings).plus(slip.serviceCharge).minus(slip.unpaidDeduction);
     const ded = m(slip.pensionEmployee).plus(d.taxDeduction).plus(d.otherDeductions).plus(slip.recurringDeductionsTotal);
     if (gross.minus(ded).lt(0)) throw new ValidationError("Deductions cannot be more than the pay.", { otherDeductions: "Too much" });
     await tx.update(P).set({ overtimeHours: d.overtimeHours, overtimeHolidayHours: d.overtimeHolidayHours, overtimePay: c.overtimePay, otherEarnings: d.otherEarnings, otherEarningsNote: d.otherEarningsNote, otherDeductions: d.otherDeductions, otherDeductionsNote: d.otherDeductionsNote,

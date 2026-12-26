@@ -6,6 +6,7 @@ import { orgPage } from "@/lib/page";
 import { EDITION_LABEL, ORG_TYPE_LABEL } from "@/modules/access/catalog";
 import { can, isPlatformStaff, myOrganisations } from "@/modules/access/context";
 import { CommandPalette, type Command } from "@/ui/shell/CommandPalette";
+import { Splash } from "@/ui/shell/Splash";
 import { visibleNav } from "@/modules/access/nav";
 import { formatDateTime } from "@/ui/core";
 import { Sidebar } from "@/ui/shell/Sidebar";
@@ -54,6 +55,7 @@ export default async function OrgLayout({ children, params }: { children: React.
   const switcherOrgs = orgs.filter((o) => o.status === "active" && o.memberStatus === "active").map((o) => ({ slug: o.slug, name: o.name, typeLabel: ORG_TYPE_LABEL[o.type] }));
   return (
     <div className="h-dvh flex overflow-hidden">
+      {!ctx.support && <Splash />}
       <Sidebar base={base} items={items} edition={EDITION_LABEL[ctx.org.type]} />
       <div className="flex-1 min-w-0 flex flex-col">
         <header className="relative z-30 h-16 shrink-0 flex items-center gap-3 px-4 md:px-6 bg-surface/85 backdrop-blur border-b border-line">

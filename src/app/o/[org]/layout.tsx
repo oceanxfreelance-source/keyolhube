@@ -9,7 +9,7 @@ import { CommandPalette, type Command } from "@/ui/shell/CommandPalette";
 import { visibleNav } from "@/modules/access/nav";
 import { formatDateTime } from "@/ui/core";
 import { Sidebar } from "@/ui/shell/Sidebar";
-import { MobileNav } from "@/ui/shell/MobileNav";
+import { MobileNav, type QuickAction } from "@/ui/shell/MobileNav";
 import { myEmployee } from "@/modules/hr/service";
 import { HelpButton, NotificationsButton, OrgSwitcher, SearchBox, ThemeToggle, UserMenu } from "@/ui/shell/HeaderControls";
 
@@ -26,11 +26,13 @@ export default async function OrgLayout({ children, params }: { children: React.
       Number((await tx.select({ n: sql<number>`count(*)` }).from(schema.notifications).where(and(eq(schema.notifications.userId, ctx.user.id), isNull(schema.notifications.readAt))))[0]?.n ?? 0)),
     ctx.support ? Promise.resolve(null) : myEmployee(ctx),
   ]);
-  const items = visibleNav(ctx).map(({ key, label, path, icon }) => ({ key, label, path, icon }));
+  const nav = visibleNav(ctx).map(({ key, label, path, icon }) => ({ key, label, path, icon }));
+  const items = me ? [nav[0]!, { key: "myday", label: "My day", path: "/me", icon: "Sun" }, ...nav.slice(1)] : nav;
   const f = (k: string) => ctx.features.has(k as never), w = !ctx.support;
   const commands: Command[] = [
     ...items.map((i) => ({ label: i.label, href: `${base}${i.path}`, group: "Go to" as const })),
     ...([
+      me && ["My day", "/me", "home today", f("hr")],
       me && ["Request leave", "/leave", "holiday vacation sick", f("hr")],
       me && ["Check in or out", "/attendance", "attendance qr clock", f("attendance")],
       me && ["My payslips", "/payroll", "salary pay slip", f("payroll")],
@@ -79,7 +81,15 @@ export default async function OrgLayout({ children, params }: { children: React.
           <div className="max-w-[1360px] mx-auto px-4 md:px-8 pt-6 md:pt-8 pb-28 md:pb-8">{children}</div>
         </main>
         <CommandPalette base={base} slug={ctx.org.slug} commands={commands} />
-        <MobileNav base={base} items={items.map(({ key, label, path }) => ({ key, label, path }))} myProfile={me ? `/employees/${me.id}` : null} />
+        <MobileNav base={base} items={items.map(({ key, label, path }) => ({ key, label, path }))} myProfile={me ? `/employees/${me.id}` : null}
+          quick={me ? ([
+            f("attendance") && { label: "Check in or out", path: "/attendance", icon: "checkin" },
+            f("hr") && { label: "Request leave", path: "/leave", icon: "leave" },
+            f("attendance") && { label: "Fix a time", path: "/attendance?tab=corrections", icon: "fix" },
+            f("payroll") && { label: "My payslips", path: "/payroll", icon: "pay" },
+            { label: "Letters", path: `/employees/${me.id}`, icon: "letter" },
+            f("attendance") && { label: "My shifts", path: "/attendance?tab=roster", icon: "shifts" },
+          ] as (QuickAction | false)[]).filter((x): x is QuickAction => !!x) : []} />
       </div>
     </div>
   );

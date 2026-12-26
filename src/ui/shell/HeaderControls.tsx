@@ -54,9 +54,9 @@ export function SearchBox() {
   useEffect(() => setMac(/Mac|iPhone|iPad/.test(navigator.platform)), []);
   return (
     <button type="button" onClick={() => window.dispatchEvent(new Event("open-command-palette"))} aria-label="Search and commands"
-      className="relative w-full max-w-md h-9 rounded-lg bg-surface-2 hover:bg-surface border border-transparent hover:border-line text-left pl-9 pr-3 text-[13.5px] text-ink-3 transition-colors flex items-center">
-      <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-3" />
-      <span className="truncate">Search employees, pages, actions…</span>
+      className="relative max-sm:size-9 max-sm:ml-auto sm:w-full max-w-md h-9 rounded-lg bg-surface-2 hover:bg-surface border border-transparent hover:border-line text-left sm:pl-9 sm:pr-3 text-[13.5px] text-ink-3 transition-colors flex items-center max-sm:justify-center">
+      <Search size={15} className="sm:absolute sm:left-3 sm:top-1/2 sm:-translate-y-1/2 text-ink-3" />
+      <span className="truncate max-sm:hidden">Search employees, pages, actions…</span>
       <kbd className="ml-auto hidden sm:inline-flex items-center gap-0.5 text-[11px] font-medium text-ink-3 border border-line bg-surface rounded px-1.5 py-0.5">{mac ? "⌘" : "Ctrl"} K</kbd>
     </button>
   );

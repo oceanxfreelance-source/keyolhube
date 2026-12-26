@@ -2,16 +2,16 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  Armchair, Award, BarChart3, CalendarDays, Clock, Users, Boxes, Building2, CheckSquare, ClipboardList, FileText, Files, FolderKanban, Hash, LayoutDashboard, Network,
+  Sun, Armchair, Award, BarChart3, CalendarDays, Clock, Users, Boxes, Building2, CheckSquare, ClipboardList, FileText, Files, FolderKanban, Hash, LayoutDashboard, Network,
   PackageCheck, PiggyBank, Receipt, Scale, ScrollText, Settings, Wallet, Workflow, type LucideIcon,
 } from "lucide-react";
 import { BrandLockup } from "../Brand";
 import { cx } from "../core";
 
-const ICONS: Record<string, LucideIcon> = { Armchair, Award, BarChart3, CalendarDays, Clock, Users, Boxes, Building2, CheckSquare, ClipboardList, FileText, Files, FolderKanban, Hash, LayoutDashboard, Network, PackageCheck, PiggyBank, Receipt, Scale, ScrollText, Settings, Wallet, Workflow };
+const ICONS: Record<string, LucideIcon> = { Sun, Armchair, Award, BarChart3, CalendarDays, Clock, Users, Boxes, Building2, CheckSquare, ClipboardList, FileText, Files, FolderKanban, Hash, LayoutDashboard, Network, PackageCheck, PiggyBank, Receipt, Scale, ScrollText, Settings, Wallet, Workflow };
 // Sections for the menu; items not listed fall into the last group.
 const GROUPS: { label: string | null; keys: string[] }[] = [
-  { label: null, keys: ["overview"] },
+  { label: null, keys: ["overview", "myday"] },
   { label: "People", keys: ["employees", "leave", "attendance", "departments"] },
   { label: "Pay", keys: ["payroll"] },
   { label: "Insights", keys: ["reports"] },

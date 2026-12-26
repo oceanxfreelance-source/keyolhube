@@ -1,11 +1,11 @@
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, Clock, FileSpreadsheet, FileText, LogIn, LogOut } from "lucide-react";
+import { ChevronLeft, ChevronRight, Clock, FileSpreadsheet, FileText } from "lucide-react";
 import { orgPage } from "@/lib/page";
 import { AMENDMENT_STATUS_LABEL, ATTENDANCE_LABEL, attendanceMonth, attendanceSummary, checkinOptions, listAmendments, myAttendanceToday, type AmendmentRow } from "@/modules/attendance/service";
 import { hhmm } from "@/modules/attendance/rules";
 import { ActionButton } from "@/ui/ConfirmButton";
 import { WEEKEND } from "@/modules/hr/days";
-import { Badge, Card, cx, EmptyState, formatDate, Notice, PageHeader, StatusBadge } from "@/ui/core";
+import { Card, cx, EmptyState, formatDate, Notice, PageHeader, SectionHead, StatusBadge } from "@/ui/core";
 import { GenericForm } from "@/ui/GenericForm";
 import { can } from "@/modules/access/context";
 import { listDepartments } from "@/modules/departments/service";
@@ -48,19 +48,7 @@ export default async function Attendance({ params, searchParams }: { params: Pro
       {tab === "summary" && <Summary />}
       {tab === "roster" && <Roster />}
       {tab === "corrections" && <Corrections />}
-      {tab === "me" && me.me && <div className="grid md:grid-cols-3 gap-6 mb-6">
-        <Card title="Today" description={formatDate(me.today, tz)}>
-          <div className="flex items-center gap-3 mb-4"><Clock size={20} className="text-accent" />
-            {me.record?.checkIn ? <span className="text-[14px]">In at <b className="num">{me.record.checkIn.slice(0, 5)}</b>{me.record.checkOut ? <> · out at <b className="num">{me.record.checkOut.slice(0, 5)}</b></> : null} <Badge tone={me.record.status === "late" ? "amber" : "green"}>{ATTENDANCE_LABEL[me.record.status]}</Badge></span> : <span className="text-[14px] text-ink-2">Not checked in yet</span>}</div>
-          {ctx.support ? <Notice>Support access is read-only.</Notice> : <CheckinSwipe slug={ctx.org.slug} record={me.record} onWifi={opt.onWifi} needsQr={opt.needsQr} method={opt.method} />}
-        </Card>
-        <Card title="My last two weeks" className="md:col-span-2" pad={false}>
-          {me.recent.length === 0 ? <p className="p-5 text-[13px] text-ink-3">No attendance recorded yet.</p> : (
-            <div className="overflow-x-auto"><table className="table"><thead><tr><th>Date</th><th>Status</th><th><LogIn size={13} className="inline" /> In</th><th><LogOut size={13} className="inline" /> Out</th><th className="text-right">Overtime</th></tr></thead>
-              <tbody>{[...me.recent].reverse().map((r) => <tr key={r.id}><td>{formatDate(r.workDate, tz)}</td><td>{ATTENDANCE_LABEL[r.status]}</td><td className="num">{r.checkIn?.slice(0, 5) ?? "—"}{r.checkInMethod && <span className="ml-1.5 text-[11px] text-ink-3">{r.checkInMethod === "wifi" ? "Wi-Fi" : "QR"}</span>}</td><td className="num">{r.checkOut?.slice(0, 5) ?? "—"}</td><td className="text-right num">{Number(r.overtimeHours) || "—"}</td></tr>)}</tbody></table></div>
-          )}
-        </Card>
-      </div>}
+      {tab === "me" && me.me && <MyAttendance />}
       {tab === "me" && me.me && <Card title="Forgot to swipe, or a wrong time?" description="Ask for a correction. Your manager or HR approves it, and the change is recorded.">
         {ctx.support ? <Notice>Support access is read-only.</Notice> : <GenericForm idPrefix="am" cols={2} resetOnSuccess action={requestAmendmentAction.bind(null, ctx.org.slug)} submit="Send correction" fields={[
           { name: "workDate", label: "Date", type: "date", defaultValue: me.today },
@@ -111,6 +99,69 @@ export default async function Attendance({ params, searchParams }: { params: Pro
       {!me.me && others.length === 0 && <Card><EmptyState title="Nothing to show">Ask HR to link your user account to your employee record to check in and out.</EmptyState></Card>}
     </>
   );
+
+  function MyAttendance() {
+    const recs = new Map(me.recent.map((r) => [r.workDate, r]));
+    const mins = (t: string | null) => (t ? Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5)) : null);
+    const list: string[] = []; for (let i = 0; i < 14; i++) { const x = new Date(`${me.today}T00:00:00Z`); x.setUTCDate(x.getUTCDate() - i); list.push(x.toISOString().slice(0, 10)); }
+    const day = (d: string) => {
+      const r = recs.get(d), h = hol.get(d), wk = WEEKEND.includes(new Date(`${d}T00:00:00Z`).getUTCDay());
+      const worked = r?.checkIn && r.checkOut ? (mins(r.checkOut)! - mins(r.checkIn)!) / 60 : null;
+      const kind = r?.checkIn ? (r.checkOut || d === me.today ? (r.status === "late" ? "late" : "present") : "missing") : r?.status === "absent" ? "absent" : r?.status === "off" || h || wk ? "off" : d === me.today ? "today" : "none";
+      return { d, r, h, wk, worked, kind };
+    };
+    const days = list.map(day);
+    const n = (k: string) => days.filter((x) => x.kind === k).length;
+    const counts = [{ k: "present", label: "On time", n: n("present"), bar: "bg-success" }, { k: "late", label: "Late", n: n("late"), bar: "bg-warning" }, { k: "off", label: "Day off", n: n("off"), bar: "bg-info" }, { k: "gap", label: "No record", n: n("none") + n("absent") + n("missing"), bar: "bg-danger" }];
+    const total = Math.max(1, counts.reduce((a, c) => a + c.n, 0));
+    const hrs = days.filter((x) => x.worked != null).map((x) => x.worked!);
+    const CHIP: Record<string, [string, string]> = { present: ["Present", "bg-success-soft text-success"], late: ["Late", "bg-warning-soft text-warning"], missing: ["No check-out", "bg-danger-soft text-danger"], absent: ["Absent", "bg-danger-soft text-danger"], off: ["Day off", "bg-info-soft text-info"], today: ["Today", "bg-accent-soft text-accent"], none: ["No record", "bg-surface-2 text-ink-3"] };
+    const DOW = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
+    const tile = (label: string, value: string | null, dot: string) => (
+      <div className="rounded-xl bg-surface-2 h-[62px] flex flex-col items-center justify-center">
+        <div className={cx("text-[16px] font-semibold num leading-tight", !value && "text-ink-3")}>{value ?? "—"}</div>
+        <div className="flex items-center gap-1 text-[11px] text-ink-3 mt-0.5"><span className={cx("size-1.5 rounded-full", dot)} />{label}</div>
+      </div>);
+    return (
+      <div className="space-y-5 mb-6">
+        <div className="grid md:grid-cols-[1fr_1.4fr] gap-4 md:gap-5">
+          <Card title="Today" description={formatDate(me.today, tz)}>
+            <div className="grid grid-cols-2 gap-2.5 mb-4">{tile("Check in", me.record?.checkIn?.slice(0, 5) ?? null, "bg-success")}{tile("Check out", me.record?.checkOut?.slice(0, 5) ?? null, "bg-accent")}</div>
+            {ctx.support ? <Notice>Support access is read-only.</Notice> : <CheckinSwipe slug={ctx.org.slug} record={me.record} onWifi={opt.onWifi} needsQr={opt.needsQr} method={opt.method} />}
+          </Card>
+          <section className="rounded-3xl text-white p-5 bg-gradient-to-br from-[#0a2746] via-[#123d74] to-[#0f766e] relative overflow-hidden">
+            <div aria-hidden className="absolute -right-12 -top-12 size-44 rounded-full bg-white/8" />
+            <div className="relative flex items-center gap-3">
+              <span className="size-11 rounded-xl bg-white/12 grid place-items-center"><Clock size={20} /></span>
+              <div><div className="font-semibold text-[16px]">Last two weeks</div><div className="text-[12px] text-white/65">{formatDate(list[13]!, tz)} to {formatDate(me.today, tz)}</div></div>
+            </div>
+            <div className="relative mt-4 rounded-2xl bg-white/10 p-4">
+              <div className="flex h-2.5 rounded-full overflow-hidden bg-white/15">{counts.filter((c) => c.n).map((c) => <div key={c.k} className={c.bar} style={{ width: `${(c.n / total) * 100}%` }} />)}</div>
+              <div className="grid grid-cols-4 gap-2 mt-3.5">{counts.map((c) => (
+                <div key={c.k}><div className="text-[20px] font-semibold num leading-none">{c.n}</div><div className="flex items-center gap-1 text-[11px] text-white/70 mt-1"><span className={cx("size-1.5 rounded-full shrink-0", c.bar)} /><span className="truncate">{c.label}</span></div></div>))}</div>
+            </div>
+            <div className="relative mt-3 grid grid-cols-2 gap-2 text-[12px]">
+              <div className="rounded-xl bg-white/10 px-3 py-2"><span className="text-white/65">Average day </span><b className="num">{hrs.length ? `${(hrs.reduce((a, b) => a + b, 0) / hrs.length).toFixed(1)} h` : "—"}</b></div>
+              <div className="rounded-xl bg-white/10 px-3 py-2"><span className="text-white/65">Overtime </span><b className="num">{me.recent.reduce((a, r) => a + Number(r.overtimeHours || 0), 0) || 0} h</b></div>
+            </div>
+          </section>
+        </div>
+        <section>
+          <SectionHead title="Attendance records" count={days.filter((x) => x.r?.checkIn).length} />
+          <div className="grid md:grid-cols-2 gap-2.5 items-start">{days.map((x) => { const [chip, tone] = CHIP[x.kind]!; const dt = new Date(`${x.d}T00:00:00Z`); return (
+            <article key={x.d} className="card p-3.5">
+              <div className="flex items-center gap-3">
+                <div className={cx("size-11 rounded-xl grid place-items-center text-center leading-none", x.kind === "off" ? "bg-info-soft text-info" : "bg-surface-2 text-ink")}><div><div className="text-[16px] font-bold num">{dt.getUTCDate()}</div><div className="text-[9.5px] font-semibold tracking-wide opacity-70 mt-0.5">{DOW[dt.getUTCDay()]}</div></div></div>
+                <div className="flex-1 min-w-0"><div className="font-semibold text-[14px]">{new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(dt)}</div>
+                  <span className={cx("inline-block mt-0.5 text-[11px] font-medium rounded-md px-1.5 py-0.5", tone)}>{x.h ?? chip}</span></div>
+                {x.r?.checkInMethod && <span className="text-[11px] text-ink-3">{x.r.checkInMethod === "wifi" ? "Wi-Fi" : "QR"}</span>}
+              </div>
+              {(x.r?.checkIn || x.kind === "today") && <div className="grid grid-cols-3 gap-2 mt-3">{tile("Check in", x.r?.checkIn?.slice(0, 5) ?? null, "bg-success")}{tile("Check out", x.r?.checkOut?.slice(0, 5) ?? null, "bg-accent")}{tile("Hours", x.worked != null ? `${Math.floor(x.worked)}h ${String(Math.round((x.worked % 1) * 60)).padStart(2, "0")}m` : null, "bg-ink-3")}</div>}
+            </article>); })}</div>
+        </section>
+      </div>
+    );
+  }
 
   async function Roster() {
     const [w, depts, mine] = await Promise.all([rosterWeek(ctx, sp.week ?? "", manageRoster ? sp.dept || undefined : undefined), manageRoster ? listDepartments(ctx) : [], myRoster(ctx, 14)]);

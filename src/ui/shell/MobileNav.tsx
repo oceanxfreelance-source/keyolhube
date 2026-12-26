@@ -15,9 +15,8 @@ const QICON: Record<QuickAction["icon"], [LucideIcon, string]> = { checkin: [QrC
 
 export function MobileNav({ base, items: navItems, myProfile, quick = [] }: { base: string; items: Item[]; myProfile: string | null; quick?: QuickAction[] }) {
   const path = usePathname();
-  const [open, setOpen] = useState(false);
   const [fab, setFab] = useState(false);
-  useEffect(() => { setOpen(false); setFab(false); }, [path]);
+  useEffect(() => { setFab(false); }, [path]);
   // Staff with an employee record get "My day" as Home; the company overview moves under More.
   const items: Item[] = myProfile ? [{ key: "myday", label: "My day", path: "/me" }, ...navItems.filter((i) => i.key !== "myday").map((i) => (i.key === "overview" ? { ...i, key: "company", label: "Company overview" } : i))] : navItems;
   const TABS = myProfile ? ["myday", "attendance", "leave", "payroll"] : ["overview", "attendance", "leave", "payroll"];
@@ -27,43 +26,36 @@ export function MobileNav({ base, items: navItems, myProfile, quick = [] }: { ba
   const tabs = TABS.map((k) => items.find((i) => i.key === k)).filter((i): i is Item => !!i);
   const rest = all.filter((i) => !TABS.includes(i.key));
   const moreActive = !!current && !TABS.includes(current);
+  const lastOn = myProfile ? current === "me" : false;
+  const tabCls = "flex-1 flex flex-col items-center justify-center gap-1 h-[66px] text-[11px] font-medium";
+  const Pill = ({ on, Icon }: { on: boolean; Icon: LucideIcon }) => (
+    <span className={cx("h-8 w-14 rounded-full grid place-items-center transition-colors", on ? "bg-accent-soft text-accent" : "text-ink-3")}><Icon size={20} strokeWidth={on ? 2.3 : 1.8} /></span>);
   return (
     <>
-      {open && (
-        <div className="md:hidden fixed inset-0 z-40" role="dialog" aria-modal="true" aria-label="More">
-          <button type="button" className="absolute inset-0 bg-black/40" aria-label="Close" onClick={() => setOpen(false)} />
-          <div className="absolute bottom-0 inset-x-0 bg-surface rounded-t-2xl border-t border-line pb-[calc(env(safe-area-inset-bottom)+5rem)] pt-2">
-            <div className="flex items-center justify-between px-5 py-2"><span className="font-semibold">More</span>
-              <button type="button" className="p-1.5 rounded-lg hover:bg-surface-2" aria-label="Close" onClick={() => setOpen(false)}><X size={18} /></button></div>
-            <ul className="px-2">{rest.map((i) => { const Icon = ICON[i.key] ?? LayoutGrid; return (
-              <li key={i.key}><Link href={`${base}${i.path}`} className={cx("flex items-center gap-3 px-3 h-12 rounded-lg text-[14.5px]", current === i.key ? "bg-accent-soft text-accent font-medium" : "hover:bg-surface-2")}>
-                <Icon size={18} />{i.label}</Link></li>); })}</ul>
-          </div>
-        </div>
-      )}
       {fab && (
         <div className="md:hidden fixed inset-0 z-40" role="dialog" aria-modal="true" aria-label="Quick actions">
           <button type="button" className="absolute inset-0 bg-[#06162b]/50" aria-label="Close" onClick={() => setFab(false)} />
-          <div className="absolute bottom-0 inset-x-0 bg-surface rounded-t-3xl pb-[calc(env(safe-area-inset-bottom)+5.5rem)] pt-3 animate-in">
+          <div className="absolute bottom-0 inset-x-0 bg-surface rounded-t-3xl pb-[calc(env(safe-area-inset-bottom)+5.75rem)] pt-3 animate-in">
             <div className="mx-auto mb-2 h-1 w-10 rounded-full bg-line-strong" />
             <div className="px-5 pb-3 font-semibold text-[15px]">Quick actions</div>
             <div className="grid grid-cols-3 gap-3 px-4">{quick.map((q) => { const [Icon, tone] = QICON[q.icon]; return (
-              <Link key={q.label} href={`${base}${q.path}`} className="flex flex-col items-center gap-2 rounded-2xl border border-line py-4 px-2 text-center hover:bg-surface-2">
+              <Link key={q.label} href={`${base}${q.path}`} className="h-[104px] flex flex-col items-center justify-center gap-2 rounded-2xl border border-line px-2 text-center hover:bg-surface-2">
                 <span className={cx("size-11 rounded-2xl grid place-items-center", tone)}><Icon size={20} /></span><span className="text-[12.5px] font-medium leading-tight">{q.label}</span></Link>); })}</div>
           </div>
         </div>
       )}
-      <nav aria-label="Main" className="md:hidden fixed bottom-0 inset-x-0 z-50 bg-surface/95 backdrop-blur border-t border-line pb-[env(safe-area-inset-bottom)]">
-        <div className="flex">
-          {tabs.map((i, n) => { const Icon = ICON[i.key] ?? LayoutGrid; const on = current === i.key && !open && !fab;
-            return [<Link key={i.key} href={`${base}${i.path}`} aria-current={on ? "page" : undefined} className={cx("flex-1 flex flex-col items-center justify-center gap-0.5 h-16 text-[11px] font-medium", on ? "text-accent" : "text-ink-3")}>
-              <Icon size={21} strokeWidth={on ? 2.2 : 1.8} />{SHORT[i.key] ?? i.label}</Link>, n === 1 && quick.length > 0 ? (
-              <div key="fab" className="flex-1 flex justify-center"><button type="button" onClick={() => { setOpen(false); setFab((f) => !f); }} aria-expanded={fab} aria-label="Quick actions"
-                className={cx("-mt-5 size-14 rounded-2xl grid place-items-center text-white shadow-[0_10px_24px_-6px_rgba(37,99,235,0.6)] bg-gradient-to-br from-[#2563eb] to-[#0ea5e9] active:scale-95 transition-transform")}>{fab ? <X size={24} /> : <Zap size={23} />}</button></div>
+      <nav aria-label="Main" className="md:hidden fixed bottom-0 inset-x-0 z-50 bg-surface border-t border-line shadow-[0_-6px_20px_-12px_rgba(10,39,70,0.25)] pb-[env(safe-area-inset-bottom)]">
+        <div className="flex px-1">
+          {tabs.map((i, n) => { const Icon = ICON[i.key] ?? LayoutGrid; const on = current === i.key && !fab;
+            return [<Link key={i.key} href={`${base}${i.path}`} aria-current={on ? "page" : undefined} className={cx(tabCls, on ? "text-accent" : "text-ink-3")}>
+              <Pill on={on} Icon={Icon} />{SHORT[i.key] ?? i.label}</Link>, n === 1 && quick.length > 0 ? (
+              <div key="fab" className="flex-1 flex justify-center"><button type="button" onClick={() => setFab((f) => !f)} aria-expanded={fab} aria-label="Quick actions"
+                className="-mt-6 size-[58px] rounded-[20px] grid place-items-center text-white ring-4 ring-surface shadow-[0_10px_24px_-6px_rgba(37,99,235,0.6)] bg-gradient-to-br from-[#2563eb] to-[#0ea5e9] active:scale-95 transition-transform">{fab ? <X size={24} /> : <Zap size={23} />}</button></div>
             ) : null]; })}
-          {rest.length > 0 && (
-            <button type="button" onClick={() => { setFab(false); setOpen((o) => !o); }} aria-expanded={open} className={cx("flex-1 flex flex-col items-center justify-center gap-0.5 h-16 text-[11px] font-medium", open || moreActive ? "text-accent" : "text-ink-3")}>
-              <LayoutGrid size={21} />More</button>
+          {myProfile ? (
+            <Link href={`${base}${myProfile}`} aria-current={lastOn ? "page" : undefined} className={cx(tabCls, lastOn ? "text-accent" : "text-ink-3")}><Pill on={lastOn} Icon={UserRound} />Profile</Link>
+          ) : rest.length > 0 && (
+            <button type="button" onClick={() => window.dispatchEvent(new Event("open-drawer"))} className={cx(tabCls, moreActive ? "text-accent" : "text-ink-3")}><Pill on={moreActive} Icon={LayoutGrid} />Menu</button>
           )}
         </div>
       </nav>

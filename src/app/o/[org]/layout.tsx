@@ -11,6 +11,7 @@ import { visibleNav } from "@/modules/access/nav";
 import { formatDateTime } from "@/ui/core";
 import { Sidebar } from "@/ui/shell/Sidebar";
 import { MobileNav, type QuickAction } from "@/ui/shell/MobileNav";
+import { MobileTopBar } from "@/ui/shell/MobileTopBar";
 import { myEmployee } from "@/modules/hr/service";
 import { HelpButton, NotificationsButton, OrgSwitcher, SearchBox, ThemeToggle, UserMenu } from "@/ui/shell/HeaderControls";
 
@@ -58,7 +59,7 @@ export default async function OrgLayout({ children, params }: { children: React.
       {!ctx.support && <Splash />}
       <Sidebar base={base} items={items} edition={EDITION_LABEL[ctx.org.type]} />
       <div className="flex-1 min-w-0 flex flex-col">
-        <header className="relative z-30 h-16 shrink-0 flex items-center gap-3 px-4 md:px-6 bg-surface/85 backdrop-blur border-b border-line">
+        <header className="max-md:hidden relative z-30 h-16 shrink-0 flex items-center gap-3 px-4 md:px-6 bg-surface/85 backdrop-blur border-b border-line">
           <OrgSwitcher current={{ slug: ctx.org.slug, name: ctx.org.name, typeLabel: ORG_TYPE_LABEL[ctx.org.type] }} orgs={switcherOrgs}
             logoUrl={ctx.org.logoFileId ? `/api/orgs/${ctx.org.slug}/files/${ctx.org.logoFileId}` : null} />
           <div className="flex-1 flex justify-center"><SearchBox /></div>
@@ -69,6 +70,9 @@ export default async function OrgLayout({ children, params }: { children: React.
             <UserMenu profileHref={me ? `${base}/employees/${me.id}` : null} name={ctx.user.name} email={ctx.user.email} roles={ctx.support ? "Support access (read-only)" : ctx.roles.map((r) => r.name).join(", ")} platform={!!staff} />
           </div>
         </header>
+        <MobileTopBar base={base} items={items} home={me ? "/me" : ""} unread={unread} org={{ slug: ctx.org.slug, name: ctx.org.name, typeLabel: ORG_TYPE_LABEL[ctx.org.type] }} orgs={switcherOrgs}
+          logoUrl={ctx.org.logoFileId ? `/api/orgs/${ctx.org.slug}/files/${ctx.org.logoFileId}` : null} profileHref={me ? `/employees/${me.id}` : null} platform={!!staff}
+          me={me ? { name: me.name, job: me.job, photo: me.photo } : null} user={{ name: ctx.user.name, email: ctx.user.email, roles: ctx.support ? "Support access (read-only)" : ctx.roles.map((r) => r.name).join(", ") }} />
         {ctx.support && (
           <div className="flex items-center gap-2 px-6 py-2 bg-warning-soft text-warning text-[13px] font-medium" role="status">
             <ShieldAlert size={15} /> OceanX support access, read-only, until {formatDateTime(ctx.support.expiresAt, ctx.org.timeZone)}. Every view is recorded in this organisation&apos;s audit log.
@@ -80,7 +84,7 @@ export default async function OrgLayout({ children, params }: { children: React.
           </div>
         )}
         <main className="flex-1 overflow-y-auto">
-          <div className="max-w-[1360px] mx-auto px-4 md:px-8 pt-6 md:pt-8 pb-28 md:pb-8">{children}</div>
+          <div className="max-w-[1360px] mx-auto px-4 md:px-8 pt-4 md:pt-8 pb-28 md:pb-8">{children}</div>
         </main>
         <CommandPalette base={base} slug={ctx.org.slug} commands={commands} />
         <MobileNav base={base} items={items.map(({ key, label, path }) => ({ key, label, path }))} myProfile={me ? `/employees/${me.id}` : null}

@@ -145,7 +145,11 @@ export async function getEmployee(ctx: OrgContext, id: string) {
 
 export async function myEmployee(ctx: OrgContext) {
   if (!ctx.features.has("hr")) return null;
-  return withTenant(ctx.org.id, ctx.user.id, async (tx) => { const e = await myEmployeeRow(tx, ctx); return e ? { id: e.id, name: e.fullName } : null; });
+  return withTenant(ctx.org.id, ctx.user.id, async (tx) => { const e = await myEmployeeRow(tx, ctx);
+    if (!e) return null;
+    const [dept] = e.departmentId ? await tx.select({ name: schema.departments.name }).from(schema.departments).where(eq(schema.departments.id, e.departmentId)) : [];
+    return { id: e.id, name: e.fullName, preferred: e.preferredName, job: e.jobTitle, dept: dept?.name ?? null, photo: e.photoFileId };
+  });
 }
 
 export async function saveEmployee(ctx: OrgContext, id: string | null, input: unknown) {

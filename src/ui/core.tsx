@@ -7,9 +7,10 @@ export function cx(...c: (string | false | null | undefined)[]) { return c.filte
 
 export function PageHeader({ title, description, crumbs = [], actions }: { title: string; description?: string; crumbs?: { label: string; href?: string }[]; actions?: ReactNode }) {
   return (
-    <div className="mb-7 animate-in">
+    // On phones the app bar already names a top-level screen, so its title, breadcrumb and description are hidden there.
+    <div className={cx("mb-7 animate-in", crumbs.length <= 2 && "max-md:mb-4 max-md:[&:not(:has(.ph-actions>*))]:hidden")}>
       {crumbs.length > 0 && (
-        <nav aria-label="Breadcrumb" className="flex items-center gap-1 text-[12.5px] text-ink-3 mb-2">
+        <nav aria-label="Breadcrumb" className="max-md:hidden flex items-center gap-1 text-[12.5px] text-ink-3 mb-2">
           {crumbs.map((c, i) => (
             <span key={i} className="flex items-center gap-1">
               {c.href ? <Link href={c.href} className="hover:text-ink">{c.label}</Link> : <span>{c.label}</span>}
@@ -20,11 +21,23 @@ export function PageHeader({ title, description, crumbs = [], actions }: { title
       )}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="text-[25px] leading-tight font-semibold tracking-[-0.02em] text-ink">{title}</h1>
-          {description && <p className="text-ink-2 mt-1.5 max-w-3xl text-[14px]">{description}</p>}
+          <h1 className={cx("text-[25px] max-md:text-[21px] leading-tight font-semibold tracking-[-0.02em] text-ink", crumbs.length <= 2 && "max-md:hidden")}>{title}</h1>
+          {description && <p className="max-md:hidden text-ink-2 mt-1.5 max-w-3xl text-[14px]">{description}</p>}
         </div>
-        {actions && <div className="flex items-center gap-2">{actions}</div>}
+        {actions && <div className="ph-actions flex items-center gap-2">{actions}</div>}
       </div>
+    </div>
+  );
+}
+
+/** Section heading used on the phone-style screens: accent bar, title, optional count and link. */
+export function SectionHead({ title, count, action }: { title: string; count?: number; action?: ReactNode }) {
+  return (
+    <div className="flex items-center gap-2.5 mb-2.5 px-0.5">
+      <span aria-hidden className="h-4 w-[3px] rounded-full bg-accent" />
+      <h2 className="text-[15px] font-semibold tracking-[-0.01em] flex-1">{title}</h2>
+      {count != null && <span className="min-w-6 h-6 px-2 rounded-full bg-accent-soft text-accent text-[12px] font-semibold grid place-items-center num">{count}</span>}
+      {action}
     </div>
   );
 }

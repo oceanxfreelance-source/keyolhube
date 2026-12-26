@@ -4,7 +4,7 @@ import { orgPage } from "@/lib/page";
 import { fmt } from "@/lib/money";
 import { leaveFormOptions } from "@/modules/hr/service";
 import { myDay, type DayKind } from "@/modules/hr/me";
-import { Avatar, Card, EmptyState } from "@/ui/core";
+import { Avatar, Card, EmptyState, SectionHead } from "@/ui/core";
 
 export const metadata = { title: "My day" };
 const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -55,7 +55,7 @@ export default async function MyDay({ params }: { params: Promise<{ org: string 
     : t.shift === "off" || (t.kind === "weekend" && !t.checkIn) ? { icon: Sun, title: "Day off", sub: "Enjoy your day", tone: "from-[#0f766e] to-[#14b8a6]" }
     : { icon: CalendarClock, title: t.shift && typeof t.shift === "object" ? `${t.shift.name} · ${t.shift.start}–${t.shift.end}` : "Working day", sub: state === "in" ? `Checked in at ${t.checkIn}` : state === "done" ? `Worked ${t.checkIn}–${t.checkOut}` : "Not checked in yet", tone: "from-[#0a2746] to-[#1e40af]" };
   const actions: [string, typeof Plane, string, string][] = [
-    [`${base}/leave`, Plane, "Request leave", "bg-[#efeaff] text-[#5b3fd6]"],
+    [`${base}/leave`, Plane, "Leave", "bg-[#efeaff] text-[#5b3fd6]"],
     ...(att ? [[`${base}/attendance?tab=corrections`, History, "Fix a time", "bg-warning-soft text-warning"] as [string, typeof Plane, string, string]] : []),
     ...(ctx.features.has("payroll") ? [[`${base}/payroll`, Wallet, "Payslips", "bg-success-soft text-success"] as [string, typeof Plane, string, string]] : []),
     [`${base}/employees/${d.me.id}`, FileText, "Letters", "bg-accent-soft text-accent"],
@@ -63,9 +63,13 @@ export default async function MyDay({ params }: { params: Promise<{ org: string 
   return (
     <div className="max-w-[1100px] mx-auto">
       {/* Header */}
-      <section className="bg-ocean rounded-2xl text-white p-5 sm:p-6 relative overflow-hidden animate-in">
+      <section className="bg-ocean rounded-3xl text-white p-4 sm:p-6 relative overflow-hidden animate-in">
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 dot-grid opacity-40" />
-        <div className="relative flex items-center gap-4">
+        <div className="relative md:hidden flex items-end justify-between gap-3">
+          <div><p className="text-[12.5px] text-white/65">{hello}</p><p className="text-[17px] font-semibold tracking-tight">{dlabel(d.today)}</p></div>
+          {d.insights?.rate != null && <div className="text-right"><div className="text-[11px] text-white/55">Attendance this year</div><div className="text-[17px] font-semibold num">{d.insights.rate}%</div></div>}
+        </div>
+        <div className="relative max-md:hidden flex items-center gap-4">
           <div className="rounded-full ring-2 ring-white/30 shrink-0"><Avatar name={d.me.name} size={60} src={d.me.photo ? `/api/orgs/${ctx.org.slug}/files/${d.me.photo}` : null} /></div>
           <div className="min-w-0 flex-1">
             <p className="text-[12.5px] text-white/65">{hello},</p>
@@ -75,10 +79,10 @@ export default async function MyDay({ params }: { params: Promise<{ org: string 
           <div className="text-right shrink-0 max-sm:hidden"><div className="text-[11px] uppercase tracking-wider text-white/55">Employee no.</div><div className="font-semibold num">{d.me.no}</div></div>
         </div>
         {/* Week */}
-        <ol className="relative mt-5 grid grid-cols-7 gap-1.5" aria-label="This week">
+        <ol className="relative mt-4 md:mt-5 grid grid-cols-7 gap-1.5" aria-label="This week">
           {d.week.map((w) => { const k = KIND[w.kind], isToday = w.date === d.today; return (
             <li key={w.date} title={[dlabel(w.date), k.label, w.checkIn && `${w.checkIn}${w.checkOut ? `–${w.checkOut}` : ""}`, w.holiday, w.leave].filter(Boolean).join(" · ")}
-              className={`rounded-xl py-2 text-center ${isToday ? "bg-white text-[#0a2746] shadow-lg" : "bg-white/8 text-white"}`}>
+              className={`rounded-2xl py-2.5 text-center ${isToday ? "bg-white text-[#0a2746] shadow-lg" : "bg-white/8 text-white"}`}>
               <div className={`text-[10.5px] font-medium ${isToday ? "text-[#0a2746]/60" : "text-white/55"}`}>{DOW[new Date(`${w.date}T00:00:00Z`).getUTCDay()]}</div>
               <div className="text-[17px] font-semibold num leading-tight">{Number(w.date.slice(8))}</div>
               <span className={`mx-auto mt-1 block size-1.5 rounded-full ${k.dot}`} />
@@ -86,10 +90,10 @@ export default async function MyDay({ params }: { params: Promise<{ org: string 
         </ol>
       </section>
 
-      <div className="grid lg:grid-cols-[1.1fr_1fr] gap-5 mt-5">
-        <div className="space-y-5">
+      <div className="grid lg:grid-cols-[1.1fr_1fr] gap-4 md:gap-5 mt-4 md:mt-5">
+        <div className="space-y-4 md:space-y-5">
           {/* Today */}
-          <section className={`rounded-2xl text-white p-5 bg-gradient-to-br ${status.tone} relative overflow-hidden`}>
+          <section className={`rounded-3xl text-white p-5 bg-gradient-to-br ${status.tone} relative overflow-hidden`}>
             <div aria-hidden className="absolute -right-10 -top-10 size-40 rounded-full bg-white/10" /><div aria-hidden className="absolute right-12 -bottom-14 size-32 rounded-full bg-white/5" />
             <div className="relative flex items-start gap-3">
               <span className="size-11 rounded-xl bg-white/15 grid place-items-center shrink-0"><status.icon size={21} /></span>
@@ -111,8 +115,8 @@ export default async function MyDay({ params }: { params: Promise<{ org: string 
           {/* Quick actions */}
           <div className="grid grid-cols-4 gap-2.5">
             {actions.map(([href, Icon, label, tone]) => (
-              <Link key={label} href={href} className="card card-hover p-3 flex flex-col items-center gap-2 text-center">
-                <span className={`size-10 rounded-xl grid place-items-center ${tone}`}><Icon size={19} /></span><span className="text-[12px] font-medium leading-tight">{label}</span>
+              <Link key={label} href={href} className="card card-hover h-[86px] flex flex-col items-center justify-center gap-2 text-center">
+                <span className={`size-10 rounded-xl grid place-items-center ${tone}`}><Icon size={19} /></span><span className="text-[12.5px] font-medium leading-none whitespace-nowrap">{label}</span>
               </Link>
             ))}
           </div>
@@ -123,19 +127,22 @@ export default async function MyDay({ params }: { params: Promise<{ org: string 
           )}
 
           {/* Recent activity */}
-          {att && <Card title="Recent check-ins" pad={false} actions={<Link className="link text-[13px]" href={`${base}/attendance`}>All</Link>}>
+          {att && <section>
+            <SectionHead title="Recent check-ins" count={d.logs.length} action={<Link className="link text-[13px] ml-1" href={`${base}/attendance`}>See all</Link>} />
+            <div className="card overflow-hidden">
             {d.logs.length === 0 ? <EmptyState icon={<Clock size={20} />} title="No check-ins yet" /> : (
               <ul className="divide-y divide-line">{d.logs.map((l, i) => (
-                <li key={i} className="flex items-center gap-3 px-5 py-3">
-                  <span className={`size-9 rounded-xl grid place-items-center shrink-0 ${l.kind === "in" ? "bg-success-soft text-success" : "bg-accent-soft text-accent"}`}>{l.kind === "in" ? <LogIn size={16} /> : <LogOut size={16} />}</span>
-                  <span className="flex-1 min-w-0"><span className="block text-[14px] font-semibold num">{l.time}</span><span className="block text-[12px] text-ink-3">{dlabel(l.date)}</span></span>
-                  <span className="text-right"><span className="block text-[12.5px] font-medium">{l.kind === "in" ? "Check in" : "Check out"}</span>
-                    {l.method && <span className="inline-flex items-center gap-1 text-[11px] text-ink-3">{l.method === "qr" ? <QrCode size={11} /> : <Wifi size={11} />}{l.method === "qr" ? "QR" : "Office Wi-Fi"}</span>}</span>
+                <li key={i} className="grid grid-cols-[1fr_auto_36px] items-center gap-3 px-4 h-[64px]">
+                  <span className="min-w-0"><span className="block text-[15px] font-semibold num leading-tight">{l.time}</span><span className="block text-[12px] text-ink-3 truncate">{dlabel(l.date)}</span></span>
+                  <span className="text-right leading-tight"><span className="block text-[13px] font-medium">{l.kind === "in" ? "Check in" : "Check out"}</span>
+                    {l.method && <span className="inline-flex items-center gap-1 text-[11px] text-ink-3">{l.method === "qr" ? <QrCode size={11} /> : <Wifi size={11} />}{l.method === "qr" ? "QR code" : "Office Wi-Fi"}</span>}</span>
+                  <span className={`size-9 rounded-xl grid place-items-center ${l.kind === "in" ? "bg-success-soft text-success" : "bg-accent-soft text-accent"}`}>{l.kind === "in" ? <LogIn size={16} /> : <LogOut size={16} />}</span>
                 </li>))}</ul>)}
-          </Card>}
+            </div>
+          </section>}
         </div>
 
-        <div className="space-y-5">
+        <div className="space-y-4 md:space-y-5">
           {/* Leave balances */}
           {balances.length > 0 && <Card title="Leave left this year" actions={<Link className="link text-[13px]" href={`${base}/leave`}>Request</Link>}>
             <div className="grid grid-cols-2 gap-3">{balances.map((b) => { const total = Math.max(1, b.entitled + b.adjusted), pct = Math.max(0, Math.min(100, ((b.remaining ?? 0) / total) * 100)); return (

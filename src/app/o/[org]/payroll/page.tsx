@@ -1,4 +1,4 @@
-import { add } from "@/lib/money";
+import { add, fmt } from "@/lib/money";
 import Link from "next/link";
 import { Download, HandCoins, Wallet } from "lucide-react";
 import { orgPage } from "@/lib/page";
@@ -6,7 +6,7 @@ import { can } from "@/modules/access/context";
 import { autoPrepareInfo, listRuns, monthLabel, myPayslips, payrollMonths, PAYROLL_STATUS_LABEL } from "@/modules/payroll/service";
 import { todayIn } from "@/modules/hr/service";
 import { listSettlements, SETTLEMENT_STATUS_LABEL } from "@/modules/hr/settlement";
-import { Card, EmptyState, formatDate, Money, Notice, PageHeader, StatusBadge } from "@/ui/core";
+import { Card, EmptyState, formatDate, Money, Notice, PageHeader, SectionHead, StatusBadge } from "@/ui/core";
 import { GenericForm } from "@/ui/GenericForm";
 import { autoPrepareAction, createRunAction } from "./actions";
 
@@ -40,13 +40,33 @@ export default async function Payroll({ params }: { params: Promise<{ org: strin
               <tbody>{leavers.map((x) => <tr key={x.id}><td><Link className="link font-medium" href={`${base}/employees/${x.employeeId}/settlement`}>{x.name}</Link><div className="text-[11.5px] text-ink-3 num">{x.employeeNo}</div></td>
                 <td className="whitespace-nowrap">{formatDate(x.lastWorkingDay, "UTC")}</td><td className="text-right font-semibold"><Money v={x.net} /></td><td><StatusBadge status={x.status === "paid" ? "approved" : x.status === "approved" ? "active" : "pending"} label={SETTLEMENT_STATUS_LABEL[x.status]} /></td></tr>)}</tbody></table></div>
           </Card>}
-          <Card title="My payslips" pad={false}>
-            {mine === null ? <p className="p-5 text-[13px] text-ink-3">Your user account is not linked to an employee record, so there are no payslips to show.</p> : mine.length === 0 ? <p className="p-5 text-[13px] text-ink-3">No payslips yet. They appear here once a payroll is approved.</p> : (
-              <div className="overflow-x-auto"><table className="table"><thead><tr><th>Month</th><th className="text-right max-sm:hidden">Gross</th><th className="text-right max-sm:hidden">Deductions</th><th className="text-right">Net pay</th><th className="max-sm:hidden">Status</th><th></th></tr></thead>
-                <tbody>{mine.map((s) => <tr key={s.id}><td className="font-medium">{monthLabel(s.period)}</td><td className="text-right max-sm:hidden"><Money v={s.gross} /></td><td className="text-right max-sm:hidden"><Money v={s.deductions} /></td><td className="text-right font-semibold"><Money v={s.net} c={ctx.org.baseCurrency} /></td>
-                  <td className="max-sm:hidden"><StatusBadge status={tone(s.status)} label={PAYROLL_STATUS_LABEL[s.status]} /></td><td><a className="btn btn-sm" href={`/api/orgs/${ctx.org.slug}/payslips/${s.id}`} target="_blank" rel="noopener"><Download size={14} /> PDF</a></td></tr>)}</tbody></table></div>
-            )}
-          </Card>
+          {mine === null || mine.length === 0 ? <Card title="My payslips">
+            <p className="text-[13px] text-ink-3">{mine === null ? "Your user account is not linked to an employee record, so there are no payslips to show." : "No payslips yet. They appear here once a payroll is approved."}</p>
+          </Card> : <div className="space-y-4">
+            <section className="rounded-3xl text-white p-5 bg-gradient-to-br from-[#0a2746] via-[#14457f] to-[#0f766e] relative overflow-hidden">
+              <div aria-hidden className="absolute -right-12 -top-12 size-44 rounded-full bg-white/8" /><div aria-hidden className="absolute right-16 -bottom-16 size-36 rounded-full bg-white/5" />
+              <div className="relative flex items-start justify-between gap-3">
+                <div><div className="text-[12px] text-white/65">Latest payslip</div><div className="font-semibold text-[17px]">{monthLabel(mine[0]!.period)}</div></div>
+                <a className="h-9 px-3 rounded-xl bg-white/15 hover:bg-white/25 inline-flex items-center gap-1.5 text-[13px] font-medium" href={`/api/orgs/${ctx.org.slug}/payslips/${mine[0]!.id}`} target="_blank" rel="noopener"><Download size={14} /> PDF</a>
+              </div>
+              <div className="relative mt-4 text-[12px] text-white/65">Net pay</div>
+              <div className="relative text-[32px] font-semibold num tracking-tight leading-tight"><span className="text-[15px] text-white/65 font-medium mr-1.5">{ctx.org.baseCurrency}</span>{fmt(mine[0]!.net)}</div>
+              <div className="relative mt-4 grid grid-cols-2 gap-2.5">
+                <div className="rounded-xl bg-white/10 px-3 py-2.5"><div className="text-[11.5px] text-white/65">Earnings</div><div className="font-semibold num">{fmt(mine[0]!.gross)}</div></div>
+                <div className="rounded-xl bg-white/10 px-3 py-2.5"><div className="text-[11.5px] text-white/65">Deductions</div><div className="font-semibold num">{fmt(mine[0]!.deductions)}</div></div>
+              </div>
+            </section>
+            <section>
+              <SectionHead title="My payslips" count={mine.length} />
+              <ul className="card divide-y divide-line overflow-hidden">{mine.map((s) => (
+                <li key={s.id} className="grid grid-cols-[40px_1fr_auto_36px] items-center gap-3 px-4 h-[66px]">
+                  <span className="size-10 rounded-xl bg-success-soft text-success grid place-items-center"><Wallet size={18} /></span>
+                  <span className="min-w-0"><span className="block font-semibold text-[14px] truncate">{monthLabel(s.period)}</span><span className="block mt-0.5"><StatusBadge status={tone(s.status)} label={PAYROLL_STATUS_LABEL[s.status]} /></span></span>
+                  <span className="text-right"><span className="block text-[11px] text-ink-3">Net pay</span><span className="block font-semibold num text-[14px]">{fmt(s.net)}</span></span>
+                  <a className="size-9 rounded-xl grid place-items-center bg-surface-2 text-ink-2 hover:text-accent" aria-label={`Download ${monthLabel(s.period)} payslip`} href={`/api/orgs/${ctx.org.slug}/payslips/${s.id}`} target="_blank" rel="noopener"><Download size={16} /></a>
+                </li>))}</ul>
+            </section>
+          </div>}
         </div>
         {staff && <div className="space-y-6">
           <Link href={`${base}/payroll/service-charge`} className="card p-4 flex items-center gap-3 hover:border-accent"><HandCoins size={20} className="text-accent" /><div><div className="font-semibold text-[14px]">Service charge</div><div className="text-[12.5px] text-ink-3">Share it by days worked or points, then pay it with salaries.</div></div></Link>

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Building, CalendarDays, Clock, FileText, History, Wallet, CalendarRange, CheckCircle2, CheckSquare, Circle, FileWarning, ImageIcon, KeyRound, Mail, Network, Plane, ShieldCheck, UserPlus, Users, type LucideIcon } from "lucide-react";
+import { ArrowRight, Award, Building, CakeSlice, CalendarDays, Clock, FileText, History, Wallet, CalendarRange, CheckCircle2, CheckSquare, Circle, FileWarning, ImageIcon, Network, Plane, UserPlus, Users, type LucideIcon } from "lucide-react";
 import { orgPage } from "@/lib/page";
 import { EDITION_LABEL, FEATURES } from "@/modules/access/catalog";
 import { can } from "@/modules/access/context";
@@ -7,7 +7,9 @@ import { upcomingModules } from "@/modules/access/nav";
 import { overviewStats } from "@/modules/organisations/service";
 import { ALERT_LABEL, hrOverview, leaveFormOptions, listHolidays } from "@/modules/hr/service";
 import { BarList } from "@/ui/charts";
-import { Badge, Card, EmptyState, formatDate, formatDateTime, StatCard } from "@/ui/core";
+import { hrDashboard } from "@/modules/hr/dashboard";
+import { PAYROLL_STATUS_LABEL } from "@/modules/payroll/service";
+import { Avatar, Badge, Card, EmptyState, formatDate, formatDateTime, StatCard, StatusBadge } from "@/ui/core";
 
 export const metadata = { title: "Overview" };
 function greeting(tz: string) {
@@ -19,7 +21,7 @@ const actionLabel = (a: string) => a.replace(/^platform\./, "OceanX: ").replace(
 export default async function Overview({ params }: { params: Promise<{ org: string }> }) {
   const ctx = await orgPage((await params).org);
   const hr = ctx.features.has("hr");
-  const [s, ov, mine, holidays] = await Promise.all([overviewStats(ctx), hr ? hrOverview(ctx) : null, hr ? leaveFormOptions(ctx) : null, hr && can(ctx, "leave.manage") ? listHolidays(ctx, new Date().getFullYear()) : null]);
+  const [s, ov, mine, holidays, dash] = await Promise.all([overviewStats(ctx), hr ? hrOverview(ctx) : null, hr ? leaveFormOptions(ctx) : null, hr && can(ctx, "leave.manage") ? listHolidays(ctx, new Date().getFullYear()) : null, hr ? hrDashboard(ctx) : null]);
   const base = `/o/${ctx.org.slug}`;
   const steps = [
     { done: s.hasLogo && s.hasAddress, label: "Complete the organisation profile and logo", href: `${base}/settings`, icon: Building, perm: "settings.manage" },
@@ -33,7 +35,7 @@ export default async function Overview({ params }: { params: Promise<{ org: stri
   type Tile = { label: string; value: number | string; hint?: string; href: string; icon: LucideIcon; tone: "blue" | "teal" | "violet" | "amber" | "green" | "red" };
   const tiles = ([
     mine?.me && annual && { label: "My annual leave left", value: annual.remaining ?? 0, hint: annual.eligible ? `${annual.taken} taken${annual.pending ? ` · ${annual.pending} pending` : ""}` : annual.reason ?? "", href: `${base}/leave`, icon: Plane, tone: "teal" as const },
-    ov && mine?.team && { label: "Leave waiting for me", value: ov.toDecide, hint: ov.toDecide ? "Approve or reject" : "You're all caught up", href: `${base}/leave?tab=approvals`, icon: CheckSquare, tone: (ov.toDecide ? "amber" : "green") as Tile["tone"] },
+    ov && mine?.team && { label: "Leave to approve", value: ov.toDecide, hint: ov.toDecide ? "Approve or reject" : "You're all caught up", href: `${base}/leave?tab=approvals`, icon: CheckSquare, tone: (ov.toDecide ? "amber" : "green") as Tile["tone"] },
     ov && ov.scopeAll && { label: "Employees", value: ov.total, hint: `${ov.locals} Maldivian · ${ov.expats} expatriate`, href: `${base}/employees`, icon: Users, tone: "blue" as const },
     ov && { label: "On leave today", value: ov.onLeave.length, hint: ov.onLeave.slice(0, 2).map((x) => x.name).join(", ") || "Everyone is in", href: `${base}/leave?tab=calendar`, icon: CalendarDays, tone: "violet" as const },
     ov && ov.scopeAll && { label: "Expiring soon", value: ov.alerts.length, hint: ov.alerts[0] ? `${ov.alerts[0].name}: ${ALERT_LABEL[ov.alerts[0].kind].toLowerCase()}` : "Nothing in the next 60 days", href: `${base}/reports/expiring-documents`, icon: FileWarning, tone: (ov.alerts.some((a) => a.days < 0) ? "red" : ov.alerts.length ? "amber" : "green") as Tile["tone"] },
@@ -46,11 +48,13 @@ export default async function Overview({ params }: { params: Promise<{ org: stri
           <div>
             <p className="text-[12.5px] text-white/60">{new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: ctx.org.timeZone }).format(new Date())}</p>
             <h1 className="mt-1 text-[28px] font-semibold tracking-[-0.025em]">{greeting(ctx.org.timeZone)}, {ctx.user.name.split(" ")[0]}</h1>
-            <p className="mt-1 text-white/70">{ctx.org.name} · {EDITION_LABEL[ctx.org.type]} · {ctx.org.baseCurrency}</p>
+            <p className="mt-1 text-white/70">{ctx.org.name} · {EDITION_LABEL[ctx.org.type]}</p>
           </div>
-          <div className="flex items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 border border-white/15 px-3 py-1 text-[12px]"><ShieldCheck size={13} className="text-[#5ee0d6]" />{ctx.planName}</span>
-            {mine?.me && <Link href={`${base}/leave`} className="btn bg-white text-[#0a2746] border-white hover:bg-white/90">Request leave</Link>}
+          <div className="flex flex-wrap items-center gap-2">
+            {can(ctx, "hr.manage") && !ctx.support && <Link href={`${base}/employees/new`} className="btn bg-white/10 text-white border-white/20 hover:bg-white/20"><UserPlus size={15} /> Add employee</Link>}
+            {ctx.features.has("payroll") && can(ctx, "payroll.prepare") && !ctx.support && <Link href={`${base}/payroll`} className="btn bg-white/10 text-white border-white/20 hover:bg-white/20"><Wallet size={15} /> Payroll</Link>}
+            {mine?.me && ctx.features.has("attendance") && <Link href={`${base}/attendance`} className="btn bg-white/10 text-white border-white/20 hover:bg-white/20"><Clock size={15} /> Check in</Link>}
+            {mine?.me && <Link href={`${base}/leave`} className="btn bg-white text-[#0a2746] border-white hover:bg-white/90"><Plane size={15} /> Request leave</Link>}
           </div>
         </div>
       </section>
@@ -59,8 +63,36 @@ export default async function Overview({ params }: { params: Promise<{ org: stri
           {tiles.map((t) => <StatCard key={t.label} label={t.label} value={t.value} hint={t.hint} href={t.href} icon={t.icon} tone={t.tone} />)}
         </div>
       )}
-      {ov && ov.scopeAll && ov.total > 0 && (
+      {dash && (dash.attendance || dash.payroll || dash.events.length > 0) && (
         <div className="grid lg:grid-cols-3 gap-6 mb-6">
+          {dash.attendance && (() => { const t = dash.attendance, seg = [["Present", t.present, "bg-success"], ["Late", t.late, "bg-warning"], ["Absent", t.absent, "bg-danger"], ["Not in yet", t.notIn, "bg-line"]] as const; return (
+            <Card title="Today" description={t.rostered != null ? `${t.rostered} people rostered on a shift` : "Attendance so far today"} actions={<Link className="link text-[13px]" href={`${base}/attendance?tab=month`}>Attendance</Link>}>
+              <div className="flex items-baseline gap-2"><span className="text-[30px] font-semibold num tracking-tight">{t.present + t.late}</span><span className="text-ink-3 text-[13px]">of {t.total} checked in</span></div>
+              <div className="mt-3 flex h-2.5 rounded-full overflow-hidden bg-surface-2" role="img" aria-label="Attendance today">{seg.map(([l, v, c]) => v > 0 && <span key={l} className={c} style={{ width: `${(v / Math.max(t.total, 1)) * 100}%` }} />)}</div>
+              <ul className="mt-4 grid grid-cols-2 gap-y-2 text-[13px]">{seg.map(([l, v, c]) => <li key={l} className="flex items-center gap-2"><span className={`size-2.5 rounded-full ${c}`} /><span className="text-ink-2">{l}</span><span className="ml-auto mr-4 num font-semibold">{v}</span></li>)}</ul>
+            </Card>); })()}
+          {dash.payroll ? (
+            <Card title="Payroll" description={new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${dash.payroll.month}-01T00:00:00Z`))} actions={<StatusBadge status={dash.payroll.status} label={PAYROLL_STATUS_LABEL[dash.payroll.status as keyof typeof PAYROLL_STATUS_LABEL]} />}>
+              <div className="text-[12.5px] text-ink-3">Net pay</div>
+              <div className="text-[30px] font-semibold num tracking-tight"><span className="text-[15px] text-ink-3 font-medium mr-1">{ctx.org.baseCurrency}</span>{Number(dash.payroll.net).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+              <div className="text-[13px] text-ink-2 mt-1">{dash.payroll.employees} payslips</div>
+              <Link href={`${base}/payroll/${dash.payroll.id}`} className="btn btn-sm mt-4">{dash.payroll.status === "draft" ? "Review and approve" : "Open payroll"} <ArrowRight size={14} /></Link>
+            </Card>
+          ) : ctx.features.has("payroll") && can(ctx, "payroll.prepare") ? <Card title="Payroll"><EmptyState icon={<Wallet size={20} />} title="No payroll yet"><Link className="link" href={`${base}/payroll`}>Prepare the first month</Link></EmptyState></Card> : null}
+          <Card title="Celebrations" description="Birthdays and work anniversaries in the next 30 days" pad={false}>
+            {dash.events.length === 0 ? <EmptyState title="None in the next 30 days" /> : (
+              <ul className="divide-y divide-line">{dash.events.map((e) => (
+                <li key={e.id + e.kind}><Link href={`${base}/employees/${e.id}`} className="flex items-center gap-3 px-5 py-2.5 hover:bg-surface-2">
+                  <Avatar name={e.name} size={32} src={e.photo ? `/api/orgs/${ctx.org.slug}/files/${e.photo}` : null} />
+                  <span className="min-w-0 flex-1"><span className="block text-[13.5px] font-medium truncate">{e.name}</span>
+                    <span className="flex items-center gap-1 text-[12px] text-ink-3">{e.kind === "birthday" ? <><CakeSlice size={12} /> Birthday</> : <><Award size={12} /> {e.years} year{e.years > 1 ? "s" : ""} with us</>}</span></span>
+                  <span className="text-[12px] text-ink-2 whitespace-nowrap">{e.days === 0 ? "Today" : e.days === 1 ? "Tomorrow" : formatDate(e.date, "UTC")}</span>
+                </Link></li>))}</ul>)}
+          </Card>
+        </div>
+      )}
+      {ov && ov.scopeAll && ov.total > 0 && (
+        <div className="grid lg:grid-cols-3 gap-6 mb-6 items-start">
           <Card title="Headcount by department" actions={<Link className="link text-[13px]" href={`${base}/reports/headcount`}>Report</Link>}>
             <BarList rows={ov.headcount.map((h) => ({ label: h.label, value: String(h.value) }))} currency="" count />
           </Card>
@@ -71,14 +103,6 @@ export default async function Overview({ params }: { params: Promise<{ org: stri
                   <Badge tone={a.days < 0 ? "red" : a.days <= 14 ? "amber" : "blue"}>{a.days < 0 ? `${-a.days} days ago` : a.days === 0 ? "Today" : `In ${a.days} days`}</Badge></li>))}</ul>
             )}
           </Card>
-        </div>
-      )}
-      {can(ctx, "members.view") && (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-          <StatCard label="Active members" value={s.members} href={`${base}/settings/members`} icon={Users} tone="blue" />
-          <StatCard label="Pending invitations" value={s.pendingInvites} icon={Mail} tone="amber" />
-          <StatCard label="Departments" value={s.departments} href={`${base}/departments`} icon={Network} tone="teal" />
-          <StatCard label="Roles" value={s.roles} href={`${base}/settings/roles`} icon={KeyRound} tone="violet" />
         </div>
       )}
       <div className="grid lg:grid-cols-3 gap-6">
@@ -131,7 +155,7 @@ export default async function Overview({ params }: { params: Promise<{ org: stri
               </ul>
             </Card>
           )}
-          {can(ctx, "settings.manage") && <Card title="Your plan includes" description={upcoming.length ? "These modules are being built and will appear in the menu when ready." : undefined}>
+          {can(ctx, "settings.manage") && upcoming.length > 0 && <Card title="Your plan includes" description={upcoming.length ? "These modules are being built and will appear in the menu when ready." : undefined}>
             {upcoming.length === 0 ? <p className="text-ink-2">All modules in your plan are available.</p> : (
               <ul className="space-y-2">
                 {upcoming.map((m) => (

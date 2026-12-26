@@ -6,7 +6,7 @@ import { can } from "@/modules/access/context";
 import { autoPrepareInfo, listRuns, monthLabel, myPayslips, payrollMonths, PAYROLL_STATUS_LABEL } from "@/modules/payroll/service";
 import { todayIn } from "@/modules/hr/service";
 import { listSettlements, SETTLEMENT_STATUS_LABEL } from "@/modules/hr/settlement";
-import { Card, EmptyState, Money, Notice, PageHeader, StatusBadge } from "@/ui/core";
+import { Card, EmptyState, formatDate, Money, Notice, PageHeader, StatusBadge } from "@/ui/core";
 import { GenericForm } from "@/ui/GenericForm";
 import { autoPrepareAction, createRunAction } from "./actions";
 
@@ -29,16 +29,16 @@ export default async function Payroll({ params }: { params: Promise<{ org: strin
         <div className="lg:col-span-2 space-y-6">
           {runs && <Card title="Payroll runs" pad={false}>
             {runs.length === 0 ? <EmptyState icon={<Wallet size={20} />} title="No payroll yet">Prepare your first month on the right.</EmptyState> : (
-              <div className="overflow-x-auto"><table className="table"><thead><tr><th>Month</th><th>Run</th><th className="text-right">Employees</th><th className="text-right">Gross</th><th className="text-right">Net pay</th><th className="text-right">Pension (both)</th><th>Status</th></tr></thead>
-                <tbody>{runs.map((r) => <tr key={r.id}><td><Link className="link font-medium" href={`${base}/payroll/${r.id}`}>{monthLabel(r.periodStart)}</Link></td><td className="num text-[12.5px] whitespace-nowrap">{r.runNo}</td><td className="text-right num">{r.employees}</td>
-                  <td className="text-right"><Money v={r.gross} /></td><td className="text-right font-semibold"><Money v={r.net} /></td><td className="text-right"><Money v={add(r.pensionEmployee, r.pensionEmployer)} /></td>
+              <div className="overflow-x-auto"><table className="table"><thead><tr><th>Month</th><th className="max-xl:hidden">Run</th><th className="text-right">People</th><th className="text-right">Gross</th><th className="text-right">Net pay</th><th className="text-right max-lg:hidden">Pension</th><th>Status</th></tr></thead>
+                <tbody>{runs.map((r) => <tr key={r.id}><td className="whitespace-nowrap"><Link className="link font-medium" href={`${base}/payroll/${r.id}`}>{monthLabel(r.periodStart)}</Link></td><td className="num text-[12.5px] whitespace-nowrap max-xl:hidden">{r.runNo}</td><td className="text-right num">{r.employees}</td>
+                  <td className="text-right"><Money v={r.gross} /></td><td className="text-right font-semibold"><Money v={r.net} /></td><td className="text-right max-lg:hidden"><Money v={add(r.pensionEmployee, r.pensionEmployer)} /></td>
                   <td><StatusBadge status={tone(r.status)} label={PAYROLL_STATUS_LABEL[r.status]} /></td></tr>)}</tbody></table></div>
             )}
           </Card>}
           {leavers && leavers.length > 0 && <Card title="Final settlements" description="Leavers' final pay. Start one from the employee's profile." pad={false}>
             <div className="overflow-x-auto"><table className="table"><thead><tr><th>Employee</th><th>Last working day</th><th className="text-right">Net payable</th><th>Status</th></tr></thead>
               <tbody>{leavers.map((x) => <tr key={x.id}><td><Link className="link font-medium" href={`${base}/employees/${x.employeeId}/settlement`}>{x.name}</Link><div className="text-[11.5px] text-ink-3 num">{x.employeeNo}</div></td>
-                <td>{x.lastWorkingDay}</td><td className="text-right font-semibold"><Money v={x.net} /></td><td><StatusBadge status={x.status === "paid" ? "approved" : x.status === "approved" ? "active" : "pending"} label={SETTLEMENT_STATUS_LABEL[x.status]} /></td></tr>)}</tbody></table></div>
+                <td className="whitespace-nowrap">{formatDate(x.lastWorkingDay, "UTC")}</td><td className="text-right font-semibold"><Money v={x.net} /></td><td><StatusBadge status={x.status === "paid" ? "approved" : x.status === "approved" ? "active" : "pending"} label={SETTLEMENT_STATUS_LABEL[x.status]} /></td></tr>)}</tbody></table></div>
           </Card>}
           <Card title="My payslips" pad={false}>
             {mine === null ? <p className="p-5 text-[13px] text-ink-3">Your user account is not linked to an employee record, so there are no payslips to show.</p> : mine.length === 0 ? <p className="p-5 text-[13px] text-ink-3">No payslips yet. They appear here once a payroll is approved.</p> : (

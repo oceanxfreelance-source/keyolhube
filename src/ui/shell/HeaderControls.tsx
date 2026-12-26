@@ -24,7 +24,7 @@ export function OrgSwitcher({ current, orgs, logoUrl }: { current: { slug: strin
     <div className="relative" ref={ref}>
       <button className="flex items-center gap-2.5 h-10 pl-1.5 pr-2.5 rounded-md hover:bg-surface-2" onClick={() => setOpen((o) => !o)} aria-haspopup="menu" aria-expanded={open}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        {logoUrl ? <img src={logoUrl} alt="" className="size-7 rounded object-contain bg-white border border-line" /> : <span className="size-7 rounded bg-surface-2 border border-line grid place-items-center text-[11px] font-bold text-ink-2">{current.name.slice(0, 2).toUpperCase()}</span>}
+        {logoUrl ? <img src={logoUrl} alt="" className="size-7 rounded object-contain bg-white border border-line" /> : <span className="size-7 rounded-md bg-accent text-white grid place-items-center text-[11px] font-bold">{current.name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("")}</span>}
         <span className="text-left leading-tight hidden sm:block">
           <span className="block font-semibold text-[13.5px] max-w-[220px] truncate">{current.name}</span>
           <span className="block text-[11px] text-ink-3">{current.typeLabel}</span>
@@ -55,7 +55,7 @@ export function SearchBox({ base }: { base: string }) {
   return (
     <form role="search" className="relative w-full max-w-md" onSubmit={(e) => { e.preventDefault(); if (q.trim()) router.push(`${base}/search?q=${encodeURIComponent(q.trim())}`); }}>
       <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-3" />
-      <input className="input pl-9 h-9 bg-surface-2 border-transparent focus:bg-surface" placeholder="Search members, departments, activity…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search" />
+      <input className="input pl-9 h-9 bg-surface-2 border-transparent focus:bg-surface" placeholder="Search employees, departments…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search" />
     </form>
   );
 }

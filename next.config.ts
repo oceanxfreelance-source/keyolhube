@@ -26,6 +26,16 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   serverExternalPackages: ["pg", "ws", "@neondatabase/serverless"],
   experimental: { serverActions: { bodySizeLimit: "4.5mb" } },
+  // Old addresses forward to the HR address (the payroll scheduler is left alone so it keeps running).
+  async redirects() {
+    const oldHosts = ["oceanx-procure.vercel.app", "oceanx-procure-oceanx1.vercel.app", "oceanx-hr.vercel.app"];
+    return oldHosts.map((host) => ({
+      source: "/:path((?!api/cron).*)",
+      has: [{ type: "host" as const, value: host }],
+      destination: "https://hr.oceanx.app/:path",
+      permanent: true,
+    }));
+  },
   async headers() {
     return [{ source: "/(.*)", headers: securityHeaders }];
   },

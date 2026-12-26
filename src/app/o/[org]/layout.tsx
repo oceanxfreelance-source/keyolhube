@@ -12,6 +12,8 @@ import { formatDateTime } from "@/ui/core";
 import { Sidebar } from "@/ui/shell/Sidebar";
 import { MobileNav, type QuickAction } from "@/ui/shell/MobileNav";
 import { MobileTopBar } from "@/ui/shell/MobileTopBar";
+import { QuickSheets } from "@/ui/shell/QuickSheets";
+import { todayIn } from "@/modules/hr/service";
 import { myEmployee } from "@/modules/hr/service";
 import { HelpButton, NotificationsButton, OrgSwitcher, SearchBox, ThemeToggle, UserMenu } from "@/ui/shell/HeaderControls";
 
@@ -86,12 +88,13 @@ export default async function OrgLayout({ children, params }: { children: React.
         <main className="flex-1 overflow-y-auto">
           <div className="max-w-[1360px] mx-auto px-4 md:px-8 pt-4 md:pt-8 pb-28 md:pb-8">{children}</div>
         </main>
+        {me && !ctx.support && <QuickSheets slug={ctx.org.slug} base={base} today={todayIn(ctx.org.timeZone)} />}
         <CommandPalette base={base} slug={ctx.org.slug} commands={commands} />
         <MobileNav base={base} items={items.map(({ key, label, path }) => ({ key, label, path }))} myProfile={me ? `/employees/${me.id}` : null}
           quick={me ? ([
             f("attendance") && { label: "Check in or out", path: "/attendance", icon: "checkin" },
-            f("hr") && { label: "Request leave", path: "/leave", icon: "leave" },
-            f("attendance") && { label: "Fix a time", path: "/attendance?tab=corrections", icon: "fix" },
+            f("hr") && { label: "Request leave", path: "/leave", icon: "leave", sheet: "leave" },
+            f("attendance") && { label: "Fix a time", path: "/attendance?tab=corrections", icon: "fix", sheet: "fix" },
             f("payroll") && { label: "My payslips", path: "/payroll", icon: "pay" },
             { label: "Letters", path: `/employees/${me.id}`, icon: "letter" },
             f("attendance") && { label: "My shifts", path: "/attendance?tab=roster", icon: "shifts" },

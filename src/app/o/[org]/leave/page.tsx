@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CalendarDays, ChevronLeft, ChevronRight, FileSpreadsheet } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, FileSpreadsheet, Plane } from "lucide-react";
 import { orgPage } from "@/lib/page";
 import { can } from "@/modules/access/context";
 import { supervisorInfo, LEAVE_STATUS_LABEL, leaveBalanceReport, leaveCalendar, leaveFormOptions, listLeave, todayIn, type LeaveRow } from "@/modules/hr/service";
@@ -7,6 +7,7 @@ import { WEEKEND } from "@/modules/hr/days";
 import { ActionButton } from "@/ui/ConfirmButton";
 import { Card, cx, EmptyState, formatDate, Notice, PageHeader, StatusBadge } from "@/ui/core";
 import { GenericForm } from "@/ui/GenericForm";
+import { QuickButton } from "@/ui/shell/QuickSheets";
 import { cancelLeaveAction, decideLeaveAction, requestLeaveAction } from "./actions";
 
 export const metadata = { title: "Leave" };
@@ -133,14 +134,12 @@ export default async function Leave({ params, searchParams }: { params: Promise<
           </div>
           <Card title={`My requests ${year}`} pad={false}><LeaveTable rows={mine} slug={ctx.org.slug} base={base} tz={tz} showEmployee={false} /></Card>
         </div>
-        <Card title="Request leave" description={`Goes to ${sv.approver.kind === "supervisor" ? `${sv.approver.name}, your supervisor,` : "HR"} for approval. Counted in working days (Sunday to Thursday), excluding public holidays.`}>
-          {ctx.support ? <Notice>Support access is read-only.</Notice> : <GenericForm idPrefix="lv" cols={1} resetOnSuccess action={requestLeaveAction.bind(null, ctx.org.slug)} submit="Send request" fields={[
-            { name: "leaveTypeId", label: "Leave type", type: "select", options: opts.types.filter((t) => !t.gender || !opts.me!.gender || t.gender === opts.me!.gender).map((t) => ({ value: t.id, label: `${t.name}${t.requiresDocument ? " (certificate needed)" : ""}` })) },
-            { name: "startDate", label: "First day", type: "date" }, { name: "endDate", label: "Last day", type: "date" },
-            { name: "halfDay", label: "Half day (one-day leave only)", type: "checkbox" },
-            { name: "reason", label: "Note for your supervisor (optional)", type: "textarea" },
-          ]} />}
-        </Card>
+        <section className="card p-5 max-lg:order-first lg:sticky lg:top-6">
+          <span className="size-11 rounded-2xl bg-[#efeaff] text-[#5b3fd6] grid place-items-center"><Plane size={20} /></span>
+          <h2 className="mt-3 font-semibold text-[16px]">Need time off?</h2>
+          <p className="mt-1 text-[13px] text-ink-2">Pick the type and the days. It goes to {sv.approver.kind === "supervisor" ? `${sv.approver.name}, your supervisor,` : "HR"} for approval. Weekends and public holidays aren&apos;t counted.</p>
+          {ctx.support ? <div className="mt-4"><Notice>Support access is read-only.</Notice></div> : <QuickButton sheet="leave" className="btn btn-primary w-full h-12 justify-center text-[15px] mt-4"><Plane size={17} /> Request leave</QuickButton>}
+        </section>
       </div>
     );
   }

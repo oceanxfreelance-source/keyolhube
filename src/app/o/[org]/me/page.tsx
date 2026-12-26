@@ -5,6 +5,7 @@ import { fmt } from "@/lib/money";
 import { leaveFormOptions } from "@/modules/hr/service";
 import { myDay, type DayKind } from "@/modules/hr/me";
 import { Avatar, Card, EmptyState, SectionHead } from "@/ui/core";
+import { QuickButton } from "@/ui/shell/QuickSheets";
 
 export const metadata = { title: "My day" };
 const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -114,11 +115,10 @@ export default async function MyDay({ params }: { params: Promise<{ org: string 
 
           {/* Quick actions */}
           <div className="grid grid-cols-4 gap-2.5">
-            {actions.map(([href, Icon, label, tone]) => (
-              <Link key={label} href={href} className="card card-hover h-[86px] flex flex-col items-center justify-center gap-2 text-center">
-                <span className={`size-10 rounded-xl grid place-items-center ${tone}`}><Icon size={19} /></span><span className="text-[12.5px] font-medium leading-none whitespace-nowrap">{label}</span>
-              </Link>
-            ))}
+            {actions.map(([href, Icon, label, tone]) => { const cls = "card card-hover h-[86px] w-full flex flex-col items-center justify-center gap-2 text-center";
+              const inner = <><span className={`size-10 rounded-xl grid place-items-center ${tone}`}><Icon size={19} /></span><span className="text-[12.5px] font-medium leading-none whitespace-nowrap">{label}</span></>;
+              const sheet = label === "Leave" ? "leave" : label === "Fix a time" ? "fix" : null;
+              return sheet ? <QuickButton key={label} sheet={sheet} className={cls}>{inner}</QuickButton> : <Link key={label} href={href} className={cls}>{inner}</Link>; })}
           </div>
           {(d.pending.leave > 0 || d.pending.fix > 0) && (
             <div className="card px-4 py-3 flex items-center gap-3 text-[13px]"><Timer size={17} className="text-warning shrink-0" />

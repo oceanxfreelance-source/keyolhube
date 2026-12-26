@@ -10,7 +10,7 @@ import { cx } from "../core";
 type Item = { key: string; label: string; path: string };
 const ICON: Record<string, LucideIcon> = { myday: Home, company: LayoutDashboard, overview: Home, attendance: Clock, leave: CalendarDays, payroll: Wallet, employees: Users, departments: Network, reports: BarChart3, documents: Files, audit: ScrollText, settings: Settings, me: UserRound };
 const SHORT: Record<string, string> = { myday: "Home", overview: "Home", payroll: "Pay", documents: "Policies" };
-export type QuickAction = { label: string; path: string; icon: "checkin" | "leave" | "fix" | "pay" | "letter" | "shifts" };
+export type QuickAction = { label: string; path: string; icon: "checkin" | "leave" | "fix" | "pay" | "letter" | "shifts"; sheet?: "leave" | "fix" };
 const QICON: Record<QuickAction["icon"], [LucideIcon, string]> = { checkin: [QrCode, "bg-accent-soft text-accent"], leave: [Plane, "bg-[#efeaff] text-[#5b3fd6]"], fix: [History, "bg-warning-soft text-warning"], pay: [Wallet, "bg-success-soft text-success"], letter: [FileText, "bg-info-soft text-info"], shifts: [CalendarRange, "bg-surface-2 text-ink-2"] };
 
 export function MobileNav({ base, items: navItems, myProfile, quick = [] }: { base: string; items: Item[]; myProfile: string | null; quick?: QuickAction[] }) {
@@ -38,9 +38,10 @@ export function MobileNav({ base, items: navItems, myProfile, quick = [] }: { ba
           <div className="absolute bottom-0 inset-x-0 bg-surface rounded-t-3xl pb-[calc(env(safe-area-inset-bottom)+5.75rem)] pt-3 animate-in">
             <div className="mx-auto mb-2 h-1 w-10 rounded-full bg-line-strong" />
             <div className="px-5 pb-3 font-semibold text-[15px]">Quick actions</div>
-            <div className="grid grid-cols-3 gap-3 px-4">{quick.map((q) => { const [Icon, tone] = QICON[q.icon]; return (
-              <Link key={q.label} href={`${base}${q.path}`} className="h-[104px] flex flex-col items-center justify-center gap-2 rounded-2xl border border-line px-2 text-center hover:bg-surface-2">
-                <span className={cx("size-11 rounded-2xl grid place-items-center", tone)}><Icon size={20} /></span><span className="text-[12.5px] font-medium leading-tight">{q.label}</span></Link>); })}</div>
+            <div className="grid grid-cols-3 gap-3 px-4">{quick.map((q) => { const [Icon, tone] = QICON[q.icon]; const cls = "h-[104px] flex flex-col items-center justify-center gap-2 rounded-2xl border border-line px-2 text-center hover:bg-surface-2";
+              const inner = <><span className={cx("size-11 rounded-2xl grid place-items-center", tone)}><Icon size={20} /></span><span className="text-[12.5px] font-medium leading-tight">{q.label}</span></>;
+              return q.sheet ? <button key={q.label} type="button" className={cls} onClick={() => { setFab(false); window.dispatchEvent(new Event(q.sheet === "leave" ? "quick-leave" : "quick-fix")); }}>{inner}</button>
+                : <Link key={q.label} href={`${base}${q.path}`} className={cls}>{inner}</Link>; })}</div>
           </div>
         </div>
       )}

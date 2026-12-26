@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, Clock, FileSpreadsheet, FileText } from "lucide-react";
+import { ChevronLeft, ChevronRight, Clock, FileSpreadsheet, FileText, History } from "lucide-react";
 import { orgPage } from "@/lib/page";
 import { AMENDMENT_STATUS_LABEL, ATTENDANCE_LABEL, attendanceMonth, attendanceSummary, checkinOptions, listAmendments, myAttendanceToday, type AmendmentRow } from "@/modules/attendance/service";
 import { hhmm } from "@/modules/attendance/rules";
@@ -12,8 +12,9 @@ import { listDepartments } from "@/modules/departments/service";
 import { myRoster, rosterWeek, shiftHours, SHIFT_COLORS, SHIFT_TEMPLATES } from "@/modules/attendance/roster";
 import { RosterGrid } from "./RosterGrid";
 import { SHIFT_CLASS } from "@/modules/attendance/shift-colors";
-import { cancelAmendmentAction, copyWeekAction, decideAmendmentAction, requestAmendmentAction, saveRosterAction, saveShiftAction, setAttendanceAction, shiftActiveAction, shiftTemplateAction } from "./actions";
+import { cancelAmendmentAction, copyWeekAction, decideAmendmentAction, saveRosterAction, saveShiftAction, setAttendanceAction, shiftActiveAction, shiftTemplateAction } from "./actions";
 import { CheckinSwipe } from "./CheckinCard";
+import { QuickButton } from "@/ui/shell/QuickSheets";
 
 export const metadata = { title: "Attendance" };
 const CELL: Record<string, { t: string; c: string }> = { present: { t: "P", c: "bg-success-soft text-success" }, late: { t: "L", c: "bg-warning-soft text-warning" }, half_day: { t: "½", c: "bg-warning-soft text-warning" }, absent: { t: "A", c: "bg-danger-soft text-danger" }, off: { t: "O", c: "bg-surface-2 text-ink-3" } };
@@ -49,14 +50,11 @@ export default async function Attendance({ params, searchParams }: { params: Pro
       {tab === "roster" && <Roster />}
       {tab === "corrections" && <Corrections />}
       {tab === "me" && me.me && <MyAttendance />}
-      {tab === "me" && me.me && <Card title="Forgot to swipe, or a wrong time?" description="Ask for a correction. Your manager or HR approves it, and the change is recorded.">
-        {ctx.support ? <Notice>Support access is read-only.</Notice> : <GenericForm idPrefix="am" cols={2} resetOnSuccess action={requestAmendmentAction.bind(null, ctx.org.slug)} submit="Send correction" fields={[
-          { name: "workDate", label: "Date", type: "date", defaultValue: me.today },
-          { name: "checkIn", label: "Correct check-in (24h)", placeholder: "08:00" },
-          { name: "checkOut", label: "Correct check-out (24h)", placeholder: "14:00" },
-          { name: "reason", label: "Reason", placeholder: "e.g. Phone battery died" },
-        ]} />}
-      </Card>}
+      {tab === "me" && me.me && <section className="card p-4 flex items-center gap-3">
+        <span className="size-11 rounded-2xl bg-warning-soft text-warning grid place-items-center shrink-0"><History size={20} /></span>
+        <div className="flex-1 min-w-0"><div className="font-semibold text-[14.5px]">Forgot to check in, or a wrong time?</div><div className="text-[12.5px] text-ink-3">Send a correction. Your manager or HR approves it.</div></div>
+        {ctx.support ? null : <QuickButton sheet="fix" className="btn btn-primary h-10 shrink-0">Fix a time</QuickButton>}
+      </section>}
       {tab === "month" && others.length > 0 && <Card title={new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${g.start}T00:00:00Z`))}
         description="P present · L late · ½ half day · A absent · O day off · leave codes from approved leave. Friday, Saturday and public holidays are shaded." pad={false}
         actions={<div className="flex gap-1"><Link className="btn btn-sm" aria-label="Previous month" href={`${base}/attendance?tab=month&month=${prev.toISOString().slice(0, 7)}`}><ChevronLeft size={15} /></Link><Link className="btn btn-sm" aria-label="Next month" href={`${base}/attendance?tab=month&month=${next.toISOString().slice(0, 7)}`}><ChevronRight size={15} /></Link></div>}>

@@ -67,3 +67,32 @@ export function BudgetBar({ allocation, committed, spent, currency }: { allocati
     </div>
   );
 }
+
+/** Columns per period with a short label, plus an optional second (lighter) series behind. */
+export function TrendColumns({ data, label, format, empty }: { data: { key: string; label: string; value: number; back?: number; title: string }[]; label: string; format: (v: number) => string; empty: string }) {
+  const max = Math.max(1, ...data.map((d) => Math.max(d.value, d.back ?? 0)));
+  if (!data.some((d) => d.value > 0 || (d.back ?? 0) > 0)) return <p className="text-[13px] text-ink-3 py-6 text-center">{empty}</p>;
+  const W = 600, H = 190, top = 22, bottom = 24, gap = 18, bw = Math.min(64, (W - gap * (data.length - 1)) / data.length), step = data.length > 1 ? Math.min(bw + gap * 4, (W - bw) / (data.length - 1)) : 0, x0 = (W - (step * (data.length - 1) + bw)) / 2;
+  const y = (v: number) => H - bottom - ((H - top - bottom) * v) / max;
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto" role="img" aria-label={`${label}: ${data.map((d) => d.title).join(", ")}`}>
+      {[0.25, 0.5, 0.75, 1].map((f) => <line key={f} x1={0} x2={W} y1={y(max * f)} y2={y(max * f)} className="stroke-line" strokeDasharray="3 4" strokeWidth={1} />)}
+      <line x1={0} x2={W} y1={H - bottom} y2={H - bottom} className="stroke-line-strong" strokeWidth={1} />
+      {data.map((d, i) => {
+        const x = x0 + i * step, r = Math.min(5, bw / 2);
+        const bar = (v: number, cls: string, inset = 0) => { if (v <= 0) return null; const yy = y(v), h = H - bottom - yy, rr = Math.min(r, h); const xx = x + inset, ww = bw - inset * 2;
+          return <path d={`M${xx},${H - bottom} V${yy + rr} Q${xx},${yy} ${xx + rr},${yy} H${xx + ww - rr} Q${xx + ww},${yy} ${xx + ww},${yy + rr} V${H - bottom} Z`} className={cls} />; };
+        return (
+          <g key={d.key} className="group">
+            <title>{d.title}</title>
+            <rect x={x} y={top} width={bw} height={H - top - bottom} fill="transparent" />
+            {d.back != null && bar(d.back, "fill-accent-soft")}
+            {bar(d.value, "fill-accent group-hover:fill-accent-hover", d.back != null ? bw * 0.22 : 0)}
+            {i === data.length - 1 && d.value > 0 && <text x={x + bw / 2} y={y(Math.max(d.value, d.back ?? 0)) - 6} textAnchor="middle" className="fill-ink-2" fontSize={11} fontWeight={600}>{format(d.value)}</text>}
+            <text x={x + bw / 2} y={H - 7} textAnchor="middle" className="fill-ink-3" fontSize={11}>{d.label}</text>
+          </g>
+        );
+      })}
+    </svg>
+  );
+}

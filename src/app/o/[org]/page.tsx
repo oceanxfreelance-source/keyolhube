@@ -6,7 +6,7 @@ import { can } from "@/modules/access/context";
 import { upcomingModules } from "@/modules/access/nav";
 import { overviewStats } from "@/modules/organisations/service";
 import { ALERT_LABEL, hrOverview, leaveFormOptions, listHolidays } from "@/modules/hr/service";
-import { BarList } from "@/ui/charts";
+import { BarList, TrendColumns } from "@/ui/charts";
 import { hrDashboard } from "@/modules/hr/dashboard";
 import { PAYROLL_STATUS_LABEL } from "@/modules/payroll/service";
 import { Avatar, Badge, Card, EmptyState, formatDate, formatDateTime, StatCard, StatusBadge } from "@/ui/core";
@@ -91,6 +91,29 @@ export default async function Overview({ params }: { params: Promise<{ org: stri
           </Card>
         </div>
       )}
+      {dash && (dash.trend.length > 0 || dash.week.length > 0) && (() => {
+        const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"], cur = ctx.org.baseCurrency;
+        const short = (v: number) => v >= 1e6 ? `${(v / 1e6).toFixed(1)}M` : v >= 1e3 ? `${Math.round(v / 1e3)}K` : String(Math.round(v));
+        const money = (v: string) => Number(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        const last = dash.trend.at(-1), prev = dash.trend.at(-2);
+        const change = last && prev && Number(prev.gross) > 0 ? ((Number(last.gross) - Number(prev.gross)) / Number(prev.gross)) * 100 : null;
+        const total = dash.attendance?.total ?? 0;
+        const rate = dash.week.length && total ? Math.round((dash.week.reduce((t, d) => t + d.present + d.late, 0) / Math.max(1, dash.week.filter((d) => d.present + d.late + d.absent > 0).length * total)) * 100) : null;
+        return (
+          <div className="grid lg:grid-cols-2 gap-6 mb-6">
+            {dash.trend.length > 0 && <Card title="Payroll cost" description="Gross pay (light) and net pay by month"
+              actions={change != null ? <Badge tone={change > 0 ? "amber" : "green"}>{change > 0 ? "▲" : "▼"} {Math.abs(change).toFixed(1)}% vs last month</Badge> : undefined}>
+              <TrendColumns label="Payroll cost by month" format={(v) => `${cur} ${short(v)}`} empty="No payroll yet"
+                data={dash.trend.map((t) => ({ key: t.month, label: `${MON[Number(t.month.slice(5)) - 1]} ${t.month.slice(2, 4)}`, value: Number(t.net), back: Number(t.gross), title: `${MON[Number(t.month.slice(5)) - 1]} ${t.month.slice(0, 4)}: gross ${cur} ${money(t.gross)}, net ${cur} ${money(t.net)}` }))} />
+            </Card>}
+            {dash.week.length > 0 && <Card title="Attendance, last 7 days" description="People in (present or late) against headcount"
+              actions={rate != null ? <Badge tone={rate >= 90 ? "green" : rate >= 75 ? "amber" : "red"}>{rate}% attendance</Badge> : undefined}>
+              <TrendColumns label="Attendance in the last 7 days" format={(v) => `${v}`} empty="No attendance recorded in the last 7 days"
+                data={dash.week.map((d) => { const dt = new Date(`${d.date}T00:00:00Z`); return { key: d.date, label: new Intl.DateTimeFormat("en-GB", { weekday: "short", timeZone: "UTC" }).format(dt), value: d.present + d.late, back: total, title: `${formatDate(d.date, "UTC")}: ${d.present} present, ${d.late} late, ${d.absent} absent of ${total}` }; })} />
+            </Card>}
+          </div>
+        );
+      })()}
       {ov && ov.scopeAll && ov.total > 0 && (
         <div className="grid lg:grid-cols-3 gap-6 mb-6 items-start">
           <Card title="Headcount by department" actions={<Link className="link text-[13px]" href={`${base}/reports/headcount`}>Report</Link>}>

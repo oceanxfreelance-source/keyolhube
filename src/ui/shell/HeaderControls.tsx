@@ -49,14 +49,16 @@ export function OrgSwitcher({ current, orgs, logoUrl }: { current: { slug: strin
   );
 }
 
-export function SearchBox({ base }: { base: string }) {
-  const router = useRouter();
-  const [q, setQ] = useState("");
+export function SearchBox() {
+  const [mac, setMac] = useState(false);
+  useEffect(() => setMac(/Mac|iPhone|iPad/.test(navigator.platform)), []);
   return (
-    <form role="search" className="relative w-full max-w-md" onSubmit={(e) => { e.preventDefault(); if (q.trim()) router.push(`${base}/search?q=${encodeURIComponent(q.trim())}`); }}>
+    <button type="button" onClick={() => window.dispatchEvent(new Event("open-command-palette"))} aria-label="Search and commands"
+      className="relative w-full max-w-md h-9 rounded-lg bg-surface-2 hover:bg-surface border border-transparent hover:border-line text-left pl-9 pr-3 text-[13.5px] text-ink-3 transition-colors flex items-center">
       <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-3" />
-      <input className="input pl-9 h-9 bg-surface-2 border-transparent focus:bg-surface" placeholder="Search employees, departments…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search" />
-    </form>
+      <span className="truncate">Search employees, pages, actions…</span>
+      <kbd className="ml-auto hidden sm:inline-flex items-center gap-0.5 text-[11px] font-medium text-ink-3 border border-line bg-surface rounded px-1.5 py-0.5">{mac ? "⌘" : "Ctrl"} K</kbd>
+    </button>
   );
 }
 

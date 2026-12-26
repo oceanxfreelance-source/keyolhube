@@ -4,7 +4,8 @@ import { schema, withTenant } from "@/db";
 import { audit } from "@/modules/audit/audit";
 import { orgPage } from "@/lib/page";
 import { EDITION_LABEL, ORG_TYPE_LABEL } from "@/modules/access/catalog";
-import { isPlatformStaff, myOrganisations } from "@/modules/access/context";
+import { can, isPlatformStaff, myOrganisations } from "@/modules/access/context";
+import { CommandPalette, type Command } from "@/ui/shell/CommandPalette";
 import { visibleNav } from "@/modules/access/nav";
 import { formatDateTime } from "@/ui/core";
 import { Sidebar } from "@/ui/shell/Sidebar";
@@ -26,6 +27,28 @@ export default async function OrgLayout({ children, params }: { children: React.
     ctx.support ? Promise.resolve(null) : myEmployee(ctx),
   ]);
   const items = visibleNav(ctx).map(({ key, label, path, icon }) => ({ key, label, path, icon }));
+  const f = (k: string) => ctx.features.has(k as never), w = !ctx.support;
+  const commands: Command[] = [
+    ...items.map((i) => ({ label: i.label, href: `${base}${i.path}`, group: "Go to" as const })),
+    ...([
+      me && ["Request leave", "/leave", "holiday vacation sick", f("hr")],
+      me && ["Check in or out", "/attendance", "attendance qr clock", f("attendance")],
+      me && ["My payslips", "/payroll", "salary pay slip", f("payroll")],
+      me && ["My profile and letters", `/employees/${me.id}`, "employment letter certificate", f("hr")],
+      ["Add an employee", "/employees/new", "new hire staff", f("hr") && w && can(ctx, "hr.manage")],
+      ["Import employees from Excel", "/employees/import", "upload csv xlsx", f("hr") && w && can(ctx, "hr.manage")],
+      ["Approve leave", "/leave?tab=approvals", "pending requests", f("hr") && (can(ctx, "leave.approve") || can(ctx, "leave.approve_team"))],
+      ["Leave calendar", "/leave?tab=calendar", "who is away", f("hr")],
+      ["Prepare payroll", "/payroll", "salary run month", f("payroll") && w && can(ctx, "payroll.prepare")],
+      ["Share service charge", "/payroll/service-charge", "tips resort pay", f("payroll") && w && can(ctx, "payroll.prepare")],
+      ["Shift roster", "/attendance?tab=roster", "shifts schedule rota", f("attendance")],
+      ["Monthly attendance", "/attendance?tab=month", "register timesheet", f("attendance") && can(ctx, "attendance.manage")],
+      ["Expiring documents", "/reports/expiring-documents", "work permit visa passport", f("reports") && can(ctx, "reports.view")],
+      ["Public holidays", "/settings/leave", "holiday calendar", can(ctx, "leave.manage")],
+      ["Invite a user", "/settings/members", "member account", can(ctx, "members.manage") && w],
+    ] as ([string, string, string, unknown] | null | false)[]).filter((x): x is [string, string, string, unknown] => !!x && !!x[3])
+      .map(([label, path, keywords]) => ({ label, href: `${base}${path}`, group: "Actions" as const, keywords })),
+  ];
   const switcherOrgs = orgs.filter((o) => o.status === "active" && o.memberStatus === "active").map((o) => ({ slug: o.slug, name: o.name, typeLabel: ORG_TYPE_LABEL[o.type] }));
   return (
     <div className="h-dvh flex overflow-hidden">
@@ -34,7 +57,7 @@ export default async function OrgLayout({ children, params }: { children: React.
         <header className="relative z-30 h-16 shrink-0 flex items-center gap-3 px-4 md:px-6 bg-surface/85 backdrop-blur border-b border-line">
           <OrgSwitcher current={{ slug: ctx.org.slug, name: ctx.org.name, typeLabel: ORG_TYPE_LABEL[ctx.org.type] }} orgs={switcherOrgs}
             logoUrl={ctx.org.logoFileId ? `/api/orgs/${ctx.org.slug}/files/${ctx.org.logoFileId}` : null} />
-          <div className="flex-1 flex justify-center"><SearchBox base={base} /></div>
+          <div className="flex-1 flex justify-center"><SearchBox /></div>
           <div className="flex items-center gap-0.5">
             {!ctx.support && <NotificationsButton base={base} unread={unread} />}
             <HelpButton />
@@ -55,6 +78,7 @@ export default async function OrgLayout({ children, params }: { children: React.
         <main className="flex-1 overflow-y-auto">
           <div className="max-w-[1360px] mx-auto px-4 md:px-8 pt-6 md:pt-8 pb-28 md:pb-8">{children}</div>
         </main>
+        <CommandPalette base={base} slug={ctx.org.slug} commands={commands} />
         <MobileNav base={base} items={items.map(({ key, label, path }) => ({ key, label, path }))} myProfile={me ? `/employees/${me.id}` : null} />
       </div>
     </div>

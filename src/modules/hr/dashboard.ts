@@ -1,7 +1,7 @@
 // Overview page figures for HR: who is in today, this month's payroll, and the month's
 // birthdays and work anniversaries. HR (everyone's records) only.
 import "server-only";
-import { and, desc, eq, ne } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, lte, ne } from "drizzle-orm";
 import { schema, withTenant } from "@/db";
 import { m } from "@/lib/money";
 import { can, type OrgContext } from "@/modules/access/context";
@@ -23,9 +23,21 @@ export async function hrDashboard(ctx: OrgContext) {
       const roster = await tx.select({ shift: schema.rosterEntries.shiftId }).from(schema.rosterEntries).where(eq(schema.rosterEntries.workDate, today));
       attendance = { present, late, absent, notIn: emps.length - seen.size, rostered: roster.length ? roster.filter((r) => r.shift).length : null, total: emps.length };
     }
+    // Attendance for the last 7 days (present/half day, late, absent).
+    let week: { date: string; present: number; late: number; absent: number }[] = [];
+    if (ctx.features.has("attendance")) {
+      const days = Array.from({ length: 7 }, (_, i) => { const d = new Date(`${today}T00:00:00Z`); d.setUTCDate(d.getUTCDate() - 6 + i); return d.toISOString().slice(0, 10); });
+      const A = schema.attendanceRecords;
+      const ids = emps.map((e) => e.id);
+      const rows = ids.length ? await tx.select({ d: A.workDate, s: A.status }).from(A).where(and(gte(A.workDate, days[0]!), lte(A.workDate, today), inArray(A.employeeId, ids))) : [];
+      week = days.map((date) => ({ date, present: rows.filter((r) => r.d === date && (r.s === "present" || r.s === "half_day")).length, late: rows.filter((r) => r.d === date && r.s === "late").length, absent: rows.filter((r) => r.d === date && r.s === "absent").length }));
+    }
+    let trend: { month: string; gross: string; net: string }[] = [];
     let payroll: null | { id: string; month: string; status: string; net: string; employees: number } = null;
     if (ctx.features.has("payroll") && (can(ctx, "payroll.prepare") || can(ctx, "payroll.approve"))) {
-      const [r] = await tx.select().from(schema.payrollRuns).where(ne(schema.payrollRuns.status, "cancelled")).orderBy(desc(schema.payrollRuns.periodStart)).limit(1);
+      const runs = await tx.select().from(schema.payrollRuns).where(ne(schema.payrollRuns.status, "cancelled")).orderBy(desc(schema.payrollRuns.periodStart)).limit(6);
+      trend = runs.map((x) => ({ month: x.periodStart.slice(0, 7), gross: m(x.gross).toFixed(2), net: m(x.net).toFixed(2) })).reverse();
+      const r = runs[0];
       if (r) {
         const n = await tx.select({ id: schema.payslips.id }).from(schema.payslips).where(and(eq(schema.payslips.runId, r.id)));
         payroll = { id: r.id, month: r.periodStart.slice(0, 7), status: r.status, net: m(r.net).toFixed(2), employees: n.length };
@@ -42,6 +54,6 @@ export async function hrDashboard(ctx: OrgContext) {
       }
     }
     events.sort((a, b) => a.days - b.days);
-    return { attendance, payroll, events: events.slice(0, 8) };
+    return { attendance, payroll, trend, week, events: events.slice(0, 8) };
   });
 }

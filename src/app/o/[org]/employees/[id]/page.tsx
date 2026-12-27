@@ -6,7 +6,6 @@ import { can } from "@/modules/access/context";
 import { attachmentsFor } from "@/modules/attachments/service";
 import { EMPLOYEE_STATUS_LABEL, EMPLOYMENT_TYPE_LABEL, employeeFormOptions, getEmployee, supervisorInfo, LEAVE_STATUS_LABEL, OVERTIME_POLICY_LABEL, leaveBalances, listLeave, listLeaveTypes, todayIn } from "@/modules/hr/service";
 import { daysUntil, serviceMonths } from "@/modules/hr/days";
-import { Attachments } from "@/ui/Attachments";
 import { ActionButton } from "@/ui/ConfirmButton";
 import { Badge, Card, formatDate, Money, Notice, PageHeader, StatusBadge } from "@/ui/core";
 import { GenericForm } from "@/ui/GenericForm";
@@ -16,6 +15,8 @@ import { Receipt, FileText } from "lucide-react";
 import { adjustLeaveAction, allowanceAction, employeeBankAction, employeeStatusAction, revealEmployeeBankAction, saveEmployeeAction, stopAllowanceAction, deductionAction, stopDeductionAction, overtimeAction, supervisorAction } from "../actions";
 import { employeeFields } from "../fields";
 import { PhotoPicker } from "./PhotoPicker";
+import { EmployeeFile } from "./EmployeeFile";
+import { hasSettlementFor } from "@/modules/hr/settlement";
 import { ServiceRecord } from "./ServiceRecord";
 import { listPosts } from "@/modules/hr/council-letter";
 import { getLetterhead } from "@/modules/documents/letterhead";
@@ -52,6 +53,7 @@ export default async function EmployeePage({ params }: { params: Promise<{ org: 
     leaveBalances(ctx, e.id, year), listLeave(ctx, { scope: "all", employeeId: e.id }), attachmentsFor(ctx, "employee", e.id),
     manage ? employeeFormOptions(ctx, e.id) : Promise.resolve(null), can(ctx, "leave.manage") ? listLeaveTypes(ctx, true) : Promise.resolve([]), supervisorInfo(ctx, e.id),
   ]);
+  const hasSettlement = e.status === "terminated" && manage ? await hasSettlementFor(ctx, e.id) : false;
   const months = serviceMonths(e.joinDate, e.terminationDate ?? today);
   const row = (k: string, v: React.ReactNode) => <div key={k}><dt className="text-ink-3 text-[12px]">{k}</dt><dd className="mt-0.5">{v ?? "—"}</dd></div>;
   return (
@@ -84,6 +86,8 @@ export default async function EmployeePage({ params }: { params: Promise<{ org: 
               {row("Work permit", e.workPermitNo)}{row("Work permit expiry", <Expiry date={e.workPermitExpiry} today={today} tz={tz} />)}{row("Date of birth", e.dateOfBirth ? formatDate(e.dateOfBirth, tz) : null)}
             </dl>
           </Card>
+          <EmployeeFile slug={ctx.org.slug} employeeId={e.id} canEdit={manage} maldivian={e.nationality === "MV"} hasPhoto={!!e.photoFileId} hasSettlement={hasSettlement}
+            rows={files.map((f) => ({ id: f.a.id, fileId: f.a.fileId, kind: f.a.kind, label: f.a.label, name: f.name, size: f.size, by: f.by, at: f.a.createdAt.toISOString() }))} />
           <Card title={`Leave ${year}`} description="Working days, Sunday to Thursday, excluding public holidays." pad={false}
             actions={d.isMe ? <Link className="btn btn-sm btn-primary" href={`${base}/leave`}>Request leave</Link> : undefined}>
             <div className="overflow-x-auto"><table className="table"><thead><tr><th>Type</th><th className="text-right">Entitled</th><th className="text-right">Adjusted</th><th className="text-right">Taken</th><th className="text-right">Pending</th><th className="text-right">Left</th></tr></thead>
@@ -183,7 +187,6 @@ export default async function EmployeePage({ params }: { params: Promise<{ org: 
               <GenericForm idPrefix="term" cols={1} danger action={employeeStatusAction.bind(null, ctx.org.slug, e.id)} submit="Record leaving" fields={[{ name: "status", type: "hidden", value: "terminated" }, { name: "date", label: "Last working day", type: "date" }, { name: "reason", label: "Reason", placeholder: "e.g. Resigned, contract ended" }]} />
             </div> : <GenericForm idPrefix="rehire" cols={1} action={employeeStatusAction.bind(null, ctx.org.slug, e.id)} submit="Re-activate" fields={[{ name: "status", type: "hidden", value: "active" }]} />}
           </Card>}
-          <Attachments slug={ctx.org.slug} type="employee" subjectId={e.id} rows={files} canUpload={manage} title="Documents" kinds={[{ value: "contract", label: "Employment contract" }, { value: "id_card", label: "ID card" }, { value: "passport", label: "Passport" }, { value: "work_permit", label: "Work permit" }, { value: "certificate", label: "Certificate" }, { value: "other", label: "Other" }]} />
         </div>
       </div>
     </>

@@ -327,3 +327,8 @@ export async function settlementPdf(ctx: OrgContext, employeeId: string) {
   signatures(sheet, [{ title: "Employee signature", name: emp.fullName, date: "" }]);
   return { bytes: await sheet.doc.save(), filename: `final-settlement-${emp.employeeNo}.pdf` };
 }
+
+/** Whether the employee has a final settlement on record (not cancelled), for their file checklist. */
+export async function hasSettlementFor(ctx: OrgContext, employeeId: string) {
+  return withTenant(ctx.org.id, ctx.user.id, async (tx) => (await tx.select({ id: S.id }).from(S).where(and(eq(S.employeeId, employeeId), ne(S.status, "cancelled"))).limit(1)).length > 0);
+}

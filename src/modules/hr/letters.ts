@@ -15,9 +15,9 @@ import { EMPLOYMENT_TYPE_LABEL, employmentLetterFacts, todayIn } from "./service
 export const LETTER_PURPOSE_LABEL = { job: "Applying for a job (no salary shown)", bank: "Bank application (shows salary)" } as const;
 export type LetterPurpose = keyof typeof LETTER_PURPOSE_LABEL;
 
-const longDate = (d: string) => new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${d}T00:00:00Z`));
+export const longDate = (d: string) => new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${d}T00:00:00Z`));
 
-function paragraph(s: Sheet, text: string, size = 10.5, gap = 10) {
+export function paragraph(s: Sheet, text: string, size = 10.5, gap = 10) {
   const words = safe(text).split(/\s+/); let line = "";
   const width = s.W - 2 * s.M;
   for (const w of words) {

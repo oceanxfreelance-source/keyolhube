@@ -1242,3 +1242,40 @@ export const salaryAdvances = pgTable("salary_advances", {
   decisionNote: text("decision_note"),
   createdAt: ts("created_at").notNull().defaultNow(),
 });
+
+// ---------------------------------------------------------------- leaving (0030)
+export type ExitKind = "resignation" | "termination" | "contract_end" | "retirement";
+export type ExitStatus = "requested" | "in_progress" | "completed" | "withdrawn" | "declined";
+export type ExitInterview = { reason: string; liked: string | null; improve: string | null; recommend: "yes" | "maybe" | "no"; returnLater: "yes" | "maybe" | "no" };
+export const exits = pgTable("exits", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  orgId: uuid("org_id").notNull(),
+  employeeId: uuid("employee_id").notNull(),
+  kind: text("kind").$type<ExitKind>().notNull(),
+  status: text("status").$type<ExitStatus>().notNull().default("requested"),
+  proposedLastDay: date("proposed_last_day").notNull(),
+  lastWorkingDay: date("last_working_day"),
+  reason: text("reason").notNull(),
+  submittedBy: text("submitted_by").notNull(),
+  submittedAt: ts("submitted_at").notNull().defaultNow(),
+  decidedBy: text("decided_by"),
+  decidedAt: ts("decided_at"),
+  decisionNote: text("decision_note"),
+  interview: jsonb("interview").$type<ExitInterview>(),
+  interviewAt: ts("interview_at"),
+  completedBy: text("completed_by"),
+  completedAt: ts("completed_at"),
+});
+export const exitTasks = pgTable("exit_tasks", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  orgId: uuid("org_id").notNull(),
+  exitId: uuid("exit_id").notNull(),
+  area: text("area").$type<"handover" | "property" | "money" | "hr">().notNull(),
+  title: text("title").notNull(),
+  owner: text("owner").$type<"manager" | "hr" | "payroll">().notNull(),
+  sort: integer("sort").notNull().default(0),
+  doneBy: text("done_by"),
+  doneAt: ts("done_at"),
+  note: text("note"),
+  createdAt: ts("created_at").notNull().defaultNow(),
+});

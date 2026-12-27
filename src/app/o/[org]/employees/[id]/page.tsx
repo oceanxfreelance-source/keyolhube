@@ -17,6 +17,8 @@ import { employeeFields } from "../fields";
 import { PhotoPicker } from "./PhotoPicker";
 import { EmployeeFile } from "./EmployeeFile";
 import { hasSettlementFor } from "@/modules/hr/settlement";
+import { exitForEmployee, EXIT_STATUS_LABEL } from "@/modules/hr/exits";
+import { StartExitForm } from "../../leaving/LeavingForms";
 import { ServiceRecord } from "./ServiceRecord";
 import { listPosts } from "@/modules/hr/council-letter";
 import { getLetterhead } from "@/modules/documents/letterhead";
@@ -54,6 +56,7 @@ export default async function EmployeePage({ params }: { params: Promise<{ org: 
     manage ? employeeFormOptions(ctx, e.id) : Promise.resolve(null), can(ctx, "leave.manage") ? listLeaveTypes(ctx, true) : Promise.resolve([]), supervisorInfo(ctx, e.id),
   ]);
   const hasSettlement = e.status === "terminated" && manage ? await hasSettlementFor(ctx, e.id) : false;
+  const exit = manage || d.isMe ? await exitForEmployee(ctx, e.id) : null;
   const months = serviceMonths(e.joinDate, e.terminationDate ?? today);
   const row = (k: string, v: React.ReactNode) => <div key={k}><dt className="text-ink-3 text-[12px]">{k}</dt><dd className="mt-0.5">{v ?? "—"}</dd></div>;
   return (
@@ -180,6 +183,10 @@ export default async function EmployeePage({ params }: { params: Promise<{ org: 
             </div>
           </Card>
           <Card title="User account">{d.account ? <p className="text-[13px]">{d.account.name}<br /><span className="text-ink-3">{d.account.email}</span><br /><span className="text-[12px] text-ink-3">Can sign in, see this record and request leave.</span></p> : <p className="text-[13px] text-ink-3">Not linked. Invite them in Settings → Members, then link the account here to give them self-service.</p>}</Card>
+          {(manage || (d.isMe && exit)) && <Card title="Leaving" description={exit ? `${EXIT_STATUS_LABEL[exit.status]}. Clearance and the certificate are in the app.` : "Start a termination, end of contract or retirement, or a resignation given on paper. The clearance checklist runs in the app."}>
+            {exit ? <Link className="btn w-full justify-center" href={`${base}/leaving/${exit.id}`}>Open {exit.status === "completed" ? "leaving record" : "clearance"}</Link>
+              : e.status !== "terminated" && <details><summary className="btn w-full justify-center cursor-pointer list-none">Start leaving</summary><div className="mt-3"><StartExitForm slug={ctx.org.slug} employeeId={e.id} today={today} /></div></details>}
+          </Card>}
           {manage && <Card title="Employment status">
             {e.status !== "terminated" ? <div className="space-y-4">
               {e.status === "active" ? <GenericForm idPrefix="notice" cols={1} action={employeeStatusAction.bind(null, ctx.org.slug, e.id)} submit="Mark as serving notice" fields={[{ name: "status", type: "hidden", value: "on_notice" }]} />

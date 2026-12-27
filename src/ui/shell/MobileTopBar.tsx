@@ -5,13 +5,13 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { BarChart3, Bell, Building2, CalendarDays, Check, ChevronRight, CircleHelp, Clock, FileText, Files, HandCoins, Home, LayoutDashboard, LayoutGrid, LogOut, Menu, Moon, Network, ScrollText, Search, Settings, Sun, Users, Wallet, X, type LucideIcon } from "lucide-react";
+import { BarChart3, Bell, Building2, CalendarDays, Check, ChevronRight, CircleHelp, Clock, DoorOpen, FileText, Files, HandCoins, Home, LayoutDashboard, LayoutGrid, LogOut, Menu, Moon, Network, ScrollText, Search, Settings, Sun, Users, Wallet, X, type LucideIcon } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
 import { Avatar, cx } from "../core";
 
 type Item = { key: string; label: string; path: string };
 type Org = { slug: string; name: string; typeLabel: string };
-const ICON: Record<string, LucideIcon> = { myday: Home, overview: LayoutDashboard, attendance: Clock, leave: CalendarDays, letters: FileText, payroll: Wallet, payrequests: HandCoins, employees: Users, departments: Network, reports: BarChart3, documents: Files, audit: ScrollText, settings: Settings };
+const ICON: Record<string, LucideIcon> = { myday: Home, overview: LayoutDashboard, attendance: Clock, leave: CalendarDays, letters: FileText, payroll: Wallet, payrequests: HandCoins, leaving: DoorOpen, employees: Users, departments: Network, reports: BarChart3, documents: Files, audit: ScrollText, settings: Settings };
 const TITLE: Record<string, string> = { payroll: "Payroll", myday: "Home", overview: "Overview" };
 
 export function MobileTopBar({ base, items, me, unread, org, orgs, logoUrl, user, profileHref, platform, home }: {

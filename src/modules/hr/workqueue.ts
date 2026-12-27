@@ -1,13 +1,13 @@
 // HR work queue: everything waiting on the signed-in person, in one place on the overview, so HR work
 // is done in the system instead of on paper. Each queue shows only to people who can act on it.
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, lte, sql } from "drizzle-orm";
 import { schema, withTenant } from "@/db";
 import { can, type OrgContext } from "@/modules/access/context";
 import { hrAccess, mayDecide, todayIn } from "./service";
 import { LETTER_KIND_LABEL } from "./letter-requests";
 
 export type QueueItem = { id: string; name: string; what: string; at: Date | string; href: string };
-export type Queue = { key: "leave" | "letters" | "corrections" | "overtime" | "advances" | "payroll" | "settlements"; label: string; count: number; href: string; oldest: Date | null; items: QueueItem[] };
+export type Queue = { key: "leave" | "letters" | "corrections" | "overtime" | "advances" | "leaving" | "payroll" | "settlements"; label: string; count: number; href: string; oldest: Date | null; items: QueueItem[] };
 
 export async function hrWorkQueue(ctx: OrgContext): Promise<Queue[]> {
   if (!ctx.features.has("hr") || ctx.support) return [];
@@ -37,6 +37,28 @@ export async function hrWorkQueue(ctx: OrgContext): Promise<Queue[]> {
         .filter((r) => r.employeeId !== a.me?.id && (can(ctx, "attendance.manage") || a.reports.includes(r.employeeId)));
       out.push({ key: "corrections", label: "Time corrections", count: rows.length, href: `${base}/attendance?tab=corrections`, oldest: oldest(rows),
         items: rows.slice(0, 4).map((r) => ({ id: r.id, name: r.name, what: `Times for ${dm(r.date)}`, at: r.at, href: `${base}/attendance?tab=corrections` })) });
+    }
+    {
+      // Leaving: resignations for HR to accept, and clearance items waiting on this person.
+      const X = schema.exits, T = schema.exitTasks, hr = can(ctx, "hr.manage"), pay = can(ctx, "payroll.prepare") || can(ctx, "payroll.approve");
+      const items: QueueItem[] = [];
+      if (hr) for (const r of await tx.select({ id: X.id, name: E.fullName, last: X.proposedLastDay, at: X.submittedAt }).from(X).innerJoin(E, eq(E.id, X.employeeId)).where(eq(X.status, "requested")).orderBy(asc(X.submittedAt)))
+        items.push({ id: r.id, name: r.name, what: `Resigned: accept and agree the last day (${dm(r.last)})`, at: r.at, href: `${base}/leaving/${r.id}` });
+      if (hr || pay || a.reports.length) {
+        const open = await tx.select({ t: T, employeeId: X.employeeId, name: E.fullName, last: X.lastWorkingDay, at: X.decidedAt }).from(T).innerJoin(X, eq(X.id, T.exitId)).innerJoin(E, eq(E.id, X.employeeId))
+          .where(and(eq(X.status, "in_progress"), isNull(T.doneAt)));
+        const mine = open.filter((o) => o.employeeId !== a.me?.id && (hr || (o.t.owner === "manager" && a.reports.includes(o.employeeId)) || (o.t.owner === "payroll" && pay)));
+        const byExit = new Map<string, typeof mine>();
+        for (const o of mine) byExit.set(o.t.exitId, [...(byExit.get(o.t.exitId) ?? []), o]);
+        for (const [exitId, ts] of byExit) items.push({ id: exitId, name: ts[0]!.name, what: `Clearance: ${ts.length} item${ts.length === 1 ? "" : "s"} to tick, last day ${dm(ts[0]!.last ?? "")}`, at: ts[0]!.at ?? new Date(), href: `${base}/leaving/${exitId}` });
+      }
+      if (hr) {
+        const today = todayIn(ctx.org.timeZone);
+        const ready = await tx.select({ id: X.id, name: E.fullName, last: X.lastWorkingDay, at: X.decidedAt }).from(X).innerJoin(E, eq(E.id, X.employeeId))
+          .where(and(eq(X.status, "in_progress"), lte(X.lastWorkingDay, today), sql`not exists (select 1 from exit_tasks t where t.exit_id = ${X.id} and t.done_at is null)`));
+        for (const r of ready) items.push({ id: `${r.id}-ready`, name: r.name, what: `Cleared: complete the leaving (last day ${dm(r.last!)})`, at: r.at ?? new Date(), href: `${base}/leaving/${r.id}` });
+      }
+      if (hr || items.length) out.push({ key: "leaving", label: "Leaving", count: items.length, href: `${base}/leaving`, oldest: oldest(items), items: items.slice(0, 4) });
     }
     if (ctx.features.has("attendance") && (can(ctx, "attendance.manage") || a.reports.length)) {
       const O = schema.overtimeClaims;

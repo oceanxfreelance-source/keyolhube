@@ -5,14 +5,14 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useMemo, useState } from "react";
-import { CalendarDays, Check, CircleAlert, FileText, History, Loader2, Plane, X } from "lucide-react";
+import { CalendarDays, Check, ChevronLeft, ChevronRight, CircleAlert, FileText, History, Loader2, Lock, Minus, Plane, Plus, X } from "lucide-react";
 import { countLeaveDays } from "@/modules/hr/days";
 import { requestLeaveAction } from "@/app/o/[org]/leave/actions";
 import { requestAmendmentAction } from "@/app/o/[org]/attendance/actions";
 import type { ActionResult } from "../forms";
 import { cx } from "../core";
 
-type LeaveType = { id: string; name: string; document: boolean; remaining: number | null; pending: number; eligible: boolean; reason: string | null };
+type LeaveType = { id: string; name: string; document: boolean; remaining: number | null; pending: number; total: number; taken: number; eligible: boolean; reason: string | null };
 type Opts = { today: string; types: LeaveType[]; holidays: { date: string; name: string }[]; approver: string };
 const addDays = (d: string, n: number) => { const x = new Date(`${d}T00:00:00Z`); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
 const nice = (d: string) => new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${d}T00:00:00Z`));
@@ -53,74 +53,106 @@ const chip = (on: boolean) => cx("h-10 px-4 rounded-xl border text-[13.5px] font
 const label = "block text-[12.5px] font-semibold text-ink-2 mb-2";
 const input = "input h-12 text-[15px]";
 
+const TONES = ["#2f7bff", "#14b8a6", "#f59e0b", "#8b5cf6", "#ec4899", "#0ea5e9"];
+const initialsOf = (n: string) => n.split(/\s+/).filter((w) => !/^(leave|\(.*\))$/i.test(w)).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("") || "L";
+/** The last day of a leave that starts on `start` and lasts `n` working days. */
+const endAfter = (start: string, n: number, hol: Set<string>) => { let d = start, c = countLeaveDays(d, d, hol); for (let i = 0; c < Math.ceil(n) && i < 400; i++) { d = addDays(d, 1); c += countLeaveDays(d, d, hol); } return d; };
+
+function Ring({ left, total, tone }: { left: number | null; total: number; tone: string }) {
+  const r = 17, c = 2 * Math.PI * r, pct = left == null ? 1 : total > 0 ? Math.max(0, left) / total : 0;
+  return (
+    <svg viewBox="0 0 44 44" className="size-12 shrink-0" aria-hidden><circle cx="22" cy="22" r={r} fill="none" className="stroke-surface-2" strokeWidth="5" />
+      <circle cx="22" cy="22" r={r} fill="none" stroke={tone} strokeWidth="5" strokeLinecap="round" strokeDasharray={`${c * pct} ${c}`} transform="rotate(-90 22 22)" />
+      <text x="22" y="26" textAnchor="middle" fontSize="12" fontWeight="700" className="fill-ink">{left == null ? "∞" : left}</text></svg>);
+}
+
 function LeaveSheet({ slug, base, onClose }: { slug: string; base: string; onClose: () => void }) {
   const router = useRouter();
   const [opts, setOpts] = useState<Opts | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [type, setType] = useState<string>("");
-  const [from, setFrom] = useState(""); const [to, setTo] = useState("");
+  const [from, setFrom] = useState(""); const [n, setN] = useState(1);
   const [half, setHalf] = useState(false);
-  const [when, setWhen] = useState<"today" | "tomorrow" | "pick">("tomorrow");
   const [state, formAction, pending] = useActionState<ActionResult, FormData>(requestLeaveAction.bind(null, slug), null);
   useEffect(() => {
     fetch(`/api/orgs/${slug}/leave/quick`).then(async (r) => { const j = await r.json(); if (!r.ok) throw new Error(j.error ?? "Could not load your leave."); return j as Opts; })
-      .then((o) => { setOpts(o); const hol = new Set(o.holidays.map((h) => h.date)); const t = nextWorking(addDays(o.today, 1), hol); setFrom(t); setTo(t); setType(o.types.find((x) => x.eligible && x.remaining !== 0)?.id ?? ""); })
+      .then((o) => { setOpts(o); setFrom(nextWorking(addDays(o.today, 1), new Set(o.holidays.map((h) => h.date)))); })
       .catch((e: Error) => setErr(e.message));
   }, [slug]);
   useEffect(() => { if (state?.ok) router.refresh(); }, [state, router]);
   const hol = useMemo(() => new Set(opts?.holidays.map((h) => h.date) ?? []), [opts]);
-  const days = from && to ? countLeaveDays(from, to < from ? from : to, hol, half && from === to) : 0;
+  const start = from ? nextWorking(from, hol) : "";
+  const to = start ? endAfter(start, n, hol) : "";
+  const days = start ? countLeaveDays(start, to, hol, half && n === 1) : 0;
   const sel = opts?.types.find((t) => t.id === type);
-  const over = sel?.remaining != null && days > sel.remaining;
-  const holIn = opts?.holidays.filter((h) => from && h.date >= from && h.date <= (to < from ? from : to)) ?? [];
-  const pick = (w: typeof when) => { if (!opts) return; setWhen(w); if (w === "pick") return; const d = w === "today" ? opts.today : nextWorking(addDays(opts.today, 1), hol); setFrom(d); setTo(d); };
-  if (state?.ok) return <Done text={`Your request for ${days} day${days === 1 ? "" : "s"} of ${sel?.name.toLowerCase() ?? "leave"} went to ${opts?.approver ?? "your approver"}. You'll get a notification when it's decided.`} onClose={onClose} link={[`${base}/leave`, "See my requests"]} />;
+  const tone = TONES[Math.max(0, opts?.types.findIndex((t) => t.id === type) ?? 0) % TONES.length]!;
+  const max = sel?.remaining == null ? 60 : Math.max(1, Math.floor(sel.remaining));
+  const holIn = opts?.holidays.filter((h) => start && h.date >= start && h.date <= to) ?? [];
+  if (state?.ok) return <Done text={`Your request for ${days} day${days === 1 ? "" : "s"} of ${sel?.name.toLowerCase() ?? "leave"} went to ${opts?.approver ?? "your approver"}. You'll get a notification when it's decided.`} onClose={onClose} link={[`${base}/leave?tab=mine&status=pending`, "See my requests"]} />;
   if (err) return <p className="flex items-start gap-2 text-[14px] text-danger"><CircleAlert size={18} className="shrink-0 mt-0.5" />{err}</p>;
   if (!opts) return <div className="py-10 grid place-items-center text-ink-3"><Loader2 className="animate-spin" /></div>;
+
+  // Step 1: choose the type of leave.
+  if (!sel) return (
+    <div>
+      <div className="flex items-center gap-2.5 mb-3"><span aria-hidden className="h-4 w-[3px] rounded-full bg-accent" /><span className="flex-1 font-semibold text-[14.5px]">Choose the type of leave</span><span className="text-[12px] text-ink-3">{opts.types.length} types</span></div>
+      <ul className="space-y-2.5">{opts.types.map((t, i) => { const locked = !t.eligible || t.remaining === 0; const c = TONES[i % TONES.length]!; return (
+        <li key={t.id}><button type="button" disabled={locked} onClick={() => { setType(t.id); setN(1); setHalf(false); }}
+          className={cx("w-full text-left rounded-2xl border border-line p-3.5 transition-colors", locked ? "opacity-55 cursor-not-allowed bg-surface-2/50" : "hover:border-accent hover:bg-accent-soft/40 active:scale-[0.99]")}>
+          <div className="flex items-center gap-3">
+            <span className="size-10 rounded-xl grid place-items-center text-white text-[12.5px] font-bold shrink-0" style={{ background: c }}>{initialsOf(t.name)}</span>
+            <span className="flex-1 min-w-0"><span className="block font-semibold text-[14.5px] leading-tight">{t.name}</span>
+              <span className={cx("block text-[12px] mt-0.5", locked ? "text-danger" : "text-ink-3")}>{!t.eligible ? (t.reason ?? "Not available yet") : t.remaining === 0 ? "None left this year" : t.document ? "Certificate needed" : t.remaining == null ? "No limit" : `${t.remaining} day${t.remaining === 1 ? "" : "s"} left`}</span></span>
+            {locked ? <Lock size={18} className="text-ink-3" /> : <Ring left={t.remaining} total={t.total} tone={c} />}
+          </div>
+          {t.remaining != null && t.total > 0 && <div className="mt-3 grid grid-cols-4 rounded-xl bg-surface-2 py-2 text-center">
+            {([["Total", t.total], ["Used", t.taken], ["Waiting", t.pending], ["Left", t.remaining]] as const).map(([l, v]) => <span key={l}><span className={cx("block text-[14px] font-semibold num", l === "Left" && !locked && "text-accent")}>{v}</span><span className="block text-[10.5px] text-ink-3">{l}</span></span>)}
+          </div>}
+        </button></li>); })}</ul>
+    </div>
+  );
+
+  // Step 2: the days.
   return (
     <form action={formAction} className="space-y-5">
-      <input type="hidden" name="leaveTypeId" value={type} /><input type="hidden" name="startDate" value={from} /><input type="hidden" name="endDate" value={to < from ? from : to} />
-      {half && from === to && <input type="hidden" name="halfDay" value="on" />}
-      <div>
-        <span className={label}>Type of leave</span>
-        <div className="grid grid-cols-2 gap-2">{opts.types.map((t) => { const off = !t.eligible || t.remaining === 0, on = type === t.id; return (
-          <button key={t.id} type="button" disabled={off} onClick={() => setType(t.id)} aria-pressed={on}
-            className={cx("text-left rounded-2xl border p-3 transition-colors min-h-[72px]", on ? "border-accent bg-accent-soft ring-1 ring-accent" : "border-line hover:bg-surface-2", off && "opacity-45 cursor-not-allowed")}>
-            <span className="block text-[13.5px] font-semibold leading-tight">{t.name}</span>
-            <span className={cx("block text-[12px] mt-1", on ? "text-accent" : "text-ink-3")}>{!t.eligible ? (t.reason ?? "Not available yet") : t.remaining == null ? "No limit" : `${t.remaining} day${t.remaining === 1 ? "" : "s"} left`}</span>
-          </button>); })}</div>
-        {sel?.document && <p className="mt-2 flex items-center gap-1.5 text-[12.5px] text-warning"><FileText size={14} /> A certificate is needed for this leave. Give it to HR.</p>}
+      <input type="hidden" name="leaveTypeId" value={type} /><input type="hidden" name="startDate" value={start} /><input type="hidden" name="endDate" value={to} />
+      {half && n === 1 && <input type="hidden" name="halfDay" value="on" />}
+      <div className="rounded-2xl border border-line p-3.5 flex items-center gap-3">
+        <span className="size-10 rounded-xl grid place-items-center text-white text-[12.5px] font-bold shrink-0" style={{ background: tone }}>{initialsOf(sel.name)}</span>
+        <span className="flex-1 min-w-0"><span className="block font-semibold text-[14.5px] leading-tight truncate">{sel.name}</span><span className="block text-[12px] text-ink-3">{sel.remaining == null ? "No limit" : `${sel.remaining} day${sel.remaining === 1 ? "" : "s"} left`}</span></span>
+        <button type="button" onClick={() => setType("")} className="h-9 px-3 rounded-xl bg-surface-2 text-[13px] font-medium inline-flex items-center gap-1"><ChevronLeft size={15} />Change</button>
       </div>
+      {sel.document && <p className="-mt-2 flex items-center gap-1.5 text-[12.5px] text-warning"><FileText size={14} /> A certificate is needed for this leave. Give it to HR.</p>}
       <div>
-        <span className={label}>When</span>
+        <span className={label}>Starting</span>
         <div className="flex gap-2 overflow-x-auto -mx-1 px-1 pb-1">
-          <button type="button" className={chip(when === "today")} onClick={() => pick("today")}>Today</button>
-          <button type="button" className={chip(when === "tomorrow")} onClick={() => pick("tomorrow")}>Next working day</button>
-          <button type="button" className={chip(when === "pick")} onClick={() => pick("pick")}><CalendarDays size={15} className="inline -mt-0.5 mr-1" />Choose dates</button>
+          <button type="button" className={chip(start === nextWorking(opts.today, hol))} onClick={() => setFrom(opts.today)}>Today</button>
+          <button type="button" className={chip(start === nextWorking(addDays(opts.today, 1), hol) && start !== nextWorking(opts.today, hol))} onClick={() => setFrom(addDays(opts.today, 1))}>Next working day</button>
+          <label className="relative"><span className="sr-only">Another date</span><input type="date" min={opts.today} value={from} onChange={(e) => e.target.value && setFrom(e.target.value)} className="input h-10 w-[152px] text-[13.5px]" /></label>
         </div>
-        {when === "pick" ? (
-          <div className="grid grid-cols-2 gap-2.5 mt-3">
-            <label><span className="block text-[12px] text-ink-3 mb-1">First day</span><input type="date" className={input} value={from} onChange={(e) => { setFrom(e.target.value); if (!to || to < e.target.value) setTo(e.target.value); }} required /></label>
-            <label><span className="block text-[12px] text-ink-3 mb-1">Last day</span><input type="date" className={input} value={to} min={from} onChange={(e) => setTo(e.target.value)} required /></label>
-          </div>
-        ) : <p className="mt-2.5 text-[14px] font-medium">{nice(from)}</p>}
-        {from === (to < from ? from : to) && days > 0 && (
-          <div className="mt-3 grid grid-cols-2 gap-2 p-1 rounded-xl bg-surface-2" role="radiogroup" aria-label="Length">
-            {[[false, "Full day"], [true, "Half day"]].map(([v, l]) => <button key={String(v)} type="button" role="radio" aria-checked={half === v} onClick={() => setHalf(v as boolean)} className={cx("h-10 rounded-lg text-[13.5px] font-medium", half === v ? "bg-surface shadow-sm text-ink" : "text-ink-2")}>{l as string}</button>)}
-          </div>
-        )}
+        {from && start !== from && <p className="mt-1.5 text-[12px] text-ink-3">{nice(from)} isn&apos;t a working day, so it starts {nice(start)}.</p>}
       </div>
-      <div className={cx("rounded-2xl px-4 py-3 flex items-center gap-3", days === 0 || over ? "bg-danger-soft text-danger" : "bg-surface-2")}>
-        <span className="text-[26px] font-semibold num leading-none">{days}</span>
-        <span className="text-[13px] leading-snug">{days === 0 ? "No working days in those dates (weekends and public holidays don't count)." : `working day${days === 1 ? "" : "s"}${over ? `, more than the ${sel!.remaining} you have left` : sel?.remaining != null ? `. ${sel.remaining - days} left after this` : ""}`}
-          {holIn.length > 0 && days > 0 && <span className="block text-[12px] text-ink-3">{holIn.map((h) => h.name).join(", ")} not counted</span>}</span>
+      <div>
+        <span className={label}>How many working days</span>
+        <div className="flex items-center gap-3">
+          <button type="button" aria-label="One day less" disabled={n <= 1} onClick={() => setN((v) => Math.max(1, v - 1))} className="size-12 rounded-xl border border-line grid place-items-center disabled:opacity-40 active:scale-95"><Minus size={18} /></button>
+          <div className="flex-1 h-12 rounded-xl bg-surface-2 grid place-items-center"><span className="text-[22px] font-semibold num leading-none">{half && n === 1 ? "½" : n}</span></div>
+          <button type="button" aria-label="One day more" disabled={n >= max} onClick={() => { setN((v) => Math.min(max, v + 1)); setHalf(false); }} className="size-12 rounded-xl border border-line grid place-items-center disabled:opacity-40 active:scale-95"><Plus size={18} /></button>
+        </div>
+        {n === 1 && <div className="mt-2.5 grid grid-cols-2 gap-2 p-1 rounded-xl bg-surface-2" role="radiogroup" aria-label="Length">
+          {[[false, "Full day"], [true, "Half day"]].map(([v, l]) => <button key={String(v)} type="button" role="radio" aria-checked={half === v} onClick={() => setHalf(v as boolean)} className={cx("h-10 rounded-lg text-[13.5px] font-medium", half === v ? "bg-surface shadow-sm text-ink" : "text-ink-2")}>{l as string}</button>)}
+        </div>}
+      </div>
+      <div className="rounded-2xl bg-surface-2 px-4 py-3">
+        <div className="flex items-center gap-2 text-[14px] font-medium"><CalendarDays size={16} className="text-accent" />{nice(start)}{to !== start && <><ChevronRight size={14} className="text-ink-3" />{nice(to)}</>}</div>
+        <p className="text-[12.5px] text-ink-3 mt-1">{days} working day{days === 1 ? "" : "s"}{sel.remaining != null ? ` · ${sel.remaining - days} left after this` : ""}{holIn.length > 0 ? ` · ${holIn.map((h) => h.name).join(", ")} not counted` : ""}. Weekends aren&apos;t counted.</p>
       </div>
       <label className="block"><span className={label}>Note for your approver <span className="font-normal text-ink-3">(optional)</span></span>
         <textarea name="reason" rows={2} className="input py-2.5 text-[15px]" placeholder="e.g. Family wedding in Addu" maxLength={1000} /></label>
       {state && !state.ok && <p className="flex items-start gap-2 text-[13.5px] text-danger"><CircleAlert size={16} className="shrink-0 mt-0.5" />{state.message}</p>}
       <div className="sticky bottom-0 -mx-5 -mb-5 px-5 pt-3 pb-4 bg-surface border-t border-line">
-        <button type="submit" disabled={pending || !type || days === 0 || over} className="btn btn-primary w-full h-12 justify-center text-[15px] disabled:opacity-50">
-          {pending ? <Loader2 size={18} className="animate-spin" /> : <Plane size={17} />} Send request{days > 0 ? ` · ${days} day${days === 1 ? "" : "s"}` : ""}
+        <button type="submit" disabled={pending || days === 0} className="btn btn-primary w-full h-12 justify-center text-[15px] disabled:opacity-50">
+          {pending ? <Loader2 size={18} className="animate-spin" /> : <Plane size={17} />} Send request · {days} day{days === 1 ? "" : "s"}
         </button>
         <p className="text-center text-[12px] text-ink-3 mt-2">Goes to {opts.approver} for approval</p>
       </div>

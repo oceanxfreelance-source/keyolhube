@@ -15,7 +15,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ org: st
     const bal = new Map(opts.balances.map((b) => [b.typeId, b]));
     const types = opts.types.filter((t) => !t.gender || !opts.me!.gender || t.gender === opts.me!.gender).map((t) => {
       const b = bal.get(t.id);
-      return { id: t.id, name: t.name, document: t.requiresDocument, remaining: b?.remaining ?? null, pending: b?.pending ?? 0, eligible: b ? b.eligible : true, reason: b?.reason ?? null };
+      return { id: t.id, name: t.name, document: t.requiresDocument, remaining: b?.remaining ?? null, pending: b?.pending ?? 0, total: b ? b.entitled + b.adjusted : 0, taken: b?.taken ?? 0, eligible: b ? b.eligible : true, reason: b?.reason ?? null };
     });
     return NextResponse.json({
       today, types, holidays: [...h1, ...h2].map((h) => ({ date: h.holidayDate, name: h.name })),

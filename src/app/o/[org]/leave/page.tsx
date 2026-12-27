@@ -1,11 +1,11 @@
 import Link from "next/link";
-import { CalendarDays, ChevronLeft, ChevronRight, FileSpreadsheet, Plane } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, FileSpreadsheet, Plus } from "lucide-react";
 import { orgPage } from "@/lib/page";
 import { can } from "@/modules/access/context";
 import { supervisorInfo, LEAVE_STATUS_LABEL, leaveBalanceReport, leaveCalendar, leaveFormOptions, listLeave, todayIn, type LeaveRow } from "@/modules/hr/service";
 import { WEEKEND } from "@/modules/hr/days";
 import { ActionButton } from "@/ui/ConfirmButton";
-import { Card, cx, EmptyState, formatDate, Notice, PageHeader, StatusBadge } from "@/ui/core";
+import { Card, cx, EmptyState, formatDate, Notice, PageHeader, SectionHead, StatusBadge } from "@/ui/core";
 import { GenericForm } from "@/ui/GenericForm";
 import { QuickButton } from "@/ui/shell/QuickSheets";
 import { cancelLeaveAction, decideLeaveAction, requestLeaveAction } from "./actions";
@@ -122,23 +122,57 @@ export default async function Leave({ params, searchParams }: { params: Promise<
 
   async function MyLeave() {
     const [mine, sv] = await Promise.all([listLeave(ctx, { scope: "mine", year }), supervisorInfo(ctx, opts.me!.id)]);
+    const counts = { pending: mine.filter((l) => l.status === "pending").length, approved: mine.filter((l) => l.status === "approved").length, rejected: mine.filter((l) => l.status === "rejected").length, all: mine.length };
+    const filter = (["pending", "approved", "rejected", "all"] as const).find((k) => k === sp.status) ?? (counts.pending ? "pending" : "all");
+    const rows = filter === "all" ? mine : mine.filter((l) => l.status === filter);
+    const bals = opts.balances.filter((b) => b.remaining != null || b.taken > 0 || b.pending > 0);
+    const TONE = ["bg-[#2f7bff]", "bg-[#14b8a6]", "bg-[#f59e0b]", "bg-[#8b5cf6]", "bg-[#ec4899]", "bg-[#0ea5e9]"];
+    const initials = (n: string) => n.split(/\s+/).filter((w) => !/^(leave|\(.*\))$/i.test(w)).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("");
     return (
-      <div className="grid lg:grid-cols-3 gap-6 items-start">
-        <div className="lg:col-span-2 space-y-6">
-          <div className="grid sm:grid-cols-3 gap-4">
-            {opts.balances.filter((b) => b.remaining != null || b.taken > 0).slice(0, 6).map((b) => (
-              <div key={b.typeId} className="card p-4"><div className="text-[12.5px] text-ink-2">{b.name}</div>
-                <div className="mt-1.5 text-[24px] font-semibold tracking-tight num">{b.remaining ?? "—"}<span className="text-[13px] text-ink-3 font-normal"> {b.remaining == null ? "" : `of ${b.entitled + b.adjusted} left`}</span></div>
-                <div className="text-[11.5px] text-ink-3 mt-1">{b.eligible ? `${b.taken} taken${b.pending ? ` · ${b.pending} pending` : ""}` : b.reason}</div></div>
-            ))}
+      <div className="grid lg:grid-cols-[minmax(0,380px)_1fr] gap-5 items-start">
+        <section className="rounded-3xl text-white p-5 bg-gradient-to-br from-[#0a2746] via-[#14457f] to-[#0f766e] relative overflow-hidden lg:sticky lg:top-6">
+          <div aria-hidden className="absolute -right-12 -top-12 size-44 rounded-full bg-white/8" />
+          <div className="relative flex items-center gap-3">
+            <span className="size-11 rounded-xl bg-white/12 grid place-items-center"><CalendarDays size={20} /></span>
+            <div className="flex-1"><div className="font-semibold text-[16px]">Leave balance</div><div className="text-[12px] text-white/65">January to December {year}</div></div>
           </div>
-          <Card title={`My requests ${year}`} pad={false}><LeaveTable rows={mine} slug={ctx.org.slug} base={base} tz={tz} showEmployee={false} /></Card>
-        </div>
-        <section className="card p-5 max-lg:order-first lg:sticky lg:top-6">
-          <span className="size-11 rounded-2xl bg-[#efeaff] text-[#5b3fd6] grid place-items-center"><Plane size={20} /></span>
-          <h2 className="mt-3 font-semibold text-[16px]">Need time off?</h2>
-          <p className="mt-1 text-[13px] text-ink-2">Pick the type and the days. It goes to {sv.approver.kind === "supervisor" ? `${sv.approver.name}, your supervisor,` : "HR"} for approval. Weekends and public holidays aren&apos;t counted.</p>
-          {ctx.support ? <div className="mt-4"><Notice>Support access is read-only.</Notice></div> : <QuickButton sheet="leave" className="btn btn-primary w-full h-12 justify-center text-[15px] mt-4"><Plane size={17} /> Request leave</QuickButton>}
+          <ul className="relative mt-4 rounded-2xl bg-white/10 p-4 space-y-3.5">{bals.map((b, i) => { const total = b.entitled + b.adjusted, left = b.remaining; return (
+            <li key={b.typeId}>
+              <div className="flex items-baseline justify-between gap-3 text-[12.5px]"><span className="truncate">{b.name}</span>
+                <span className="num shrink-0"><b className="text-[14px]">{left ?? "∞"}</b><span className="text-white/60">{left == null ? " no limit" : ` / ${total} left`}</span></span></div>
+              {left != null && total > 0 && <div className="mt-1.5 flex h-2 rounded-full overflow-hidden bg-white/15" title={`${b.taken} used, ${b.pending} waiting, ${left} left`}>
+                <div className="bg-white/45" style={{ width: `${(b.taken / total) * 100}%` }} /><div className="bg-[#fbbf24]" style={{ width: `${(b.pending / total) * 100}%` }} /><div className={TONE[i % TONE.length]} style={{ width: `${(Math.max(0, left) / total) * 100}%` }} /></div>}
+            </li>); })}</ul>
+          <div className="relative mt-2.5 flex gap-3 text-[11px] text-white/65"><span className="flex items-center gap-1"><span className="size-2 rounded-full bg-white/45" />Used</span><span className="flex items-center gap-1"><span className="size-2 rounded-full bg-[#fbbf24]" />Waiting</span><span className="flex items-center gap-1"><span className="size-2 rounded-full bg-[#2f7bff]" />Left</span></div>
+          {ctx.support ? <div className="relative mt-4"><Notice>Support access is read-only.</Notice></div> : <QuickButton sheet="leave" className="relative mt-4 w-full h-12 rounded-xl bg-white text-[#0a2746] font-semibold text-[15px] inline-flex items-center justify-center gap-2 hover:bg-white/90"><Plus size={18} /> Request leave</QuickButton>}
+          <p className="relative mt-2 text-center text-[11.5px] text-white/60">Approved by {sv.approver.kind === "supervisor" ? `${sv.approver.name}, your supervisor` : "HR"}</p>
+        </section>
+        <section>
+          <div className="flex gap-2 overflow-x-auto pb-1 mb-3" role="tablist" aria-label="Filter requests">
+            {([["pending", "Waiting"], ["approved", "Approved"], ["rejected", "Rejected"], ["all", "All"]] as const).map(([k, l]) => (
+              <Link key={k} role="tab" aria-selected={filter === k} href={`${base}/leave?tab=mine&status=${k}`} scroll={false}
+                className={cx("h-9 px-4 rounded-full text-[13px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap border", filter === k ? (k === "pending" ? "bg-warning text-white border-warning" : "bg-accent text-white border-accent") : "bg-surface border-line text-ink-2 hover:text-ink")}>
+                {l}<span className={cx("num text-[11.5px] rounded-full px-1.5", filter === k ? "bg-white/25" : "bg-surface-2")}>{counts[k]}</span></Link>))}
+          </div>
+          <SectionHead title={filter === "pending" ? "Waiting for approval" : filter === "approved" ? "Approved leave" : filter === "rejected" ? "Rejected requests" : `All requests ${year}`} count={rows.length} />
+          {rows.length === 0 ? <div className="card py-10 px-6 text-center">
+            <span className="mx-auto size-14 rounded-full bg-surface-2 text-ink-3 grid place-items-center"><CalendarDays size={22} /></span>
+            <p className="mt-3 text-[14px] font-medium">{filter === "pending" ? "Nothing waiting" : "No requests here"}</p>
+            <p className="text-[12.5px] text-ink-3 mt-0.5">{filter === "pending" ? "Requests you send show here until they're decided." : "Try another filter."}</p></div> : (
+          <ul className="space-y-2.5">{rows.map((l) => { const ti = Math.max(0, opts.types.findIndex((t) => t.name === l.type)); const d = Number(l.days); return (
+            <li key={l.id} className="card p-4">
+              <div className="flex items-start gap-3">
+                <span className={cx("size-11 rounded-xl grid place-items-center text-white text-[13px] font-bold shrink-0", TONE[ti % TONE.length])}>{initials(l.type) || "L"}</span>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-start justify-between gap-2"><span className="font-semibold text-[14.5px] leading-tight">{l.type}</span><StatusBadge status={leaveTone(l.status)} label={l.status === "pending" ? "Waiting" : LEAVE_STATUS_LABEL[l.status]} /></div>
+                  <div className="text-[13px] text-ink-2 mt-1">{formatDate(l.startDate, tz)}{l.endDate !== l.startDate && <> to {formatDate(l.endDate, tz)}</>} · <b className="num">{d}</b> day{d === 1 ? "" : "s"}</div>
+                  {l.reason && <p className="text-[12.5px] text-ink-3 mt-1 line-clamp-2">“{l.reason}”</p>}
+                  {(l.waitingFor || l.decidedBy) && <p className="text-[11.5px] text-ink-3 mt-1">{l.waitingFor ? `Waiting for ${l.waitingFor}` : `${LEAVE_STATUS_LABEL[l.status]} by ${l.decidedBy}`}</p>}
+                  {l.decisionNote && l.status === "rejected" && <p className="text-[12px] text-danger mt-1">{l.decisionNote}</p>}
+                  {l.canCancel && !ctx.support && <div className="mt-2.5"><ActionButton label="Cancel request" confirm="Cancel this leave?" action={cancelLeaveAction.bind(null, ctx.org.slug, l.id)} /></div>}
+                </div>
+              </div>
+            </li>); })}</ul>)}
         </section>
       </div>
     );

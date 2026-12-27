@@ -1082,6 +1082,7 @@ export const employeeDeductions = pgTable("employee_deductions", {
   amount: num("amount", 18, 2).notNull(),
   startMonth: date("start_month").notNull(),
   endMonth: date("end_month"),
+  advanceId: uuid("advance_id"),
   active: boolean("active").notNull().default(true),
   createdBy: text("created_by").notNull(),
   createdAt: ts("created_at").notNull().defaultNow(),
@@ -1206,5 +1207,38 @@ export const letterRequests = pgTable("letter_requests", {
   decidedBy: text("decided_by"),
   decidedAt: ts("decided_at"),
   declineReason: text("decline_reason"),
+  createdAt: ts("created_at").notNull().defaultNow(),
+});
+
+// ---------------------------------------------------------------- overtime claims, salary advances (0029)
+export type PayRequestStatus = "pending" | "approved" | "rejected" | "cancelled";
+export const overtimeClaims = pgTable("overtime_claims", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  orgId: uuid("org_id").notNull(),
+  employeeId: uuid("employee_id").notNull(),
+  workDate: date("work_date").notNull(),
+  hours: num("hours", 4, 2).notNull(),
+  reason: text("reason").notNull(),
+  status: text("status").$type<PayRequestStatus>().notNull().default("pending"),
+  approvedHours: num("approved_hours", 4, 2),
+  requestedBy: text("requested_by").notNull(),
+  decidedBy: text("decided_by"),
+  decidedAt: ts("decided_at"),
+  decisionNote: text("decision_note"),
+  createdAt: ts("created_at").notNull().defaultNow(),
+});
+export const salaryAdvances = pgTable("salary_advances", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  orgId: uuid("org_id").notNull(),
+  employeeId: uuid("employee_id").notNull(),
+  amount: num("amount", 18, 2).notNull(),
+  months: integer("months").notNull(),
+  reason: text("reason").notNull(),
+  status: text("status").$type<PayRequestStatus>().notNull().default("pending"),
+  firstMonth: date("first_month"),
+  requestedBy: text("requested_by").notNull(),
+  decidedBy: text("decided_by"),
+  decidedAt: ts("decided_at"),
+  decisionNote: text("decision_note"),
   createdAt: ts("created_at").notNull().defaultNow(),
 });

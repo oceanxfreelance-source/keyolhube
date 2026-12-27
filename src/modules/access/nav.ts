@@ -11,6 +11,7 @@ export const NAV: NavItem[] = [
   { key: "letters", label: "Letters", path: "/letters", icon: "FileText", features: ["hr"], built: true },
   { key: "attendance", label: "Attendance", path: "/attendance", icon: "Clock", features: ["attendance"], built: true },
   { key: "payroll", label: "Payroll & Payslips", path: "/payroll", icon: "Wallet", features: ["payroll"], built: true },
+  { key: "payrequests", label: "Pay requests", path: "/pay-requests", icon: "HandCoins", features: ["attendance", "payroll"], built: true },
   { key: "departments", label: "Departments", path: "/departments", icon: "Network", features: ["departments"], built: true },
   { key: "reports", label: "Reports", path: "/reports", icon: "BarChart3", features: ["reports"], permissions: ["reports.view"], built: true },
   { key: "documents", label: "Policies & Documents", path: "/documents", icon: "Files", features: ["documents"], built: true },

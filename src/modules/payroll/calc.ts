@@ -130,3 +130,11 @@ export function paidDaysInMonth(month: string, joinDate: string, leftOn: string 
   if (to < from) return 0;
   return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 864e5) + 1;
 }
+
+/** Split an advance into monthly repayments; the last one takes the remainder so the total is exact. */
+export function instalments(amount: string, months: number) {
+  const each = m(amount).div(months).round(2, 0);
+  const last = m(amount).minus(each.times(months - 1));
+  return { each: each.toFixed(2), last: last.toFixed(2) };
+}
+

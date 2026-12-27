@@ -7,7 +7,7 @@ import { hrAccess, mayDecide, todayIn } from "./service";
 import { LETTER_KIND_LABEL } from "./letter-requests";
 
 export type QueueItem = { id: string; name: string; what: string; at: Date | string; href: string };
-export type Queue = { key: "leave" | "letters" | "corrections" | "payroll" | "settlements"; label: string; count: number; href: string; oldest: Date | null; items: QueueItem[] };
+export type Queue = { key: "leave" | "letters" | "corrections" | "overtime" | "advances" | "payroll" | "settlements"; label: string; count: number; href: string; oldest: Date | null; items: QueueItem[] };
 
 export async function hrWorkQueue(ctx: OrgContext): Promise<Queue[]> {
   if (!ctx.features.has("hr") || ctx.support) return [];
@@ -37,6 +37,20 @@ export async function hrWorkQueue(ctx: OrgContext): Promise<Queue[]> {
         .filter((r) => r.employeeId !== a.me?.id && (can(ctx, "attendance.manage") || a.reports.includes(r.employeeId)));
       out.push({ key: "corrections", label: "Time corrections", count: rows.length, href: `${base}/attendance?tab=corrections`, oldest: oldest(rows),
         items: rows.slice(0, 4).map((r) => ({ id: r.id, name: r.name, what: `Times for ${dm(r.date)}`, at: r.at, href: `${base}/attendance?tab=corrections` })) });
+    }
+    if (ctx.features.has("attendance") && (can(ctx, "attendance.manage") || a.reports.length)) {
+      const O = schema.overtimeClaims;
+      const rows = (await tx.select({ id: O.id, employeeId: O.employeeId, name: E.fullName, date: O.workDate, hours: O.hours, at: O.createdAt }).from(O).innerJoin(E, eq(E.id, O.employeeId)).where(eq(O.status, "pending")).orderBy(asc(O.createdAt)))
+        .filter((r) => r.employeeId !== a.me?.id && (can(ctx, "attendance.manage") || a.reports.includes(r.employeeId)));
+      out.push({ key: "overtime", label: "Overtime claims", count: rows.length, href: `${base}/pay-requests?tab=approve`, oldest: oldest(rows),
+        items: rows.slice(0, 4).map((r) => ({ id: r.id, name: r.name, what: `${Number(r.hours)}h overtime on ${dm(r.date)}`, at: r.at, href: `${base}/pay-requests?tab=approve` })) });
+    }
+    if (ctx.features.has("payroll") && (can(ctx, "payroll.prepare") || can(ctx, "payroll.approve"))) {
+      const V = schema.salaryAdvances;
+      const adv = (await tx.select({ id: V.id, employeeId: V.employeeId, name: E.fullName, amount: V.amount, at: V.createdAt }).from(V).innerJoin(E, eq(E.id, V.employeeId)).where(eq(V.status, "pending")).orderBy(asc(V.createdAt)))
+        .filter((r) => r.employeeId !== a.me?.id);
+      out.push({ key: "advances", label: "Salary advances", count: adv.length, href: `${base}/pay-requests?tab=approve`, oldest: oldest(adv),
+        items: adv.slice(0, 4).map((r) => ({ id: r.id, name: r.name, what: `Advance of ${ctx.org.baseCurrency} ${Number(r.amount).toLocaleString("en-US")}`, at: r.at, href: `${base}/pay-requests?tab=approve` })) });
     }
     if (ctx.features.has("payroll") && (can(ctx, "payroll.prepare") || can(ctx, "payroll.approve"))) {
       const P = schema.payrollRuns, month = todayIn(ctx.org.timeZone).slice(0, 7);

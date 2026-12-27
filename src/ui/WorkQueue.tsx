@@ -1,13 +1,15 @@
 // The HR work queue on the overview: every kind of item waiting on this person, with counts, how long
 // the oldest has waited, and the latest items one click away. Includes documents that need renewing.
 import Link from "next/link";
-import { ArrowRight, CheckCheck, CheckSquare, FileSignature, FileWarning, History, Receipt, Wallet, type LucideIcon } from "lucide-react";
+import { ArrowRight, CheckCheck, Clock3, HandCoins, CheckSquare, FileSignature, FileWarning, History, Receipt, Wallet, type LucideIcon } from "lucide-react";
 import type { Queue, QueueItem } from "@/modules/hr/workqueue";
 import { Avatar, cx } from "./core";
 
 const META: Record<Queue["key"] | "documents", { icon: LucideIcon; tone: string; bar: string }> = {
   leave: { icon: CheckSquare, tone: "bg-[#efeaff] text-[#5b3fd6]", bar: "#7c5cf0" },
   letters: { icon: FileSignature, tone: "bg-accent-soft text-accent", bar: "#2563eb" },
+  overtime: { icon: Clock3, tone: "bg-[#fff1e6] text-[#c2410c]", bar: "#f97316" },
+  advances: { icon: HandCoins, tone: "bg-[#ecfdf3] text-[#047857]", bar: "#059669" },
   corrections: { icon: History, tone: "bg-warning-soft text-warning", bar: "#f59e0b" },
   payroll: { icon: Wallet, tone: "bg-success-soft text-success", bar: "#10b981" },
   settlements: { icon: Receipt, tone: "bg-[#e6f6f3] text-[#0f766e]", bar: "#14b8a6" },

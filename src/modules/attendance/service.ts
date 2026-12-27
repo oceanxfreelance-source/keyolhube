@@ -32,7 +32,7 @@ function nowIn(timeZone: string) {
   const p = new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date());
   return p.slice(0, 5);
 }
-const mayRecord = (ctx: OrgContext, a: Access, employeeId: string) => !ctx.support && (can(ctx, "attendance.manage") || a.reports.includes(employeeId));
+export const mayRecord = (ctx: OrgContext, a: Access, employeeId: string) => !ctx.support && (can(ctx, "attendance.manage") || a.reports.includes(employeeId));
 
 // ---------------------------------------------------------------- check-in rules
 export const CHECKIN_METHOD_LABEL = { wifi_or_qr: "Office Wi-Fi or office QR code", wifi: "Office Wi-Fi only", qr: "Office QR code only (works on mobile data)" } as const;
@@ -151,7 +151,7 @@ export async function officeQrCode(ctx: OrgContext, kind: "rotating" | "printed"
 export function hoursRules(s: Settings): HoursRules {
   return { workStart: String(s.workStart).slice(0, 5), workEnd: String(s.workEnd).slice(0, 5), lateAfterMinutes: s.lateAfterMinutes, overtimeAfterHours: String(s.overtimeAfterHours), overtimeMinMinutes: s.overtimeMinMinutes, overtimeRoundMinutes: s.overtimeRoundMinutes };
 }
-async function isHoliday(tx: Tx, date: string) {
+export async function isHoliday(tx: Tx, date: string) {
   return (await tx.select({ id: schema.publicHolidays.id }).from(schema.publicHolidays).where(eq(schema.publicHolidays.holidayDate, date))).length > 0;
 }
 /** Overtime to store after a check-out or correction, unless HR entered overtime by hand. */
@@ -331,7 +331,7 @@ export async function attendanceTotalsTx(tx: Tx, period: string | { start: strin
 // ---------------------------------------------------------------- time amendments
 const AM = schema.attendanceAmendments;
 export const AMENDMENT_STATUS_LABEL = { pending: "Waiting for approval", approved: "Approved", rejected: "Rejected", cancelled: "Cancelled" } as const;
-async function monthLocked(tx: Tx, date: string) {
+export async function monthLocked(tx: Tx, date: string) {
   const [locked] = await tx.select({ id: schema.payrollRuns.id }).from(schema.payrollRuns)
     .where(and(lte(schema.payrollRuns.periodFrom, date), gte(schema.payrollRuns.periodTo, date), inArray(schema.payrollRuns.status, ["approved", "paid"])));
   return !!locked;

@@ -9,6 +9,7 @@ export const NAV: NavItem[] = [
   { key: "employees", label: "Employees", path: "/employees", icon: "Users", features: ["hr"], built: true },
   { key: "leave", label: "Leave", path: "/leave", icon: "CalendarDays", features: ["hr"], built: true },
   { key: "letters", label: "Letters", path: "/letters", icon: "FileText", features: ["hr"], built: true },
+  { key: "files", label: "Personal files", path: "/files", icon: "FolderOpen", features: ["hr"], permissions: ["hr.manage", "hr.view"], built: true },
   { key: "leaving", label: "Leaving", path: "/leaving", icon: "DoorOpen", features: ["hr"], built: true },
   { key: "attendance", label: "Attendance", path: "/attendance", icon: "Clock", features: ["attendance"], built: true },
   { key: "payroll", label: "Payroll & Payslips", path: "/payroll", icon: "Wallet", features: ["payroll"], built: true },

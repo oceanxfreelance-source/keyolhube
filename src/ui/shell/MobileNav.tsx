@@ -4,11 +4,11 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { BarChart3, CalendarDays, CalendarRange, Clock, DoorOpen, FileText, Files, HandCoins, History, Home, LayoutDashboard, LayoutGrid, Network, Plane, QrCode, ScrollText, Settings, UserRound, Users, Wallet, X, Zap, type LucideIcon } from "lucide-react";
+import { BarChart3, CalendarDays, CalendarRange, Clock, DoorOpen, FolderOpen, FileText, Files, HandCoins, History, Home, LayoutDashboard, LayoutGrid, Network, Plane, QrCode, ScrollText, Settings, UserRound, Users, Wallet, X, Zap, type LucideIcon } from "lucide-react";
 import { cx } from "../core";
 
 type Item = { key: string; label: string; path: string };
-const ICON: Record<string, LucideIcon> = { myday: Home, company: LayoutDashboard, overview: Home, attendance: Clock, leave: CalendarDays, letters: FileText, payroll: Wallet, payrequests: HandCoins, leaving: DoorOpen, employees: Users, departments: Network, reports: BarChart3, documents: Files, audit: ScrollText, settings: Settings, me: UserRound };
+const ICON: Record<string, LucideIcon> = { myday: Home, company: LayoutDashboard, overview: Home, attendance: Clock, leave: CalendarDays, letters: FileText, payroll: Wallet, payrequests: HandCoins, leaving: DoorOpen, files: FolderOpen, employees: Users, departments: Network, reports: BarChart3, documents: Files, audit: ScrollText, settings: Settings, me: UserRound };
 const SHORT: Record<string, string> = { myday: "Home", overview: "Home", payroll: "Pay", documents: "Policies" };
 export type QuickAction = { label: string; path: string; icon: "checkin" | "leave" | "fix" | "pay" | "letter" | "shifts" | "money"; sheet?: "leave" | "fix" };
 const QICON: Record<QuickAction["icon"], [LucideIcon, string]> = { checkin: [QrCode, "bg-accent-soft text-accent"], leave: [Plane, "bg-[#efeaff] text-[#5b3fd6]"], fix: [History, "bg-warning-soft text-warning"], pay: [Wallet, "bg-success-soft text-success"], letter: [FileText, "bg-info-soft text-info"], shifts: [CalendarRange, "bg-surface-2 text-ink-2"], money: [HandCoins, "bg-[#e6f6f3] text-[#0f766e]"] };

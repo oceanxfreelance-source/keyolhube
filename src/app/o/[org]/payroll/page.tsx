@@ -4,8 +4,9 @@ import { Download, HandCoins, Wallet } from "lucide-react";
 import { CountUp } from "@/ui/CountUp";
 import { orgPage } from "@/lib/page";
 import { can } from "@/modules/access/context";
-import { autoPrepareInfo, listRuns, monthLabel, myPayslips, payrollMonths, PAYROLL_STATUS_LABEL } from "@/modules/payroll/service";
+import { autoPrepareInfo, getPayrollSettings, listRuns, monthLabel, myPayslips, payrollMonths, PAYROLL_STATUS_LABEL } from "@/modules/payroll/service";
 import { mySalary, todayIn } from "@/modules/hr/service";
+import { payPeriod, periodText } from "@/modules/payroll/calc";
 import { listSettlements, SETTLEMENT_STATUS_LABEL } from "@/modules/hr/settlement";
 import { Card, EmptyState, formatDate, Money, Notice, PageHeader, SectionHead, StatusBadge } from "@/ui/core";
 import { GenericForm } from "@/ui/GenericForm";
@@ -20,7 +21,8 @@ export default async function Payroll({ params }: { params: Promise<{ org: strin
   const header = <PageHeader title="Payroll" description="Monthly pay, pension and payslips." crumbs={[{ label: "Overview", href: base }, { label: "Payroll" }]} />;
   if (!ctx.features.has("payroll")) return <>{header}<Card><EmptyState title="Payroll is not part of your plan" /></Card></>;
   const staff = can(ctx, "payroll.prepare") || can(ctx, "payroll.approve") || !!ctx.support;
-  const [mine, runs, used, auto, leavers, salary] = await Promise.all([myPayslips(ctx), staff ? listRuns(ctx) : null, staff ? payrollMonths(ctx) : null, staff ? autoPrepareInfo(ctx) : null, staff ? listSettlements(ctx) : null, ctx.features.has("hr") ? mySalary(ctx) : null]);
+  const [mine, runs, used, auto, leavers, salary, pset] = await Promise.all([myPayslips(ctx), staff ? listRuns(ctx) : null, staff ? payrollMonths(ctx) : null, staff ? autoPrepareInfo(ctx) : null, staff ? listSettlements(ctx) : null, ctx.features.has("hr") ? mySalary(ctx) : null, staff ? getPayrollSettings(ctx) : null]);
+  const startDay = pset?.payPeriodStartDay ?? 1;
   const thisMonth = todayIn(ctx.org.timeZone).slice(0, 7);
   const months = Array.from({ length: 14 }, (_, i) => { const d = new Date(`${thisMonth}-01T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() + 1 - i); return d.toISOString().slice(0, 7); }).filter((mm) => !used?.includes(mm));
   return (
@@ -82,7 +84,7 @@ export default async function Payroll({ params }: { params: Promise<{ org: strin
           <Link href={`${base}/payroll/service-charge`} className="card p-4 flex items-center gap-3 hover:border-accent"><HandCoins size={20} className="text-accent" /><div><div className="font-semibold text-[14px]">Service charge</div><div className="text-[12.5px] text-ink-3">Share it by days worked or points, then pay it with salaries.</div></div></Link>
           {can(ctx, "payroll.prepare") && !ctx.support ? <Card title="Prepare payroll" description="Payslips are calculated from employee records, approved leave and attendance. You can adjust them before approval.">
             <GenericForm idPrefix="run" cols={1} action={createRunAction.bind(null, ctx.org.slug)} submit="Prepare payroll" fields={[
-              { name: "month", label: "Month", type: "select", options: months.map((mm) => ({ value: mm, label: monthLabel(`${mm}-01`) })), defaultValue: months.includes(thisMonth) ? thisMonth : months[0] },
+              { name: "month", label: "Month", type: "select", options: months.map((mm) => { const pp = payPeriod(mm, startDay); return { value: mm, label: startDay > 1 ? `${monthLabel(`${mm}-01`)} (${periodText(pp.start, pp.end, " to ")})` : monthLabel(`${mm}-01`) }; }), defaultValue: months.includes(thisMonth) ? thisMonth : months[0] },
               { name: "notes", label: "Notes (optional)", type: "textarea" },
             ]} />
           </Card> : <Notice>Payroll is prepared by HR or the payroll officer. You can approve it when it is ready.</Notice>}

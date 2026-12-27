@@ -92,6 +92,36 @@ export function monthBounds(month: string) {
   const d = new Date(`${start}T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() + 1); d.setUTCDate(0);
   return { start, end: d.toISOString().slice(0, 10), days: d.getUTCDate() };
 }
+/** "16 Dec 2026 - 15 Jan 2027" */
+export function periodText(from: string, to: string, sep = " - ") {
+  const f = (d: string) => new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${d}T00:00:00Z`));
+  return `${f(from)}${sep}${f(to)}`;
+}
+export type Period = { start: string; end: string; days: number };
+const iso = (d: Date) => d.toISOString().slice(0, 10);
+/**
+ * The pay period for a payroll month. startDay 1 is the calendar month. Otherwise the period starts
+ * on startDay of the month before and ends the day before startDay: with 16, "2027-01" is
+ * 2026-12-16 to 2027-01-15.
+ */
+export function payPeriod(month: string, startDay = 1): Period {
+  if (startDay <= 1) return monthBounds(month);
+  const end = new Date(`${month}-01T00:00:00Z`); end.setUTCDate(startDay - 1);
+  const start = new Date(`${month}-01T00:00:00Z`); start.setUTCMonth(start.getUTCMonth() - 1); start.setUTCDate(startDay);
+  return { start: iso(start), end: iso(end), days: Math.round((+end - +start) / 864e5) + 1 };
+}
+/** The payroll month (YYYY-MM) whose pay period contains this date. */
+export function payMonthOf(date: string, startDay = 1) {
+  if (startDay <= 1 || Number(date.slice(8, 10)) < startDay) return date.slice(0, 7);
+  const d = new Date(`${date.slice(0, 7)}-01T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() + 1); return iso(d).slice(0, 7);
+}
+/** Days in a period an employee was employed. */
+export function paidDaysIn(b: { start: string; end: string }, joinDate: string, leftOn: string | null) {
+  const from = joinDate > b.start ? joinDate : b.start;
+  const to = leftOn && leftOn < b.end ? leftOn : b.end;
+  if (to < from) return 0;
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 864e5) + 1;
+}
 /** Calendar days an employee was employed within the month. */
 export function paidDaysInMonth(month: string, joinDate: string, leftOn: string | null) {
   const b = monthBounds(month);

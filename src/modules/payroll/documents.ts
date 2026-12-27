@@ -12,6 +12,7 @@ import { audit } from "@/modules/audit/audit";
 import { can, type OrgContext } from "@/modules/access/context";
 import { amountInWords, GREY, letterheadDoc, letterheadTx, LINE, NAVY, signatures, table, type Sheet } from "@/modules/documents/letterhead";
 import { getPayslip, getRun, monthLabel } from "./service";
+import { periodText } from "./calc";
 import { rgb } from "pdf-lib";
 
 const dateStr = (d: Date | null | undefined, tz: string) => d ? new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeZone: tz }).format(d) : "";
@@ -157,9 +158,10 @@ export async function pensionSchedulePdf(ctx: OrgContext, id: string) {
 }
 
 type Slip = Awaited<ReturnType<typeof getPayslip>>["slip"];
-function drawPayslip(s: Sheet, ctx: OrgContext, x: Slip, run: { periodStart: string; runNo: string; status: string; paidAt: Date | null; approvedAt: Date | null }) {
+function drawPayslip(s: Sheet, ctx: OrgContext, x: Slip, run: { periodStart: string; periodFrom: string; periodTo: string; runNo: string; status: string; paidAt: Date | null; approvedAt: Date | null }) {
   const cur = ctx.org.baseCurrency;
-  s.center(`PAYSLIP - ${monthLabel(run.periodStart).toUpperCase()}`, 13); s.y -= 22;
+  s.center(`PAYSLIP - ${monthLabel(run.periodStart).toUpperCase()}`, 13); s.y -= 14;
+  s.center(`Pay period ${periodText(run.periodFrom, run.periodTo)}`, 9, s.font); s.y -= 16;
   s.page.drawRectangle({ x: s.M - 6, y: s.y - 50, width: s.W - 2 * s.M + 12, height: 64, color: rgb(0.95, 0.96, 0.98) });
   const info: [string, string][] = [["Employee", `${x.fullName} (${x.employeeNo})`], ["Designation", x.jobTitle ?? "-"], ["Department", x.department ?? "-"], ["Nationality", x.nationality === "MV" ? "Maldivian" : x.nationality], ["Days paid", `${x.paidDays} of ${x.calendarDays}`], ["Bank account", x.bankAccountHint ?? "Not recorded"]];
   for (let i = 0; i < info.length; i += 2) {

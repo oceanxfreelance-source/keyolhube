@@ -26,7 +26,7 @@ export type AttendanceStatus = keyof typeof ATTENDANCE_LABEL;
 export async function payrollSettingsTx(tx: Tx) {
   const [s] = await tx.select().from(schema.payrollSettings);
   return s ?? { ...DEFAULT_RATES, workStart: "08:00:00", lateAfterMinutes: 15, checkinMethod: "wifi_or_qr" as const, officeNetworks: [] as { ip: string; label: string }[], qrSecretEnc: null, qrAllowPrinted: false, qrPrintedVersion: 1, autoPrepareDay: null as number | null, autoPrepareUser: null as string | null,
-    workEnd: "14:00:00", overtimeAfterHours: "6.00", overtimeMinMinutes: 30, overtimeRoundMinutes: 15, autoOvertime: true };
+    workEnd: "14:00:00", overtimeAfterHours: "6.00", overtimeMinMinutes: 30, overtimeRoundMinutes: 15, autoOvertime: true, payPeriodStartDay: 1 };
 }
 function nowIn(timeZone: string) {
   const p = new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date());
@@ -311,8 +311,8 @@ export async function attendanceMonth(ctx: OrgContext, month: string, department
 }
 
 /** Per-employee totals for a month, used by payroll: overtime hours and unexplained absences. */
-export async function attendanceTotalsTx(tx: Tx, month: string) {
-  const b = monthBounds(month);
+export async function attendanceTotalsTx(tx: Tx, period: string | { start: string; end: string }) {
+  const b = typeof period === "string" ? monthBounds(period) : period;
   const rows = await tx.select().from(A).where(and(gte(A.workDate, b.start), lte(A.workDate, b.end), ne(A.status, "off")));
   const out = new Map<string, { overtime: number; holidayOvertime: number; absent: number; late: number; present: number }>();
   for (const r of rows) {
@@ -333,7 +333,7 @@ const AM = schema.attendanceAmendments;
 export const AMENDMENT_STATUS_LABEL = { pending: "Waiting for approval", approved: "Approved", rejected: "Rejected", cancelled: "Cancelled" } as const;
 async function monthLocked(tx: Tx, date: string) {
   const [locked] = await tx.select({ id: schema.payrollRuns.id }).from(schema.payrollRuns)
-    .where(and(eq(schema.payrollRuns.periodStart, `${date.slice(0, 7)}-01`), inArray(schema.payrollRuns.status, ["approved", "paid"])));
+    .where(and(lte(schema.payrollRuns.periodFrom, date), gte(schema.payrollRuns.periodTo, date), inArray(schema.payrollRuns.status, ["approved", "paid"])));
   return !!locked;
 }
 export const amendmentSchema = z.object({

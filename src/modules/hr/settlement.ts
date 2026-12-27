@@ -25,7 +25,7 @@ import { can, type OrgContext } from "@/modules/access/context";
 import { requireFeature, requireWrite } from "@/modules/access/guards";
 import { notifyMembers } from "@/modules/notifications/notify";
 import { attendanceTotalsTx, payrollSettingsTx } from "@/modules/attendance/service";
-import { calculatePayslip, monthBounds, paidDaysInMonth, type PayrollRates } from "@/modules/payroll/calc";
+import { calculatePayslip, paidDaysIn, payMonthOf, payPeriod, type PayrollRates } from "@/modules/payroll/calc";
 import { amountInWords, GREY, letterheadDoc, letterheadTx, safe, signatures, table } from "@/modules/documents/letterhead";
 import { countLeaveDays, serviceMonths } from "./days";
 import { todayIn } from "./service";
@@ -44,8 +44,8 @@ export const SETTLEMENT_STATUS_LABEL = { draft: "Draft", approved: "Approved", p
 
 /** Work out the automatic lines. Manual lines are kept as they are. */
 async function calculateTx(tx: Tx, emp: Emp, lwd: string, noticeDays: string, manual: SettlementLine[]) {
-  const month = lwd.slice(0, 7), b = monthBounds(month);
   const settings = await payrollSettingsTx(tx);
+  const month = payMonthOf(lwd, settings.payPeriodStartDay), b = payPeriod(month, settings.payPeriodStartDay), monthStart = `${month}-01`;
   const rates: PayrollRates = { pensionEmployeeRate: String(settings.pensionEmployeeRate), pensionEmployerRate: String(settings.pensionEmployerRate), overtimeRateNormal: String(settings.overtimeRateNormal), overtimeRateHoliday: String(settings.overtimeRateHoliday), standardHoursMonth: String(settings.standardHoursMonth) };
   const holidays = (await tx.select({ d: schema.publicHolidays.holidayDate }).from(schema.publicHolidays).where(and(gte(schema.publicHolidays.holidayDate, b.start), lte(schema.publicHolidays.holidayDate, b.end)))).map((h) => h.d);
   const workingDays = countLeaveDays(b.start, b.end, holidays);
@@ -56,11 +56,11 @@ async function calculateTx(tx: Tx, emp: Emp, lwd: string, noticeDays: string, ma
 
   // 1. The last month: already in a payroll run?
   const inRun = (await tx.execute(sql`select r.run_no, r.status from payslips p join payroll_runs r on r.id = p.run_id
-    where p.employee_id = ${emp.id} and r.period_start = ${b.start} and r.status <> 'cancelled' limit 1`)).rows[0] as { run_no: string; status: string } | undefined;
+    where p.employee_id = ${emp.id} and r.period_start = ${monthStart} and r.status <> 'cancelled' limit 1`)).rows[0] as { run_no: string; status: string } | undefined;
   const D = schema.employeeDeductions;
   const recurring = await tx.select().from(D).where(and(eq(D.employeeId, emp.id), eq(D.active, true)));
   let employerPension = m(0);
-  const paidDays = paidDaysInMonth(month, emp.joinDate, lwd);
+  const paidDays = paidDaysIn(b, emp.joinDate, lwd);
   const includesFinalSalary = !inRun && paidDays > 0;
   if (!includesFinalSalary) {
     earn("salary", `Salary for ${monthName(month)}`, m(0), inRun ? `Paid in payroll ${inRun.run_no} (${inRun.status})` : "No days worked this month");
@@ -70,9 +70,9 @@ async function calculateTx(tx: Tx, emp: Emp, lwd: string, noticeDays: string, ma
       .innerJoin(schema.leaveTypes, eq(schema.leaveTypes.id, schema.leaveRequests.leaveTypeId))
       .where(and(eq(schema.leaveRequests.employeeId, emp.id), eq(schema.leaveRequests.status, "approved"), eq(schema.leaveTypes.paid, false), lte(schema.leaveRequests.startDate, lwd), gte(schema.leaveRequests.endDate, b.start)));
     const unpaidDays = unpaid.reduce((s, u) => s + countLeaveDays(u.start > b.start ? u.start : b.start, u.end < lwd ? u.end : lwd, holidays), 0);
-    const att = (await attendanceTotalsTx(tx, month)).get(emp.id);
+    const att = (await attendanceTotalsTx(tx, { start: b.start, end: lwd })).get(emp.id);
     const noOt = emp.overtimePolicy === "none";
-    const monthRecurring = recurring.filter((x) => x.startMonth <= b.start && (!x.endMonth || x.endMonth >= b.start));
+    const monthRecurring = recurring.filter((x) => x.startMonth <= monthStart && (!x.endMonth || x.endMonth >= monthStart));
     const c = calculatePayslip({
       basicSalary: emp.basicSalary, allowances: allowances.map((x) => ({ name: x.name, amount: x.amount, pensionable: x.pensionable })),
       calendarDays: b.days, paidDays, workingDays, unpaidLeaveDays: unpaidDays, absentDays: att?.absent ?? 0,
@@ -277,8 +277,7 @@ export async function listSettlements(ctx: OrgContext) {
 }
 
 /** Employees whose last month's salary is paid in their settlement, for the monthly payroll to leave out. */
-export async function settledInMonthTx(tx: Tx, monthStart: string) {
-  const b = monthBounds(monthStart.slice(0, 7));
+export async function settledInMonthTx(tx: Tx, b: { start: string; end: string }) {
   const rows = await tx.select({ e: S.employeeId }).from(S).where(and(ne(S.status, "cancelled"), eq(S.includesFinalSalary, true), gte(S.lastWorkingDay, b.start), lte(S.lastWorkingDay, b.end)));
   return new Set(rows.map((r) => r.e));
 }

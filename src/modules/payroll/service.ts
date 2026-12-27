@@ -16,7 +16,7 @@ import { settledInMonthTx } from "@/modules/hr/settlement";
 import { serviceChargeForPayrollTx } from "./service-charge";
 import { hrAccess, todayIn } from "@/modules/hr/service";
 import { countLeaveDays } from "@/modules/hr/days";
-import { calculatePayslip, monthBounds, paidDaysInMonth, type PayrollRates } from "./calc";
+import { calculatePayslip, paidDaysIn, payPeriod, type Period, type PayrollRates } from "./calc";
 
 const R = schema.payrollRuns, P = schema.payslips;
 export const PAYROLL_STATUS_LABEL = { draft: "Draft", approved: "Approved", paid: "Paid", cancelled: "Cancelled" } as const;
@@ -35,6 +35,7 @@ const rate = (max: number) => z.string().trim().regex(/^\d{1,3}(\.\d{1,2})?$/, "
 export const payrollSettingsSchema = z.object({
   pensionEmployeeRate: rate(100), pensionEmployerRate: rate(100), overtimeRateNormal: rate(5), overtimeRateHoliday: rate(5),
   standardHoursMonth: z.string().trim().regex(/^\d{2,3}(\.\d{1,2})?$/, "Hours, e.g. 208").refine((v) => Number(v) >= 40 && Number(v) <= 400, "Between 40 and 400"),
+  payPeriodStartDay: z.coerce.number("Choose a day").int().min(1, "Choose a day").max(28, "Choose a day from 1 to 28"),
 });
 export async function savePayrollSettings(ctx: OrgContext, input: unknown) {
   requireFeature(ctx, "payroll");
@@ -53,29 +54,29 @@ export async function savePayrollSettings(ctx: OrgContext, input: unknown) {
 type Adjust = { otherEarnings: string; otherEarningsNote: string | null; otherDeductions: string; otherDeductionsNote: string | null; taxDeduction: string; overtimeHours?: string; overtimeHolidayHours?: string };
 
 async function buildPayslips(tx: Tx, ctx: OrgContext, run: typeof R.$inferSelect, keep: Map<string, Adjust>) {
-  const month = run.periodStart.slice(0, 7);
-  const b = monthBounds(month);
+  const monthStart = run.periodStart;
+  const b: Period = { start: run.periodFrom, end: run.periodTo, days: Math.round((Date.parse(`${run.periodTo}T00:00:00Z`) - Date.parse(`${run.periodFrom}T00:00:00Z`)) / 864e5) + 1 };
   const settings = await payrollSettingsTx(tx);
   const rates: PayrollRates = { pensionEmployeeRate: String(settings.pensionEmployeeRate), pensionEmployerRate: String(settings.pensionEmployerRate), overtimeRateNormal: String(settings.overtimeRateNormal), overtimeRateHoliday: String(settings.overtimeRateHoliday), standardHoursMonth: String(settings.standardHoursMonth) };
   const E = schema.employees;
   const emps = (await tx.select({ e: E, dept: schema.departments.name }).from(E).leftJoin(schema.departments, eq(schema.departments.id, E.departmentId)).where(lte(E.joinDate, b.end)).orderBy(asc(E.employeeNo)))
     .filter((r) => !r.e.terminationDate || r.e.terminationDate >= b.start);
   // Leavers whose last month is paid in their final settlement are not paid again here.
-  const settled = await settledInMonthTx(tx, b.start);
-  const serviceCharge = await serviceChargeForPayrollTx(tx, b.start);
+  const settled = await settledInMonthTx(tx, b);
+  const serviceCharge = await serviceChargeForPayrollTx(tx, monthStart);
   emps.splice(0, emps.length, ...emps.filter((r) => !settled.has(r.e.id)));
   const holidays = (await tx.select({ d: schema.publicHolidays.holidayDate }).from(schema.publicHolidays).where(and(gte(schema.publicHolidays.holidayDate, b.start), lte(schema.publicHolidays.holidayDate, b.end)))).map((h) => h.d);
   const workingDays = countLeaveDays(b.start, b.end, holidays);
   const allowances = await tx.select().from(schema.employeeAllowances).where(eq(schema.employeeAllowances.active, true));
   const D = schema.employeeDeductions;
-  const recurring = await tx.select().from(D).where(and(eq(D.active, true), lte(D.startMonth, b.start), or(isNull(D.endMonth), gte(D.endMonth, b.start))));
+  const recurring = await tx.select().from(D).where(and(eq(D.active, true), lte(D.startMonth, monthStart), or(isNull(D.endMonth), gte(D.endMonth, monthStart))));
   const unpaid = await tx.select({ employeeId: schema.leaveRequests.employeeId, start: schema.leaveRequests.startDate, end: schema.leaveRequests.endDate }).from(schema.leaveRequests)
     .innerJoin(schema.leaveTypes, eq(schema.leaveTypes.id, schema.leaveRequests.leaveTypeId))
     .where(and(eq(schema.leaveRequests.status, "approved"), eq(schema.leaveTypes.paid, false), lte(schema.leaveRequests.startDate, b.end), gte(schema.leaveRequests.endDate, b.start)));
-  const att = await attendanceTotalsTx(tx, month);
+  const att = await attendanceTotalsTx(tx, b);
   const rows: (typeof P.$inferInsert)[] = [];
   for (const { e, dept } of emps) {
-    const paidDays = paidDaysInMonth(month, e.joinDate, e.terminationDate);
+    const paidDays = paidDaysIn(b, e.joinDate, e.terminationDate);
     if (paidDays === 0) continue;
     const a = att.get(e.id);
     const adj = keep.get(e.id);
@@ -139,7 +140,8 @@ export async function createRun(ctx: OrgContext, input: unknown) {
     const runNo = `PAY-${d.month}${prior.length ? `-${prior.length + 1}` : ""}`;
     let run;
     try {
-      [run] = await tx.insert(R).values({ orgId: ctx.org.id, runNo, periodStart, notes: d.notes, preparedBy: ctx.user.id }).returning();
+      const pp = payPeriod(d.month, (await payrollSettingsTx(tx)).payPeriodStartDay);
+      [run] = await tx.insert(R).values({ orgId: ctx.org.id, runNo, periodStart, periodFrom: pp.start, periodTo: pp.end, notes: d.notes, preparedBy: ctx.user.id }).returning();
     } catch (e) {
       if (errText(e).includes("payroll_runs_one_per_month")) throw new ConflictError(`There is already a payroll for ${monthLabel(periodStart)}. Open it, or cancel it first.`);
       throw e;

@@ -1,5 +1,6 @@
 import { add, fmt } from "@/lib/money";
 import Link from "next/link";
+import { periodText } from "@/modules/payroll/calc";
 import { fmt as fmtMoney } from "@/lib/money";
 import { notFound } from "next/navigation";
 import { FileSpreadsheet, FileText, Landmark, PiggyBank, Printer } from "lucide-react";
@@ -28,7 +29,7 @@ export default async function PayrollRun({ params }: { params: Promise<{ org: st
   const file = (k: string) => `/api/orgs/${ctx.org.slug}/payroll/${run.id}?file=${k}`;
   return (
     <>
-      <PageHeader title={`Payroll · ${monthLabel(run.periodStart)}`} description={`${run.runNo} · prepared by ${d.preparedBy ?? "—"} on ${formatDateTime(run.createdAt, tz)}`} crumbs={[{ label: "Payroll", href: `${base}/payroll` }, { label: run.runNo }]}
+      <PageHeader title={`Payroll · ${monthLabel(run.periodStart)}`} description={`Pay period ${periodText(run.periodFrom, run.periodTo, " to ")} · ${run.runNo} · prepared by ${d.preparedBy ?? "—"} on ${formatDateTime(run.createdAt, tz)}`} crumbs={[{ label: "Payroll", href: `${base}/payroll` }, { label: run.runNo }]}
         actions={<StatusBadge status={tone(run.status)} label={PAYROLL_STATUS_LABEL[run.status]} />} />
       {run.status === "cancelled" && <div className="mb-4"><Notice tone="red" title="Cancelled">{run.cancelledReason}</Notice></div>}
       {run.status === "draft" && <div className="mb-4"><Notice title="Draft">Check every payslip, then ask someone with approval rights to approve. Employees cannot see draft payslips.</Notice></div>}

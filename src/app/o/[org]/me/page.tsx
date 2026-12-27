@@ -6,6 +6,7 @@ import { leaveFormOptions } from "@/modules/hr/service";
 import { myDay, type DayKind } from "@/modules/hr/me";
 import { Avatar, Card, EmptyState, SectionHead } from "@/ui/core";
 import { QuickButton } from "@/ui/shell/QuickSheets";
+import { CountUp } from "@/ui/CountUp";
 
 export const metadata = { title: "My day" };
 const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -32,7 +33,7 @@ function Gauge({ value, label, sub, tone }: { value: number | null; label: strin
     <div className="text-center">
       <svg viewBox="0 0 120 70" className="w-full max-w-[150px] mx-auto" role="img" aria-label={`${label}: ${value == null ? "no data" : `${value}%`}`}>
         <path d="M14 62 A46 46 0 0 1 106 62" fill="none" className="stroke-surface-2" strokeWidth={11} strokeLinecap="round" />
-        <path d="M14 62 A46 46 0 0 1 106 62" fill="none" stroke={tone} strokeWidth={11} strokeLinecap="round" strokeDasharray={`${(c * v) / 100} ${c}`} />
+        {v > 0 && <path d="M14 62 A46 46 0 0 1 106 62" fill="none" stroke={tone} strokeWidth={11} strokeLinecap="round" strokeDasharray={`${(c * v) / 100} ${c}`} className="draw" style={{ "--len": (c * v) / 100 } as React.CSSProperties} />}
         <text x="60" y="60" textAnchor="middle" className="fill-ink" fontSize="16" fontWeight="700">{value == null ? "—" : `${value}%`}</text>
       </svg>
       <div className="text-[12.5px] font-semibold -mt-1">{label}</div><div className="text-[11.5px] text-ink-3">{sub}</div>
@@ -64,11 +65,11 @@ export default async function MyDay({ params }: { params: Promise<{ org: string 
   return (
     <div className="max-w-[1100px] mx-auto">
       {/* Header */}
-      <section className="bg-ocean rounded-3xl text-white p-4 sm:p-6 relative overflow-hidden animate-in">
+      <section className="bg-ocean rounded-3xl text-white p-4 sm:p-6 relative overflow-hidden rise sheen">
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 dot-grid opacity-40" />
         <div className="relative md:hidden flex items-end justify-between gap-3">
           <div><p className="text-[12.5px] text-white/65">{hello}</p><p className="text-[17px] font-semibold tracking-tight">{dlabel(d.today)}</p></div>
-          {d.insights?.rate != null && <div className="text-right"><div className="text-[11px] text-white/55">Attendance this year</div><div className="text-[17px] font-semibold num">{d.insights.rate}%</div></div>}
+          {d.insights?.rate != null && <div className="text-right"><div className="text-[11px] text-white/55">Attendance this year</div><div className="text-[17px] font-semibold num"><CountUp value={d.insights.rate} decimals={1} suffix="%" /></div></div>}
         </div>
         <div className="relative max-md:hidden flex items-center gap-4">
           <div className="rounded-full ring-2 ring-white/30 shrink-0"><Avatar name={d.me.name} size={60} src={d.me.photo ? `/api/orgs/${ctx.org.slug}/files/${d.me.photo}` : null} /></div>
@@ -81,12 +82,12 @@ export default async function MyDay({ params }: { params: Promise<{ org: string 
         </div>
         {/* Week */}
         <ol className="relative mt-4 md:mt-5 grid grid-cols-7 gap-1.5" aria-label="This week">
-          {d.week.map((w) => { const k = KIND[w.kind], isToday = w.date === d.today; return (
+          {d.week.map((w, wi) => { const k = KIND[w.kind], isToday = w.date === d.today; return (
             <li key={w.date} title={[dlabel(w.date), k.label, w.checkIn && `${w.checkIn}${w.checkOut ? `–${w.checkOut}` : ""}`, w.holiday, w.leave].filter(Boolean).join(" · ")}
-              className={`rounded-2xl py-2.5 text-center ${isToday ? "bg-white text-[#0a2746] shadow-lg" : "bg-white/8 text-white"}`}>
+              style={{ "--i": wi + 2 } as React.CSSProperties} className={`pop rounded-2xl py-2.5 text-center ${isToday ? "bg-white text-[#0a2746] shadow-lg" : "bg-white/8 text-white"}`}>
               <div className={`text-[10.5px] font-medium ${isToday ? "text-[#0a2746]/60" : "text-white/55"}`}>{DOW[new Date(`${w.date}T00:00:00Z`).getUTCDay()]}</div>
               <div className="text-[17px] font-semibold num leading-tight">{Number(w.date.slice(8))}</div>
-              <span className={`mx-auto mt-1 block size-1.5 rounded-full ${k.dot}`} />
+              <span className={`mx-auto mt-1 block size-1.5 rounded-full ${k.dot} ${isToday ? "dot-live" : ""}`} />
             </li>); })}
         </ol>
       </section>
@@ -94,8 +95,8 @@ export default async function MyDay({ params }: { params: Promise<{ org: string 
       <div className="grid lg:grid-cols-[1.1fr_1fr] gap-4 md:gap-5 mt-4 md:mt-5">
         <div className="space-y-4 md:space-y-5">
           {/* Today */}
-          <section className={`rounded-3xl text-white p-5 bg-gradient-to-br ${status.tone} relative overflow-hidden`}>
-            <div aria-hidden className="absolute -right-10 -top-10 size-40 rounded-full bg-white/10" /><div aria-hidden className="absolute right-12 -bottom-14 size-32 rounded-full bg-white/5" />
+          <section className={`rounded-3xl text-white p-5 bg-gradient-to-br ${status.tone} relative overflow-hidden rise sheen`} style={{ "--i": 2 } as React.CSSProperties}>
+            <div aria-hidden className="orb absolute -right-10 -top-10 size-40 rounded-full bg-white/10" /><div aria-hidden className="orb absolute right-12 -bottom-14 size-32 rounded-full bg-white/5" style={{ animationDelay: "-4s" }} />
             <div className="relative flex items-start gap-3">
               <span className="size-11 rounded-xl bg-white/15 grid place-items-center shrink-0"><status.icon size={21} /></span>
               <div className="min-w-0"><div className="text-[12px] text-white/70">Today · {dlabel(d.today)}</div><div className="text-[18px] font-semibold leading-snug">{status.title}</div><div className="text-[13px] text-white/80">{status.sub}</div></div>
@@ -107,7 +108,7 @@ export default async function MyDay({ params }: { params: Promise<{ org: string 
               </div>
             )}
             {att && state !== "done" && !offToday && (
-              <Link href={`${base}/attendance`} className="relative mt-3 flex items-center justify-center gap-2 h-12 rounded-xl bg-white text-[#0a2746] font-semibold text-[15px] hover:bg-white/90">
+              <Link href={`${base}/attendance`} className="press relative mt-3 flex items-center justify-center gap-2 h-12 rounded-xl bg-white text-[#0a2746] font-semibold text-[15px] hover:bg-white/90">
                 <QrCode size={18} /> {state === "in" ? "Check out" : "Check in"}
               </Link>
             )}
@@ -115,10 +116,10 @@ export default async function MyDay({ params }: { params: Promise<{ org: string 
 
           {/* Quick actions */}
           <div className="grid grid-cols-4 gap-2.5">
-            {actions.map(([href, Icon, label, tone]) => { const cls = "card card-hover h-[86px] w-full flex flex-col items-center justify-center gap-2 text-center";
+            {actions.map(([href, Icon, label, tone], ai) => { const cls = "card press lift rise h-[86px] w-full flex flex-col items-center justify-center gap-2 text-center";
               const inner = <><span className={`size-10 rounded-xl grid place-items-center ${tone}`}><Icon size={19} /></span><span className="text-[12.5px] font-medium leading-none whitespace-nowrap">{label}</span></>;
               const sheet = label === "Leave" ? "leave" : label === "Fix a time" ? "fix" : null;
-              return sheet ? <QuickButton key={label} sheet={sheet} className={cls}>{inner}</QuickButton> : <Link key={label} href={href} className={cls}>{inner}</Link>; })}
+              return <div key={label} className="rise" style={{ "--i": ai + 3 } as React.CSSProperties}>{sheet ? <QuickButton sheet={sheet} className={cls.replace(" rise", "")}>{inner}</QuickButton> : <Link href={href} className={cls.replace(" rise", "")}>{inner}</Link>}</div>; })}
           </div>
           {(d.pending.leave > 0 || d.pending.fix > 0) && (
             <div className="card px-4 py-3 flex items-center gap-3 text-[13px]"><Timer size={17} className="text-warning shrink-0" />
@@ -132,7 +133,7 @@ export default async function MyDay({ params }: { params: Promise<{ org: string 
             <div className="card overflow-hidden">
             {d.logs.length === 0 ? <EmptyState icon={<Clock size={20} />} title="No check-ins yet" /> : (
               <ul className="divide-y divide-line">{d.logs.map((l, i) => (
-                <li key={i} className="grid grid-cols-[1fr_auto_36px] items-center gap-3 px-4 h-[64px]">
+                <li key={i} className="rise grid grid-cols-[1fr_auto_36px] items-center gap-3 px-4 h-[64px]" style={{ "--i": i + 4 } as React.CSSProperties}>
                   <span className="min-w-0"><span className="block text-[15px] font-semibold num leading-tight">{l.time}</span><span className="block text-[12px] text-ink-3 truncate">{dlabel(l.date)}</span></span>
                   <span className="text-right leading-tight"><span className="block text-[13px] font-medium">{l.kind === "in" ? "Check in" : "Check out"}</span>
                     {l.method && <span className="inline-flex items-center gap-1 text-[11px] text-ink-3">{l.method === "qr" ? <QrCode size={11} /> : <Wifi size={11} />}{l.method === "qr" ? "QR code" : "Office Wi-Fi"}</span>}</span>
@@ -148,8 +149,8 @@ export default async function MyDay({ params }: { params: Promise<{ org: string 
             <div className="grid grid-cols-2 gap-3">{balances.map((b) => { const total = Math.max(1, b.entitled + b.adjusted), pct = Math.max(0, Math.min(100, ((b.remaining ?? 0) / total) * 100)); return (
               <div key={b.typeId} className="rounded-xl border border-line p-3">
                 <div className="text-[12px] text-ink-2 truncate">{b.name}</div>
-                <div className="mt-0.5"><span className="text-[22px] font-semibold num">{b.remaining}</span><span className="text-[12px] text-ink-3"> / {total} days</span></div>
-                <div className="mt-2 h-1.5 rounded-full bg-surface-2 overflow-hidden"><div className="h-full rounded-full bg-accent" style={{ width: `${pct}%` }} /></div>
+                <div className="mt-0.5"><span className="text-[22px] font-semibold num"><CountUp value={b.remaining ?? 0} /></span><span className="text-[12px] text-ink-3"> / {total} days</span></div>
+                <div className="mt-2 h-1.5 rounded-full bg-surface-2 overflow-hidden"><div className="grow-x h-full rounded-full bg-gradient-to-r from-[#2f7bff] to-[#14b8a6]" style={{ width: `${pct}%` }} /></div>
                 {b.pending > 0 && <div className="text-[11px] text-warning mt-1">{b.pending} pending</div>}
               </div>); })}</div>
           </Card>}
@@ -158,9 +159,11 @@ export default async function MyDay({ params }: { params: Promise<{ org: string 
           {d.payslip && <Card title="Latest payslip" actions={<Link className="link text-[13px]" href={`${base}/payroll`}>All</Link>}>
             <div className="flex items-end justify-between gap-3">
               <div><div className="text-[12.5px] text-ink-3">{MON[Number(d.payslip.period.slice(5, 7)) - 1]} {d.payslip.period.slice(0, 4)} · net pay</div>
-                <div className="text-[28px] font-semibold num tracking-tight"><span className="text-[14px] text-ink-3 font-medium mr-1">{cur}</span>{fmt(d.payslip.net)}</div></div>
+                <div className="text-[28px] font-semibold num tracking-tight"><span className="text-[14px] text-ink-3 font-medium mr-1">{cur}</span><CountUp value={Number(d.payslip.net)} decimals={2} /></div></div>
               <a className="btn btn-sm" href={`/api/orgs/${ctx.org.slug}/payslips/${d.payslip.id}`} target="_blank" rel="noreferrer"><Download size={14} /> PDF</a>
             </div>
+            {Number(d.payslip.gross) > 0 && <div className="mt-3 flex h-2 rounded-full overflow-hidden bg-surface-2" title="Take-home pay and deductions as parts of earnings">
+              <div className="grow-x bg-success" style={{ width: `${(Number(d.payslip.net) / Number(d.payslip.gross)) * 100}%` }} /><div className="grow-x bg-danger/70" style={{ width: `${(Number(d.payslip.deductions) / Number(d.payslip.gross)) * 100}%`, "--i": 3 } as React.CSSProperties} /></div>}
             <div className="mt-3 grid grid-cols-2 gap-2 text-[12.5px]">
               <div className="rounded-lg bg-success-soft text-success px-3 py-2"><div className="opacity-80">Earnings</div><div className="font-semibold num">{fmt(d.payslip.gross)}</div></div>
               <div className="rounded-lg bg-danger-soft text-danger px-3 py-2"><div className="opacity-80">Deductions</div><div className="font-semibold num">{fmt(d.payslip.deductions)}</div></div>
@@ -180,10 +183,10 @@ export default async function MyDay({ params }: { params: Promise<{ org: string 
             </div>
             <div className="mt-5">
               <div className="flex items-center gap-1.5 text-[12.5px] font-medium text-ink-2 mb-2"><TrendingUp size={14} /> Last 6 months</div>
-              <div className="grid grid-cols-6 gap-2 items-end h-[92px]">{d.insights.months.map((mo) => (
+              <div className="grid grid-cols-6 gap-2 items-end h-[92px]">{d.insights.months.map((mo, mi) => (
                 <div key={mo.month} className="flex flex-col items-center gap-1 h-full justify-end" title={`${MON[Number(mo.month.slice(5)) - 1]}: ${mo.rate == null ? "no records" : `${mo.rate}% attendance, ${mo.late} late`}`}>
                   <span className="text-[10.5px] text-ink-3 num">{mo.rate == null ? "" : `${mo.rate}%`}</span>
-                  <div className="w-full max-w-[26px] rounded-md bg-surface-2 flex-1 flex items-end overflow-hidden"><div className={`w-full rounded-md ${mo.rate != null && mo.rate < 80 ? "bg-warning" : "bg-accent"}`} style={{ height: `${mo.rate ?? 0}%` }} /></div>
+                  <div className="w-full max-w-[26px] rounded-md bg-surface-2 flex-1 flex items-end overflow-hidden"><div className={`grow-y w-full rounded-md ${mo.rate != null && mo.rate < 80 ? "bg-gradient-to-t from-[#f59e0b] to-[#fbbf24]" : "bg-gradient-to-t from-[#2563eb] to-[#38bdf8]"}`} style={{ height: `${mo.rate ?? 0}%`, "--i": mi } as React.CSSProperties} /></div>
                   <span className="text-[10.5px] text-ink-3">{MON[Number(mo.month.slice(5)) - 1]}</span>
                 </div>))}</div>
             </div>

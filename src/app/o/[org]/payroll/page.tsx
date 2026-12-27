@@ -1,6 +1,7 @@
 import { add, fmt } from "@/lib/money";
 import Link from "next/link";
 import { Download, HandCoins, Wallet } from "lucide-react";
+import { CountUp } from "@/ui/CountUp";
 import { orgPage } from "@/lib/page";
 import { can } from "@/modules/access/context";
 import { autoPrepareInfo, listRuns, monthLabel, myPayslips, payrollMonths, PAYROLL_STATUS_LABEL } from "@/modules/payroll/service";
@@ -43,14 +44,16 @@ export default async function Payroll({ params }: { params: Promise<{ org: strin
           {mine === null || mine.length === 0 ? <Card title="My payslips">
             <p className="text-[13px] text-ink-3">{mine === null ? "Your user account is not linked to an employee record, so there are no payslips to show." : "No payslips yet. They appear here once a payroll is approved."}</p>
           </Card> : <div className="space-y-4">
-            <section className="rounded-3xl text-white p-5 bg-gradient-to-br from-[#0a2746] via-[#14457f] to-[#0f766e] relative overflow-hidden">
-              <div aria-hidden className="absolute -right-12 -top-12 size-44 rounded-full bg-white/8" /><div aria-hidden className="absolute right-16 -bottom-16 size-36 rounded-full bg-white/5" />
+            <section className="rounded-3xl text-white p-5 bg-gradient-to-br from-[#0a2746] via-[#14457f] to-[#0f766e] relative overflow-hidden rise sheen">
+              <div aria-hidden className="orb absolute -right-12 -top-12 size-44 rounded-full bg-white/8" /><div aria-hidden className="absolute right-16 -bottom-16 size-36 rounded-full bg-white/5" />
               <div className="relative flex items-start justify-between gap-3">
                 <div><div className="text-[12px] text-white/65">Latest payslip</div><div className="font-semibold text-[17px]">{monthLabel(mine[0]!.period)}</div></div>
                 <a className="h-9 px-3 rounded-xl bg-white/15 hover:bg-white/25 inline-flex items-center gap-1.5 text-[13px] font-medium" href={`/api/orgs/${ctx.org.slug}/payslips/${mine[0]!.id}`} target="_blank" rel="noopener"><Download size={14} /> PDF</a>
               </div>
               <div className="relative mt-4 text-[12px] text-white/65">Net pay</div>
-              <div className="relative text-[32px] font-semibold num tracking-tight leading-tight"><span className="text-[15px] text-white/65 font-medium mr-1.5">{ctx.org.baseCurrency}</span>{fmt(mine[0]!.net)}</div>
+              <div className="relative text-[32px] font-semibold num tracking-tight leading-tight"><span className="text-[15px] text-white/65 font-medium mr-1.5">{ctx.org.baseCurrency}</span><CountUp value={Number(mine[0]!.net)} decimals={2} /></div>
+              {Number(mine[0]!.gross) > 0 && <div className="relative mt-3"><div className="flex h-2 rounded-full overflow-hidden bg-white/15"><div className="grow-x flex w-full"><div className="bg-[#34d399]" style={{ width: `${(Number(mine[0]!.net) / Number(mine[0]!.gross)) * 100}%` }} /><div className="bg-[#fb7185]" style={{ width: `${(Number(mine[0]!.deductions) / Number(mine[0]!.gross)) * 100}%` }} /></div></div>
+                <div className="mt-1.5 flex justify-between text-[11px] text-white/65"><span>Take-home {Math.round((Number(mine[0]!.net) / Number(mine[0]!.gross)) * 100)}%</span><span>Deductions {Math.round((Number(mine[0]!.deductions) / Number(mine[0]!.gross)) * 100)}%</span></div></div>}
               <div className="relative mt-4 grid grid-cols-2 gap-2.5">
                 <div className="rounded-xl bg-white/10 px-3 py-2.5"><div className="text-[11.5px] text-white/65">Earnings</div><div className="font-semibold num">{fmt(mine[0]!.gross)}</div></div>
                 <div className="rounded-xl bg-white/10 px-3 py-2.5"><div className="text-[11.5px] text-white/65">Deductions</div><div className="font-semibold num">{fmt(mine[0]!.deductions)}</div></div>
@@ -59,7 +62,7 @@ export default async function Payroll({ params }: { params: Promise<{ org: strin
             <section>
               <SectionHead title="My payslips" count={mine.length} />
               <ul className="card divide-y divide-line overflow-hidden">{mine.map((s) => (
-                <li key={s.id} className="grid grid-cols-[40px_1fr_auto_36px] items-center gap-3 px-4 h-[66px]">
+                <li key={s.id} className="rise grid grid-cols-[40px_1fr_auto_36px] items-center gap-3 px-4 h-[66px]" style={{ "--i": Math.min(mine.indexOf(s), 8) + 2 } as React.CSSProperties}>
                   <span className="size-10 rounded-xl bg-success-soft text-success grid place-items-center"><Wallet size={18} /></span>
                   <span className="min-w-0"><span className="block font-semibold text-[14px] truncate">{monthLabel(s.period)}</span><span className="block mt-0.5"><StatusBadge status={tone(s.status)} label={PAYROLL_STATUS_LABEL[s.status]} /></span></span>
                   <span className="text-right"><span className="block text-[11px] text-ink-3">Net pay</span><span className="block font-semibold num text-[14px]">{fmt(s.net)}</span></span>

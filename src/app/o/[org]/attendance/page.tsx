@@ -15,6 +15,7 @@ import { SHIFT_CLASS } from "@/modules/attendance/shift-colors";
 import { cancelAmendmentAction, copyWeekAction, decideAmendmentAction, saveRosterAction, saveShiftAction, setAttendanceAction, shiftActiveAction, shiftTemplateAction } from "./actions";
 import { CheckinSwipe } from "./CheckinCard";
 import { QuickButton } from "@/ui/shell/QuickSheets";
+import { CountUp } from "@/ui/CountUp";
 
 export const metadata = { title: "Attendance" };
 const CELL: Record<string, { t: string; c: string }> = { present: { t: "P", c: "bg-success-soft text-success" }, late: { t: "L", c: "bg-warning-soft text-warning" }, half_day: { t: "½", c: "bg-warning-soft text-warning" }, absent: { t: "A", c: "bg-danger-soft text-danger" }, off: { t: "O", c: "bg-surface-2 text-ink-3" } };
@@ -123,20 +124,20 @@ export default async function Attendance({ params, searchParams }: { params: Pro
     return (
       <div className="space-y-5 mb-6">
         <div className="grid md:grid-cols-[1fr_1.4fr] gap-4 md:gap-5">
-          <Card title="Today" description={formatDate(me.today, tz)}>
+          <Card title="Today" description={formatDate(me.today, tz)} className="rise">
             <div className="grid grid-cols-2 gap-2.5 mb-4">{tile("Check in", me.record?.checkIn?.slice(0, 5) ?? null, "bg-success")}{tile("Check out", me.record?.checkOut?.slice(0, 5) ?? null, "bg-accent")}</div>
             {ctx.support ? <Notice>Support access is read-only.</Notice> : <CheckinSwipe slug={ctx.org.slug} record={me.record} onWifi={opt.onWifi} needsQr={opt.needsQr} method={opt.method} />}
           </Card>
-          <section className="rounded-3xl text-white p-5 bg-gradient-to-br from-[#0a2746] via-[#123d74] to-[#0f766e] relative overflow-hidden">
-            <div aria-hidden className="absolute -right-12 -top-12 size-44 rounded-full bg-white/8" />
+          <section className="rounded-3xl text-white p-5 bg-gradient-to-br from-[#0a2746] via-[#123d74] to-[#0f766e] relative overflow-hidden rise sheen" style={{ "--i": 1 } as React.CSSProperties}>
+            <div aria-hidden className="orb absolute -right-12 -top-12 size-44 rounded-full bg-white/8" />
             <div className="relative flex items-center gap-3">
               <span className="size-11 rounded-xl bg-white/12 grid place-items-center"><Clock size={20} /></span>
               <div><div className="font-semibold text-[16px]">Last two weeks</div><div className="text-[12px] text-white/65">{formatDate(list[13]!, tz)} to {formatDate(me.today, tz)}</div></div>
             </div>
             <div className="relative mt-4 rounded-2xl bg-white/10 p-4">
-              <div className="flex h-2.5 rounded-full overflow-hidden bg-white/15">{counts.filter((c) => c.n).map((c) => <div key={c.k} className={c.bar} style={{ width: `${(c.n / total) * 100}%` }} />)}</div>
+              <div className="flex h-2.5 rounded-full overflow-hidden bg-white/15"><div className="grow-x flex w-full">{counts.filter((c) => c.n).map((c) => <div key={c.k} className={c.bar} style={{ width: `${(c.n / total) * 100}%` }} />)}</div></div>
               <div className="grid grid-cols-4 gap-2 mt-3.5">{counts.map((c) => (
-                <div key={c.k}><div className="text-[20px] font-semibold num leading-none">{c.n}</div><div className="flex items-center gap-1 text-[11px] text-white/70 mt-1"><span className={cx("size-1.5 rounded-full shrink-0", c.bar)} /><span className="truncate">{c.label}</span></div></div>))}</div>
+                <div key={c.k}><div className="text-[20px] font-semibold num leading-none"><CountUp value={c.n} /></div><div className="flex items-center gap-1 text-[11px] text-white/70 mt-1"><span className={cx("size-1.5 rounded-full shrink-0", c.bar)} /><span className="truncate">{c.label}</span></div></div>))}</div>
             </div>
             <div className="relative mt-3 grid grid-cols-2 gap-2 text-[12px]">
               <div className="rounded-xl bg-white/10 px-3 py-2"><span className="text-white/65">Average day </span><b className="num">{hrs.length ? `${(hrs.reduce((a, b) => a + b, 0) / hrs.length).toFixed(1)} h` : "—"}</b></div>
@@ -146,8 +147,8 @@ export default async function Attendance({ params, searchParams }: { params: Pro
         </div>
         <section>
           <SectionHead title="Attendance records" count={days.filter((x) => x.r?.checkIn).length} />
-          <div className="grid md:grid-cols-2 gap-2.5 items-start">{days.map((x) => { const [chip, tone] = CHIP[x.kind]!; const dt = new Date(`${x.d}T00:00:00Z`); return (
-            <article key={x.d} className="card p-3.5">
+          <div className="grid md:grid-cols-2 gap-2.5 items-start">{days.map((x, xi) => { const [chip, tone] = CHIP[x.kind]!; const dt = new Date(`${x.d}T00:00:00Z`); return (
+            <article key={x.d} className={cx("card p-3.5 rise relative overflow-hidden", "before:absolute before:left-0 before:inset-y-3 before:w-[3px] before:rounded-r-full", x.kind === "present" ? "before:bg-success" : x.kind === "late" ? "before:bg-warning" : x.kind === "missing" || x.kind === "absent" ? "before:bg-danger" : x.kind === "off" ? "before:bg-info" : "before:bg-line-strong")} style={{ "--i": Math.min(xi, 10) } as React.CSSProperties}>
               <div className="flex items-center gap-3">
                 <div className={cx("size-11 rounded-xl grid place-items-center text-center leading-none", x.kind === "off" ? "bg-info-soft text-info" : "bg-surface-2 text-ink")}><div><div className="text-[16px] font-bold num">{dt.getUTCDate()}</div><div className="text-[9.5px] font-semibold tracking-wide opacity-70 mt-0.5">{DOW[dt.getUTCDay()]}</div></div></div>
                 <div className="flex-1 min-w-0"><div className="font-semibold text-[14px]">{new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(dt)}</div>

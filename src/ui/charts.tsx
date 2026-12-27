@@ -81,7 +81,7 @@ export function TrendColumns({ data, label, format, empty }: { data: { key: stri
       {data.map((d, i) => {
         const x = x0 + i * step, r = Math.min(5, bw / 2);
         const bar = (v: number, cls: string, inset = 0) => { if (v <= 0) return null; const yy = y(v), h = H - bottom - yy, rr = Math.min(r, h); const xx = x + inset, ww = bw - inset * 2;
-          return <path d={`M${xx},${H - bottom} V${yy + rr} Q${xx},${yy} ${xx + rr},${yy} H${xx + ww - rr} Q${xx + ww},${yy} ${xx + ww},${yy + rr} V${H - bottom} Z`} className={cls} />; };
+          return <path d={`M${xx},${H - bottom} V${yy + rr} Q${xx},${yy} ${xx + rr},${yy} H${xx + ww - rr} Q${xx + ww},${yy} ${xx + ww},${yy + rr} V${H - bottom} Z`} className={`${cls} grow-y`} style={{ "--i": i } as React.CSSProperties} />; };
         return (
           <g key={d.key} className="group">
             <title>{d.title}</title>

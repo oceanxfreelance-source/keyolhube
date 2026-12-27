@@ -89,7 +89,7 @@ export function StatusBadge({ status, label }: { status: string; label?: string 
 const STAT_TONE = { blue: "bg-accent-soft text-accent", teal: "bg-teal-soft text-teal", violet: "bg-violet-soft text-violet", amber: "bg-warning-soft text-warning", green: "bg-success-soft text-success", red: "bg-danger-soft text-danger" } as const;
 export function StatCard({ label, value, hint, href, icon: Icon, tone = "blue" }: { label: string; value: ReactNode; hint?: string; href?: string; icon?: LucideIcon; tone?: keyof typeof STAT_TONE }) {
   const body = (
-    <div className={cx("card p-5 h-full", href && "card-hover")}>
+    <div className={cx("card p-5 h-full rise", href && "card-hover press")}>
       <div className="flex items-start justify-between gap-3">
         <div className="text-[12.5px] font-medium text-ink-2">{label}</div>
         {Icon && <span className={cx("size-9 rounded-[10px] grid place-items-center shrink-0", STAT_TONE[tone])}><Icon size={18} strokeWidth={2} /></span>}

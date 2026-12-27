@@ -8,6 +8,7 @@ import { ActionButton } from "@/ui/ConfirmButton";
 import { Card, cx, EmptyState, formatDate, Notice, PageHeader, SectionHead, StatusBadge } from "@/ui/core";
 import { GenericForm } from "@/ui/GenericForm";
 import { QuickButton } from "@/ui/shell/QuickSheets";
+import { CountUp } from "@/ui/CountUp";
 import { cancelLeaveAction, decideLeaveAction, requestLeaveAction } from "./actions";
 
 export const metadata = { title: "Leave" };
@@ -130,8 +131,8 @@ export default async function Leave({ params, searchParams }: { params: Promise<
     const initials = (n: string) => n.split(/\s+/).filter((w) => !/^(leave|\(.*\))$/i.test(w)).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("");
     return (
       <div className="grid lg:grid-cols-[minmax(0,380px)_1fr] gap-5 items-start">
-        <section className="rounded-3xl text-white p-5 bg-gradient-to-br from-[#0a2746] via-[#14457f] to-[#0f766e] relative overflow-hidden lg:sticky lg:top-6">
-          <div aria-hidden className="absolute -right-12 -top-12 size-44 rounded-full bg-white/8" />
+        <section className="rounded-3xl text-white p-5 bg-gradient-to-br from-[#0a2746] via-[#14457f] to-[#0f766e] relative overflow-hidden lg:sticky lg:top-6 rise sheen">
+          <div aria-hidden className="orb absolute -right-12 -top-12 size-44 rounded-full bg-white/8" />
           <div className="relative flex items-center gap-3">
             <span className="size-11 rounded-xl bg-white/12 grid place-items-center"><CalendarDays size={20} /></span>
             <div className="flex-1"><div className="font-semibold text-[16px]">Leave balance</div><div className="text-[12px] text-white/65">January to December {year}</div></div>
@@ -139,19 +140,19 @@ export default async function Leave({ params, searchParams }: { params: Promise<
           <ul className="relative mt-4 rounded-2xl bg-white/10 p-4 space-y-3.5">{bals.map((b, i) => { const total = b.entitled + b.adjusted, left = b.remaining; return (
             <li key={b.typeId}>
               <div className="flex items-baseline justify-between gap-3 text-[12.5px]"><span className="truncate">{b.name}</span>
-                <span className="num shrink-0"><b className="text-[14px]">{left ?? "∞"}</b><span className="text-white/60">{left == null ? " no limit" : ` / ${total} left`}</span></span></div>
-              {left != null && total > 0 && <div className="mt-1.5 flex h-2 rounded-full overflow-hidden bg-white/15" title={`${b.taken} used, ${b.pending} waiting, ${left} left`}>
-                <div className="bg-white/45" style={{ width: `${(b.taken / total) * 100}%` }} /><div className="bg-[#fbbf24]" style={{ width: `${(b.pending / total) * 100}%` }} /><div className={TONE[i % TONE.length]} style={{ width: `${(Math.max(0, left) / total) * 100}%` }} /></div>}
+                <span className="num shrink-0"><b className="text-[14px]">{left == null ? "∞" : <CountUp value={left} />}</b><span className="text-white/60">{left == null ? " no limit" : ` / ${total} left`}</span></span></div>
+              {left != null && total > 0 && <div className="mt-1.5 flex h-2 rounded-full overflow-hidden bg-white/15" title={`${b.taken} used, ${b.pending} waiting, ${left} left`}><div className="grow-x flex w-full" style={{ "--i": i } as React.CSSProperties}>
+                <div className="bg-white/45" style={{ width: `${(b.taken / total) * 100}%` }} /><div className="bg-[#fbbf24]" style={{ width: `${(b.pending / total) * 100}%` }} /><div className={TONE[i % TONE.length]} style={{ width: `${(Math.max(0, left) / total) * 100}%` }} /></div></div>}
             </li>); })}</ul>
           <div className="relative mt-2.5 flex gap-3 text-[11px] text-white/65"><span className="flex items-center gap-1"><span className="size-2 rounded-full bg-white/45" />Used</span><span className="flex items-center gap-1"><span className="size-2 rounded-full bg-[#fbbf24]" />Waiting</span><span className="flex items-center gap-1"><span className="size-2 rounded-full bg-[#2f7bff]" />Left</span></div>
-          {ctx.support ? <div className="relative mt-4"><Notice>Support access is read-only.</Notice></div> : <QuickButton sheet="leave" className="relative mt-4 w-full h-12 rounded-xl bg-white text-[#0a2746] font-semibold text-[15px] inline-flex items-center justify-center gap-2 hover:bg-white/90"><Plus size={18} /> Request leave</QuickButton>}
+          {ctx.support ? <div className="relative mt-4"><Notice>Support access is read-only.</Notice></div> : <QuickButton sheet="leave" className="press relative mt-4 w-full h-12 rounded-xl bg-white text-[#0a2746] font-semibold text-[15px] inline-flex items-center justify-center gap-2 hover:bg-white/90"><Plus size={18} /> Request leave</QuickButton>}
           <p className="relative mt-2 text-center text-[11.5px] text-white/60">Approved by {sv.approver.kind === "supervisor" ? `${sv.approver.name}, your supervisor` : "HR"}</p>
         </section>
         <section>
           <div className="flex gap-2 overflow-x-auto pb-1 mb-3" role="tablist" aria-label="Filter requests">
             {([["pending", "Waiting"], ["approved", "Approved"], ["rejected", "Rejected"], ["all", "All"]] as const).map(([k, l]) => (
               <Link key={k} role="tab" aria-selected={filter === k} href={`${base}/leave?tab=mine&status=${k}`} scroll={false}
-                className={cx("h-9 px-4 rounded-full text-[13px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap border", filter === k ? (k === "pending" ? "bg-warning text-white border-warning" : "bg-accent text-white border-accent") : "bg-surface border-line text-ink-2 hover:text-ink")}>
+                className={cx("press h-9 px-4 rounded-full text-[13px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap border", filter === k ? (k === "pending" ? "bg-warning text-white border-warning" : "bg-accent text-white border-accent") : "bg-surface border-line text-ink-2 hover:text-ink")}>
                 {l}<span className={cx("num text-[11.5px] rounded-full px-1.5", filter === k ? "bg-white/25" : "bg-surface-2")}>{counts[k]}</span></Link>))}
           </div>
           <SectionHead title={filter === "pending" ? "Waiting for approval" : filter === "approved" ? "Approved leave" : filter === "rejected" ? "Rejected requests" : `All requests ${year}`} count={rows.length} />
@@ -160,7 +161,7 @@ export default async function Leave({ params, searchParams }: { params: Promise<
             <p className="mt-3 text-[14px] font-medium">{filter === "pending" ? "Nothing waiting" : "No requests here"}</p>
             <p className="text-[12.5px] text-ink-3 mt-0.5">{filter === "pending" ? "Requests you send show here until they're decided." : "Try another filter."}</p></div> : (
           <ul className="space-y-2.5">{rows.map((l) => { const ti = Math.max(0, opts.types.findIndex((t) => t.name === l.type)); const d = Number(l.days); return (
-            <li key={l.id} className="card p-4">
+            <li key={l.id} className="card p-4 rise lift" style={{ "--i": Math.min(rows.indexOf(l), 8) + 1 } as React.CSSProperties}>
               <div className="flex items-start gap-3">
                 <span className={cx("size-11 rounded-xl grid place-items-center text-white text-[13px] font-bold shrink-0", TONE[ti % TONE.length])}>{initials(l.type) || "L"}</span>
                 <div className="flex-1 min-w-0">

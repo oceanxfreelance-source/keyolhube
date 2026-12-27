@@ -110,3 +110,46 @@ body { background: var(--bg); color: var(--ink); font-family: var(--font-sans); 
 @keyframes splash-sweep { from { transform: translateX(-8%) translateY(40%); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes splash-out { to { opacity: 0; visibility: hidden; transform: scale(1.04); } }
 @media (prefers-reduced-motion: reduce) { .splash { display: none; } }
+
+/* ---------------------------------------------------------------- motion system
+   Bars fill, rings draw, cards rise one after another, pages fade in, taps press.
+   Stagger with style="--i: n". Everything is switched off for reduced motion. */
+@keyframes ox-grow-x { from { transform: scaleX(0); } }
+@keyframes ox-grow-y { from { transform: scaleY(0); } }
+@keyframes ox-rise { from { opacity: 0; transform: translateY(14px) scale(.985); } }
+@keyframes ox-fade { from { opacity: 0; } }
+@keyframes ox-draw { from { stroke-dashoffset: var(--len, 0); } }
+@keyframes ox-pop { 0% { transform: scale(.6); opacity: 0; } 60% { transform: scale(1.08); opacity: 1; } 100% { transform: scale(1); } }
+@keyframes ox-sheen { from { transform: translateX(-120%) skewX(-18deg); } to { transform: translateX(260%) skewX(-18deg); } }
+@keyframes ox-float { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(-10px, 8px); } }
+@keyframes ox-pulse { 0% { box-shadow: 0 0 0 0 rgb(37 99 235 / .45); } 100% { box-shadow: 0 0 0 14px rgb(37 99 235 / 0); } }
+@keyframes ox-page { from { opacity: 0; transform: translateY(8px); } }
+@keyframes ox-sheet { from { transform: translateY(100%); } }
+@keyframes ox-dot { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.6); } }
+
+.grow-x { transform-origin: left center; animation: ox-grow-x .95s cubic-bezier(.22, .9, .25, 1) both; animation-delay: calc(var(--i, 0) * 70ms + 120ms); }
+.grow-y { transform-origin: center bottom; transform-box: fill-box; animation: ox-grow-y .8s cubic-bezier(.22, .9, .25, 1) both; animation-delay: calc(var(--i, 0) * 60ms + 120ms); }
+.rise { animation: ox-rise .55s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(var(--i, 0) * 55ms); }
+.fade { animation: ox-fade .6s ease-out both; animation-delay: calc(var(--i, 0) * 60ms); }
+.draw { animation: ox-draw 1.15s cubic-bezier(.3, .8, .25, 1) both; animation-delay: calc(var(--i, 0) * 80ms + 150ms); }
+.pop { animation: ox-pop .45s cubic-bezier(.3, 1.4, .5, 1) both; animation-delay: calc(var(--i, 0) * 60ms); }
+.page-in { animation: ox-page .38s cubic-bezier(.2, .8, .2, 1) both; }
+.sheet-in { animation: ox-sheet .38s cubic-bezier(.2, .9, .25, 1) both; }
+.pulse-ring { animation: ox-pulse 1.8s ease-out infinite; }
+.dot-live { animation: ox-dot 1.6s ease-in-out infinite; }
+.press { transition: transform .15s ease, box-shadow .2s ease, background-color .2s ease, border-color .2s ease; -webkit-tap-highlight-color: transparent; }
+.press:active { transform: scale(.965); }
+@media (hover: hover) { .lift { transition: transform .2s ease, box-shadow .2s ease; } .lift:hover { transform: translateY(-2px); box-shadow: 0 12px 28px -14px rgb(10 39 70 / .35); } }
+/* A soft light that sweeps across a hero card once when it appears. */
+.sheen { position: relative; overflow: hidden; isolation: isolate; }
+.sheen::after { content: ""; position: absolute; inset: -20% auto -20% 0; width: 38%; background: linear-gradient(90deg, transparent, rgb(255 255 255 / .16), transparent); animation: ox-sheen 1.6s .35s ease-out both; pointer-events: none; z-index: 1; }
+.orb { animation: ox-float 9s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .grow-x, .grow-y, .rise, .fade, .draw, .pop, .page-in, .sheet-in, .pulse-ring, .dot-live, .orb, .sheen::after { animation: none !important; }
+  .press:active, .lift:hover { transform: none; }
+}
+/* Bottom sheets slide up on phones and rise in as a dialog on larger screens; their backdrop fades. */
+.sheet-panel { animation: ox-sheet .4s cubic-bezier(.2, .9, .25, 1) both; }
+@media (min-width: 768px) { .sheet-panel { animation: ox-rise .3s cubic-bezier(.2, .8, .2, 1) both; } }
+.backdrop-in { animation: ox-fade .3s ease-out both; }
+@media (prefers-reduced-motion: reduce) { .sheet-panel, .backdrop-in { animation: none !important; } }

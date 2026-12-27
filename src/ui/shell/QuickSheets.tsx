@@ -22,8 +22,8 @@ function Sheet({ title, icon, onClose, children }: { title: string; icon: React.
   useEffect(() => { const k = (e: KeyboardEvent) => e.key === "Escape" && onClose(); document.addEventListener("keydown", k); document.body.style.overflow = "hidden"; return () => { document.removeEventListener("keydown", k); document.body.style.overflow = ""; }; }, [onClose]);
   return (
     <div className="fixed inset-0 z-[70] flex items-end md:items-center justify-center" role="dialog" aria-modal="true" aria-label={title}>
-      <button type="button" tabIndex={-1} className="absolute inset-0 bg-[#06162b]/55" aria-label="Close" onClick={onClose} />
-      <div className="relative w-full md:max-w-[480px] max-h-[92dvh] overflow-y-auto bg-surface rounded-t-3xl md:rounded-3xl shadow-2xl animate-in pb-[env(safe-area-inset-bottom)]">
+      <button type="button" tabIndex={-1} className="backdrop-in absolute inset-0 bg-[#06162b]/55" aria-label="Close" onClick={onClose} />
+      <div className="relative w-full md:max-w-[480px] max-h-[92dvh] overflow-y-auto bg-surface rounded-t-3xl md:rounded-3xl shadow-2xl sheet-panel pb-[env(safe-area-inset-bottom)]">
         <div className="sticky top-0 z-10 bg-surface px-5 pt-3 pb-3 border-b border-line">
           <div className="md:hidden mx-auto mb-3 h-1 w-10 rounded-full bg-line-strong" />
           <div className="flex items-center gap-3"><span className="size-9 rounded-xl grid place-items-center bg-accent-soft text-accent">{icon}</span>
@@ -39,7 +39,7 @@ function Sheet({ title, icon, onClose, children }: { title: string; icon: React.
 function Done({ text, onClose, link }: { text: string; onClose: () => void; link?: [string, string] }) {
   return (
     <div className="text-center py-6">
-      <span className="mx-auto size-16 rounded-full bg-success-soft text-success grid place-items-center"><Check size={30} strokeWidth={2.5} /></span>
+      <span className="pop mx-auto size-16 rounded-full bg-success-soft text-success grid place-items-center pulse-ring" style={{ animationName: "ox-pop, ox-pulse", animationDuration: ".45s, 1.8s", animationIterationCount: "1, 2" }}><Check size={30} strokeWidth={2.5} /></span>
       <p className="mt-4 font-semibold text-[17px]">Sent</p><p className="mt-1 text-[13.5px] text-ink-2">{text}</p>
       <div className="mt-6 grid gap-2">
         <button type="button" className="btn btn-primary h-12 justify-center text-[15px]" onClick={onClose}>Done</button>
@@ -62,7 +62,7 @@ function Ring({ left, total, tone }: { left: number | null; total: number; tone:
   const r = 17, c = 2 * Math.PI * r, pct = left == null ? 1 : total > 0 ? Math.max(0, left) / total : 0;
   return (
     <svg viewBox="0 0 44 44" className="size-12 shrink-0" aria-hidden><circle cx="22" cy="22" r={r} fill="none" className="stroke-surface-2" strokeWidth="5" />
-      <circle cx="22" cy="22" r={r} fill="none" stroke={tone} strokeWidth="5" strokeLinecap="round" strokeDasharray={`${c * pct} ${c}`} transform="rotate(-90 22 22)" />
+      {pct > 0 && <circle cx="22" cy="22" r={r} fill="none" stroke={tone} strokeWidth="5" strokeLinecap="round" strokeDasharray={`${c * pct} ${c}`} transform="rotate(-90 22 22)" className="draw" style={{ "--len": c * pct } as React.CSSProperties} />}
       <text x="22" y="26" textAnchor="middle" fontSize="12" fontWeight="700" className="fill-ink">{left == null ? "∞" : left}</text></svg>);
 }
 
@@ -97,8 +97,8 @@ function LeaveSheet({ slug, base, onClose }: { slug: string; base: string; onClo
     <div>
       <div className="flex items-center gap-2.5 mb-3"><span aria-hidden className="h-4 w-[3px] rounded-full bg-accent" /><span className="flex-1 font-semibold text-[14.5px]">Choose the type of leave</span><span className="text-[12px] text-ink-3">{opts.types.length} types</span></div>
       <ul className="space-y-2.5">{opts.types.map((t, i) => { const locked = !t.eligible || t.remaining === 0; const c = TONES[i % TONES.length]!; return (
-        <li key={t.id}><button type="button" disabled={locked} onClick={() => { setType(t.id); setN(1); setHalf(false); }}
-          className={cx("w-full text-left rounded-2xl border border-line p-3.5 transition-colors", locked ? "opacity-55 cursor-not-allowed bg-surface-2/50" : "hover:border-accent hover:bg-accent-soft/40 active:scale-[0.99]")}>
+        <li key={t.id} className="rise" style={{ "--i": i } as React.CSSProperties}><button type="button" disabled={locked} onClick={() => { setType(t.id); setN(1); setHalf(false); }}
+          className={cx("press w-full text-left rounded-2xl border border-line p-3.5 transition-colors", locked ? "opacity-55 cursor-not-allowed bg-surface-2/50" : "hover:border-accent hover:bg-accent-soft/40 active:scale-[0.99]")}>
           <div className="flex items-center gap-3">
             <span className="size-10 rounded-xl grid place-items-center text-white text-[12.5px] font-bold shrink-0" style={{ background: c }}>{initialsOf(t.name)}</span>
             <span className="flex-1 min-w-0"><span className="block font-semibold text-[14.5px] leading-tight">{t.name}</span>

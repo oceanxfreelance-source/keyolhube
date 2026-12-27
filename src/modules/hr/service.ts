@@ -472,7 +472,7 @@ export async function requestLeave(ctx: OrgContext, input: unknown) {
 
 /** Can the current user decide this employee's leave? HR (leave.approve), or their supervisor if HR has
  *  given that supervisor the Supervisor role (leave.approve_team). Never their own. */
-function mayDecide(ctx: OrgContext, a: Access, employeeId: string) {
+export function mayDecide(ctx: OrgContext, a: Access, employeeId: string) {
   if (a.me?.id === employeeId) return false;
   return can(ctx, "leave.approve") || (can(ctx, "leave.approve_team") && a.reports.includes(employeeId));
 }

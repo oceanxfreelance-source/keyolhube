@@ -10,6 +10,8 @@ import { BarList, TrendColumns } from "@/ui/charts";
 import { hrDashboard } from "@/modules/hr/dashboard";
 import { PAYROLL_STATUS_LABEL } from "@/modules/payroll/service";
 import { Avatar, Badge, Card, EmptyState, formatDate, formatDateTime, StatCard, StatusBadge } from "@/ui/core";
+import { hrWorkQueue } from "@/modules/hr/workqueue";
+import { WorkQueue } from "@/ui/WorkQueue";
 
 export const metadata = { title: "Overview" };
 function greeting(tz: string) {
@@ -22,6 +24,7 @@ export default async function Overview({ params }: { params: Promise<{ org: stri
   const ctx = await orgPage((await params).org);
   const hr = ctx.features.has("hr");
   const [s, ov, mine, holidays, dash] = await Promise.all([overviewStats(ctx), hr ? hrOverview(ctx) : null, hr ? leaveFormOptions(ctx) : null, hr && can(ctx, "leave.manage") ? listHolidays(ctx, new Date().getFullYear()) : null, hr ? hrDashboard(ctx) : null]);
+  const queues = hr ? await hrWorkQueue(ctx) : [];
   const base = `/o/${ctx.org.slug}`;
   const steps = [
     { done: s.hasLogo && s.hasAddress, label: "Complete the organisation profile and logo", href: `${base}/settings`, icon: Building, perm: "settings.manage" },
@@ -58,6 +61,8 @@ export default async function Overview({ params }: { params: Promise<{ org: stri
           </div>
         </div>
       </section>
+      {(queues.length > 0 || (ov?.scopeAll && can(ctx, "hr.manage"))) && <WorkQueue queues={queues} documents={ov?.scopeAll && can(ctx, "hr.manage") ? { count: ov.alerts.length, overdue: ov.alerts.filter((a) => a.days < 0).length, href: `${base}/reports/expiring-documents`,
+        items: ov.alerts.slice(0, 3).map((a) => ({ id: `${a.employeeId}-${a.kind}`, name: a.name, what: `${ALERT_LABEL[a.kind]}: ${formatDate(a.date, ctx.org.timeZone)}${a.days < 0 ? " (overdue)" : ""}`, at: a.date, href: `${base}/employees/${a.employeeId}` })) } : undefined} />}
       {tiles.length > 0 && (
         <div className={`grid grid-cols-2 gap-4 mb-6 ${tiles.length === 5 ? "lg:grid-cols-5" : tiles.length === 3 ? "lg:grid-cols-3" : "lg:grid-cols-4"}`}>
           {tiles.map((t) => <StatCard key={t.label} label={t.label} value={t.value} hint={t.hint} href={t.href} icon={t.icon} tone={t.tone} />)}

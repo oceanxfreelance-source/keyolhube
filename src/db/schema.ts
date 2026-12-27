@@ -823,6 +823,8 @@ export const employees = pgTable("employees", {
   employeeNo: text("employee_no").notNull(),
   memberId: uuid("member_id"),
   fullName: text("full_name").notNull(),
+  fullNameDv: text("full_name_dv"),
+  addressDv: text("address_dv"),
   preferredName: text("preferred_name"),
   gender: text("gender").$type<"female" | "male">(),
   dateOfBirth: date("date_of_birth"),
@@ -1048,6 +1050,25 @@ export const orgLetterhead = pgTable("org_letterhead", {
   letterRefPrefix: text("letter_ref_prefix"),
   preparedTitle: text("prepared_title").notNull().default("Prepared by"),
   approvedTitle: text("approved_title").notNull().default("Approved by"),
+  dvSignatoryName: text("dv_signatory_name"),
+  dvSignatoryTitle: text("dv_signatory_title"),
+  dvFontFileId: uuid("dv_font_file_id"),
+  dvLastRef: text("dv_last_ref"),
+  dvHijriOffset: integer("dv_hijri_offset").notNull().default(-1),
+  updatedAt: ts("updated_at").notNull().defaultNow(),
+});
+export type PostAppointment = "permanent" | "temporary";
+export const employeePosts = pgTable("employee_posts", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  orgId: uuid("org_id").notNull(),
+  employeeId: uuid("employee_id").notNull(),
+  titleDv: text("title_dv").notNull(),
+  appointment: text("appointment").$type<PostAppointment>().notNull().default("permanent"),
+  startDate: date("start_date").notNull(),
+  endDate: date("end_date"),
+  dutiesDv: text("duties_dv").notNull().default(""),
+  createdBy: text("created_by").notNull(),
+  createdAt: ts("created_at").notNull().defaultNow(),
   updatedAt: ts("updated_at").notNull().defaultNow(),
 });
 export const employeeDeductions = pgTable("employee_deductions", {

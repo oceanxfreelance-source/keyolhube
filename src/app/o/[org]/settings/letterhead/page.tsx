@@ -7,12 +7,20 @@ import { ActionButton } from "@/ui/ConfirmButton";
 import { Card, Notice } from "@/ui/core";
 import { GenericForm } from "@/ui/GenericForm";
 import { ImageUploadForm } from "../OrgForms";
+import { DhivehiLetterSettings } from "./DhivehiLetter";
+import { dhivehiFontName } from "@/modules/hr/council-letter";
+import { dvHijriDate } from "@/modules/documents/thaana";
+import { todayIn } from "@/modules/hr/service";
 import { letterheadAction, letterheadImageAction, removeLetterheadImageAction } from "./actions";
 
 export default async function LetterheadSettings({ params }: { params: Promise<{ org: string }> }) {
   const ctx = await orgPage((await params).org);
   if (!(can(ctx, "settings.manage") || can(ctx, "payroll.approve"))) notFound();
   const l = await getLetterhead(ctx);
+  const council = ctx.org.type === "council";
+  const font = council ? await dhivehiFontName(ctx) : null;
+  const today = todayIn(ctx.org.timeZone);
+  const hijri = Object.fromEntries([-2, -1, 0, 1, 2].map((o) => [String(o), dvHijriDate(today, o)]));
   const img = (id: string) => `/api/orgs/${ctx.org.slug}/files/${id}`;
   return (
     <div className="grid lg:grid-cols-3 gap-6 items-start">
@@ -44,6 +52,9 @@ export default async function LetterheadSettings({ params }: { params: Promise<{
             { name: "approvedTitle", label: "Second signature title", defaultValue: l.approvedTitle, placeholder: "e.g. Council Secretary" },
           ]} />
         </Card>
+        {council && <Card title="Dhivehi letters" description="For the service letter (ވަޒީފާ އަދާކުރަމުންދާކަމުގެ ލިޔުން) made from an employee's service record. The letter number is typed in each time from GEMS.">
+          <DhivehiLetterSettings slug={ctx.org.slug} name={l.dvSignatoryName} title={l.dvSignatoryTitle} offset={l.dvHijriOffset} hijri={hijri} font={font} />
+        </Card>}
       </div>
       <div className="space-y-6">
         <Card title="See it">

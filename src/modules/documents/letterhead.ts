@@ -15,7 +15,7 @@ import { storeFile } from "@/modules/files/service";
 const L = schema.orgLetterhead;
 export async function letterheadTx(tx: Tx) {
   const [l] = await tx.select().from(L);
-  return l ?? { headerFileId: null, footerFileId: null, bankLetterTo: null, debitAccount: null, letterRefPrefix: null, preparedTitle: "Prepared by", approvedTitle: "Approved by" };
+  return l ?? { headerFileId: null, footerFileId: null, bankLetterTo: null, debitAccount: null, letterRefPrefix: null, preparedTitle: "Prepared by", approvedTitle: "Approved by", dvSignatoryName: null, dvSignatoryTitle: null, dvFontFileId: null, dvLastRef: null, dvHijriOffset: -1 };
 }
 export async function getLetterhead(ctx: OrgContext) {
   return withTenant(ctx.org.id, ctx.user.id, (tx) => letterheadTx(tx));
@@ -82,7 +82,7 @@ export type Sheet = {
 };
 
 /** A PDF whose every page carries the organisation's letterhead. */
-export async function letterheadDoc(ctx: OrgContext, opts: { title: string; landscape?: boolean; watermark?: string | null }): Promise<Sheet> {
+export async function letterheadDoc(ctx: OrgContext, opts: { title: string; landscape?: boolean; watermark?: string | null; quiet?: boolean }): Promise<Sheet> {
   const data = await withTenant(ctx.org.id, ctx.user.id, async (tx) => {
     const l = await letterheadTx(tx);
     const [org] = await tx.select().from(schema.organisations).where(eq(schema.organisations.id, ctx.org.id));
@@ -140,7 +140,7 @@ export async function letterheadDoc(ctx: OrgContext, opts: { title: string; land
       s.page.drawImage(footer, { x: (W - w) / 2, y: 18, width: w, height: h });
       bottom = 18 + h + 12;
     }
-    s.page.drawText(safe(`${opts.title}  ·  page ${doc.getPageCount()}`), { x: M, y: bottom, size: 7, font, color: GREY });
+    if (!opts.quiet) s.page.drawText(safe(`${opts.title}  ·  page ${doc.getPageCount()}`), { x: M, y: bottom, size: 7, font, color: GREY });
     s.bottom = bottom + 18;
   };
   s.ensure = (h) => { if (s.y - h < s.bottom) { s.newPage(); return true; } return false; };

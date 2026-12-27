@@ -153,3 +153,7 @@ body { background: var(--bg); color: var(--ink); font-family: var(--font-sans); 
 @media (min-width: 768px) { .sheet-panel { animation: ox-rise .3s cubic-bezier(.2, .8, .2, 1) both; } }
 .backdrop-in { animation: ox-fade .3s ease-out both; }
 @media (prefers-reduced-motion: reduce) { .sheet-panel, .backdrop-in { animation: none !important; } }
+
+/* Dhivehi inputs and text: Faruma when the computer has it (most Maldivian office PCs), else Noto Sans Thaana. */
+@font-face { font-family: "Noto Sans Thaana"; src: url("/fonts/NotoSansThaana-Regular.ttf") format("truetype"); font-display: swap; unicode-range: U+0780-07BF, U+060C, U+061F, U+FDF2; }
+.font-thaana { font-family: "Faruma", "MV Faseyha", "Noto Sans Thaana", var(--font-sans); }

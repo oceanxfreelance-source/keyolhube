@@ -16,6 +16,9 @@ const SIGNATURES: { mime: string; test: (b: Buffer) => boolean }[] = [
   { mime: "image/jpeg", test: (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff },
   { mime: "image/webp", test: (b) => b.subarray(0, 4).toString("latin1") === "RIFF" && b.subarray(8, 12).toString("latin1") === "WEBP" },
   { mime: "application/pdf", test: (b) => b.subarray(0, 5).toString("latin1") === "%PDF-" },
+  // Fonts are only accepted where a caller allows them (the Dhivehi letter font).
+  { mime: "font/ttf", test: (b) => ["00010000", "74727565"].includes(b.subarray(0, 4).toString("hex")) },
+  { mime: "font/otf", test: (b) => b.subarray(0, 4).toString("latin1") === "OTTO" },
 ];
 
 /** Detect the real type from the file's first bytes; the browser-supplied type and extension are ignored. */

@@ -16,6 +16,9 @@ import { Receipt, FileText } from "lucide-react";
 import { adjustLeaveAction, allowanceAction, employeeBankAction, employeeStatusAction, revealEmployeeBankAction, saveEmployeeAction, stopAllowanceAction, deductionAction, stopDeductionAction, overtimeAction, supervisorAction } from "../actions";
 import { employeeFields } from "../fields";
 import { PhotoPicker } from "./PhotoPicker";
+import { ServiceRecord } from "./ServiceRecord";
+import { listPosts } from "@/modules/hr/council-letter";
+import { getLetterhead } from "@/modules/documents/letterhead";
 
 const tone = (s: string) => (s === "active" ? "active" : s === "on_notice" ? "pending" : "cancelled");
 const leaveTone = (s: string) => (s === "approved" ? "approved" : s === "pending" ? "pending" : s === "rejected" ? "rejected" : "cancelled");
@@ -43,6 +46,8 @@ export default async function EmployeePage({ params }: { params: Promise<{ org: 
   const manage = can(ctx, "hr.manage") && !ctx.support;
   const salary = d.canSalary && !ctx.support;
   const manageHr = manage;
+  const council = ctx.org.type === "council" && manage;
+  const [posts, lh] = council ? await Promise.all([listPosts(ctx, e.id), getLetterhead(ctx)]) : [[], null];
   const [balances, leave, files, opts, types, sv] = await Promise.all([
     leaveBalances(ctx, e.id, year), listLeave(ctx, { scope: "all", employeeId: e.id }), attachmentsFor(ctx, "employee", e.id),
     manage ? employeeFormOptions(ctx, e.id) : Promise.resolve(null), can(ctx, "leave.manage") ? listLeaveTypes(ctx, true) : Promise.resolve([]), supervisorInfo(ctx, e.id),
@@ -139,6 +144,10 @@ export default async function EmployeePage({ params }: { params: Promise<{ org: 
           {ctx.features.has("payroll") && (can(ctx, "payroll.prepare") || can(ctx, "payroll.approve")) && <Card title="Leaving" description={e.status === "terminated" ? `Last working day ${formatDate(e.terminationDate!, tz)}.` : "Final pay when they leave: last salary, unused leave, notice pay, loan balances."}>
             <Link className="btn w-full justify-center" href={`${base}/employees/${e.id}/settlement`}><Receipt size={15} /> Final settlement</Link></Card>}
           {d.isMe && e.status === "terminated" && <Link className="btn w-full justify-center" href={`${base}/employees/${e.id}/settlement`}><Receipt size={15} /> My final settlement</Link>}
+          {council && <Card title="Service record (Dhivehi)" description="Posts held at the council and their duties, for the Dhivehi service letter.">
+            <ServiceRecord slug={ctx.org.slug} employeeId={e.id} nameDv={e.fullNameDv} addressDv={e.addressDv} lastRef={lh?.dvLastRef ?? null} missingDob={!e.dateOfBirth}
+              posts={posts.map((p) => ({ id: p.id, titleDv: p.titleDv, appointment: p.appointment, startDate: p.startDate, endDate: p.endDate, dutiesDv: p.dutiesDv }))} />
+          </Card>}
           {(d.isMe || can(ctx, "hr.manage")) && <Card title="Employment letter" description="A signed-ready letter on the letterhead, confirming employment. Every letter is logged with its reference number.">
             <form method="get" action={`/api/orgs/${ctx.org.slug}/employees/${e.id}/letter`} target="_blank" className="space-y-3">
               <div><label className="label" htmlFor="lt-purpose">What is it for?</label>

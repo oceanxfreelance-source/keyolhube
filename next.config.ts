@@ -23,6 +23,8 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  // The bundled Thaana font is read from disk when a Dhivehi letter is made.
+  outputFileTracingIncludes: { "/api/orgs/[org]/employees/[id]/service-letter": ["./src/assets/fonts/**"] },
   poweredByHeader: false,
   serverExternalPackages: ["pg", "ws", "@neondatabase/serverless"],
   experimental: { serverActions: { bodySizeLimit: "4.5mb" } },

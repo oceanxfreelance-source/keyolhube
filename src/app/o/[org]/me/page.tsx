@@ -60,7 +60,7 @@ export default async function MyDay({ params }: { params: Promise<{ org: string 
     [`${base}/leave`, Plane, "Leave", "bg-[#efeaff] text-[#5b3fd6]"],
     ...(att ? [[`${base}/attendance?tab=corrections`, History, "Fix a time", "bg-warning-soft text-warning"] as [string, typeof Plane, string, string]] : []),
     ...(ctx.features.has("payroll") ? [[`${base}/payroll`, Wallet, "Payslips", "bg-success-soft text-success"] as [string, typeof Plane, string, string]] : []),
-    [`${base}/employees/${d.me.id}`, FileText, "Letters", "bg-accent-soft text-accent"],
+    [`${base}/letters`, FileText, "Letters", "bg-accent-soft text-accent"],
   ];
   return (
     <div className="max-w-[1100px] mx-auto">

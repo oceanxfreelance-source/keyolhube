@@ -71,5 +71,5 @@ export async function employmentLetterPdf(ctx: OrgContext, employeeId: string, p
 
   await withTenant(ctx.org.id, ctx.user.id, (tx) => audit(tx, { orgId: ctx.org.id, actorUserId: ctx.user.id, action: "employee.letter_issued", subjectType: "employee", subjectId: e.id,
     after: { reference: ref, purpose, addressedTo: to || null, self: f.isMe }, ...ctx.request }));
-  return { bytes: await s.doc.save(), filename: `employment-letter-${purpose}-${e.employeeNo}.pdf` };
+  return { bytes: await s.doc.save(), filename: `employment-letter-${purpose}-${e.employeeNo}.pdf`, reference: ref };
 }

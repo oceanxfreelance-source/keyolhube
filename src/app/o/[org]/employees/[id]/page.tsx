@@ -148,7 +148,9 @@ export default async function EmployeePage({ params }: { params: Promise<{ org: 
             <ServiceRecord slug={ctx.org.slug} employeeId={e.id} nameDv={e.fullNameDv} addressDv={e.addressDv} lastRef={lh?.dvLastRef ?? null} missingDob={!e.dateOfBirth}
               posts={posts.map((p) => ({ id: p.id, titleDv: p.titleDv, appointment: p.appointment, startDate: p.startDate, endDate: p.endDate, dutiesDv: p.dutiesDv }))} />
           </Card>}
-          {(d.isMe || can(ctx, "hr.manage")) && <Card title="Employment letter" description="A signed-ready letter on the letterhead, confirming employment. Every letter is logged with its reference number.">
+          {d.isMe && !manage && <Card title="Letters" description="Ask HR for an employment, salary or service letter. It comes back here in the app, ready to download.">
+            <Link className="btn btn-primary w-full justify-center" href={`${base}/letters`}><FileText size={15} /> Ask for a letter</Link></Card>}
+          {manage && <Card title="Employment letter" description="A signed-ready letter on the letterhead, confirming employment. Every letter is logged with its reference number.">
             <form method="get" action={`/api/orgs/${ctx.org.slug}/employees/${e.id}/letter`} target="_blank" className="space-y-3">
               <div><label className="label" htmlFor="lt-purpose">What is it for?</label>
                 <select id="lt-purpose" name="purpose" className="input" defaultValue="job">{Object.entries(LETTER_PURPOSE_LABEL).filter(([k]) => k === "job" || e.status !== "terminated").map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></div>

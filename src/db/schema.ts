@@ -1186,3 +1186,22 @@ export const serviceChargeShares = pgTable("service_charge_shares", {
   amount: money("amount").notNull().default("0"),
   excludedReason: text("excluded_reason"),
 }, (t) => [primaryKey({ columns: [t.monthId, t.employeeId] })]);
+
+export type LetterKind = "job" | "bank" | "service_dv";
+export type LetterRequestStatus = "pending" | "issued" | "declined" | "cancelled";
+export const letterRequests = pgTable("letter_requests", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  orgId: uuid("org_id").notNull(),
+  employeeId: uuid("employee_id").notNull(),
+  requestedBy: text("requested_by").notNull(),
+  kind: text("kind").$type<LetterKind>().notNull(),
+  addressedTo: text("addressed_to"),
+  note: text("note"),
+  status: text("status").$type<LetterRequestStatus>().notNull().default("pending"),
+  reference: text("reference"),
+  fileId: uuid("file_id"),
+  decidedBy: text("decided_by"),
+  decidedAt: ts("decided_at"),
+  declineReason: text("decline_reason"),
+  createdAt: ts("created_at").notNull().defaultNow(),
+});

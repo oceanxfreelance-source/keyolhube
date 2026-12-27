@@ -5,7 +5,7 @@ import { CountUp } from "@/ui/CountUp";
 import { orgPage } from "@/lib/page";
 import { can } from "@/modules/access/context";
 import { autoPrepareInfo, listRuns, monthLabel, myPayslips, payrollMonths, PAYROLL_STATUS_LABEL } from "@/modules/payroll/service";
-import { todayIn } from "@/modules/hr/service";
+import { mySalary, todayIn } from "@/modules/hr/service";
 import { listSettlements, SETTLEMENT_STATUS_LABEL } from "@/modules/hr/settlement";
 import { Card, EmptyState, formatDate, Money, Notice, PageHeader, SectionHead, StatusBadge } from "@/ui/core";
 import { GenericForm } from "@/ui/GenericForm";
@@ -20,7 +20,7 @@ export default async function Payroll({ params }: { params: Promise<{ org: strin
   const header = <PageHeader title="Payroll" description="Monthly pay, pension and payslips." crumbs={[{ label: "Overview", href: base }, { label: "Payroll" }]} />;
   if (!ctx.features.has("payroll")) return <>{header}<Card><EmptyState title="Payroll is not part of your plan" /></Card></>;
   const staff = can(ctx, "payroll.prepare") || can(ctx, "payroll.approve") || !!ctx.support;
-  const [mine, runs, used, auto, leavers] = await Promise.all([myPayslips(ctx), staff ? listRuns(ctx) : null, staff ? payrollMonths(ctx) : null, staff ? autoPrepareInfo(ctx) : null, staff ? listSettlements(ctx) : null]);
+  const [mine, runs, used, auto, leavers, salary] = await Promise.all([myPayslips(ctx), staff ? listRuns(ctx) : null, staff ? payrollMonths(ctx) : null, staff ? autoPrepareInfo(ctx) : null, staff ? listSettlements(ctx) : null, ctx.features.has("hr") ? mySalary(ctx) : null]);
   const thisMonth = todayIn(ctx.org.timeZone).slice(0, 7);
   const months = Array.from({ length: 14 }, (_, i) => { const d = new Date(`${thisMonth}-01T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() + 1 - i); return d.toISOString().slice(0, 7); }).filter((mm) => !used?.includes(mm));
   return (
@@ -41,6 +41,13 @@ export default async function Payroll({ params }: { params: Promise<{ org: strin
               <tbody>{leavers.map((x) => <tr key={x.id}><td><Link className="link font-medium" href={`${base}/employees/${x.employeeId}/settlement`}>{x.name}</Link><div className="text-[11.5px] text-ink-3 num">{x.employeeNo}</div></td>
                 <td className="whitespace-nowrap">{formatDate(x.lastWorkingDay, "UTC")}</td><td className="text-right font-semibold"><Money v={x.net} /></td><td><StatusBadge status={x.status === "paid" ? "approved" : x.status === "approved" ? "active" : "pending"} label={SETTLEMENT_STATUS_LABEL[x.status]} /></td></tr>)}</tbody></table></div>
           </Card>}
+          {salary && <section className="card p-4 rise" style={{ "--i": 1 } as React.CSSProperties}>
+            <SectionHead title="My salary" />
+            <div className="flex items-end justify-between gap-3"><div><div className="text-[12px] text-ink-3">Every month, before deductions</div><div className="text-[24px] font-semibold num leading-tight">{ctx.org.baseCurrency} <CountUp value={Number(salary.total)} decimals={2} /></div></div></div>
+            <div className="mt-3 flex h-2.5 rounded-full overflow-hidden bg-surface-2"><div className="grow-x flex w-full">{[salary.basic, ...salary.allowances.map((a) => a.amount)].map((v, i) => <div key={i} style={{ width: `${(Number(v) / Number(salary.total)) * 100}%`, background: ["#2563eb", "#14b8a6", "#f59e0b", "#8b5cf6", "#ec4899", "#0ea5e9"][i % 6] }} />)}</div></div>
+            <ul className="mt-3 space-y-1.5 text-[13px]">{[{ name: "Basic salary", amount: salary.basic }, ...salary.allowances].map((a, i) => <li key={i} className="flex items-center gap-2"><span className="size-2.5 rounded-full" style={{ background: ["#2563eb", "#14b8a6", "#f59e0b", "#8b5cf6", "#ec4899", "#0ea5e9"][i % 6] }} /><span className="flex-1">{a.name}</span><span className="num font-medium">{fmt(a.amount)}</span></li>)}</ul>
+            <p className="text-[11.5px] text-ink-3 mt-2.5">Pension and other deductions are shown on each payslip.</p>
+          </section>}
           {mine === null || mine.length === 0 ? <Card title="My payslips">
             <p className="text-[13px] text-ink-3">{mine === null ? "Your user account is not linked to an employee record, so there are no payslips to show." : "No payslips yet. They appear here once a payroll is approved."}</p>
           </Card> : <div className="space-y-4">

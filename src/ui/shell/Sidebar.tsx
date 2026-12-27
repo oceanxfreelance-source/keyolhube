@@ -12,7 +12,7 @@ const ICONS: Record<string, LucideIcon> = { Sun, Armchair, Award, BarChart3, Cal
 // Sections for the menu; items not listed fall into the last group.
 const GROUPS: { label: string | null; keys: string[] }[] = [
   { label: null, keys: ["overview", "myday"] },
-  { label: "People", keys: ["employees", "leave", "attendance", "departments"] },
+  { label: "People", keys: ["employees", "leave", "letters", "attendance", "departments"] },
   { label: "Pay", keys: ["payroll"] },
   { label: "Insights", keys: ["reports"] },
   { label: "Company", keys: ["documents", "audit", "settings"] },

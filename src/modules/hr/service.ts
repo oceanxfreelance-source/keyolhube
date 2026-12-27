@@ -479,7 +479,7 @@ function mayDecide(ctx: OrgContext, a: Access, employeeId: string) {
 
 // ---------------------------------------------------------------- supervisors
 /** Active members holding a permission through any of their roles. */
-async function membersWith(tx: Tx, permission: string, memberIds?: string[]) {
+export async function membersWith(tx: Tx, permission: string, memberIds?: string[]) {
   if (memberIds && !memberIds.length) return [];
   const rows = await tx.execute(sql`select distinct m.id from organisation_members m join member_roles mr on mr.member_id = m.id join role_permissions rp on rp.role_id = mr.role_id
     where m.status = 'active' and rp.permission_key = ${permission} ${memberIds ? sql`and m.id in (${sql.join(memberIds.map((x) => sql`${x}`), sql`, `)})` : sql``}`);
@@ -684,5 +684,18 @@ export async function employmentLetterFacts(ctx: OrgContext, id: string, withSal
       .where(and(eq(schema.employeeAllowances.employeeId, row.id), eq(schema.employeeAllowances.active, true))).orderBy(asc(schema.employeeAllowances.createdAt)) : [];
     const bank = withSalary && row.bankDetailsEnc ? JSON.parse(unseal(row.bankDetailsEnc)) as { bankName: string; accountName: string; accountNumber: string } : null;
     return { e: row, department: dept?.name ?? null, allowances, bank, isMe };
+  });
+}
+
+/** The signed-in employee's current monthly salary: basic plus active allowances. */
+export async function mySalary(ctx: OrgContext) {
+  requireFeature(ctx, "hr");
+  return withTenant(ctx.org.id, ctx.user.id, async (tx) => {
+    const me = await myEmployeeRow(tx, ctx);
+    if (!me || me.basicSalary == null) return null;
+    const allowances = await tx.select({ name: schema.employeeAllowances.name, amount: schema.employeeAllowances.amount }).from(schema.employeeAllowances)
+      .where(and(eq(schema.employeeAllowances.employeeId, me.id), eq(schema.employeeAllowances.active, true))).orderBy(asc(schema.employeeAllowances.createdAt));
+    const total = [me.basicSalary, ...allowances.map((a) => a.amount)].reduce((t, v) => m(t).plus(m(v)), m("0")).toFixed(2);
+    return { basic: me.basicSalary, allowances, total };
   });
 }

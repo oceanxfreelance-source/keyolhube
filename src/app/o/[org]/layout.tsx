@@ -96,7 +96,7 @@ export default async function OrgLayout({ children, params }: { children: React.
             f("hr") && { label: "Request leave", path: "/leave", icon: "leave", sheet: "leave" },
             f("attendance") && { label: "Fix a time", path: "/attendance?tab=corrections", icon: "fix", sheet: "fix" },
             f("payroll") && { label: "My payslips", path: "/payroll", icon: "pay" },
-            { label: "Letters", path: `/employees/${me.id}`, icon: "letter" },
+            { label: "Letters", path: "/letters", icon: "letter" },
             f("attendance") && { label: "My shifts", path: "/attendance?tab=roster", icon: "shifts" },
           ] as (QuickAction | false)[]).filter((x): x is QuickAction => !!x) : []} />
       </div>

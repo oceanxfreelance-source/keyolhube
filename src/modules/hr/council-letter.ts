@@ -248,5 +248,5 @@ export async function councilLetterPdf(ctx: OrgContext, employeeId: string, refI
     await upsert(tx, ctx, { dvLastRef: ref });
     await audit(tx, { orgId: ctx.org.id, actorUserId: ctx.user.id, action: "employee.letter_issued", subjectType: "employee", subjectId: e.id, after: { reference: ref, purpose: "council_service", posts: posts.length }, ...ctx.request });
   });
-  return { bytes: await s.doc.save(), filename: `service-letter-${e.employeeNo}.pdf` };
+  return { bytes: await s.doc.save(), filename: `service-letter-${e.employeeNo}.pdf`, reference: ref };
 }
